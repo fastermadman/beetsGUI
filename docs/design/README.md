@@ -8,6 +8,7 @@ These are the **source of truth** for decisions that were expensive to make and 
 
 | Document | Language | Status | Governs |
 |---|---|---|---|
+| [masterplan.md](masterplan.md) | en | draft 2026-12-03 | Build order across #150, #151, #164 and the data track: phases, parallel lanes, Mac versus cloud, pending decisions, next five steps |
 | [track-facts-data-model.md](track-facts-data-model.md) | da | approved 2026-11-17 | `segue.db` / `sg_*` / `sg_set` / change log / cues / history; #151, #152, #159, #160, #161, #156, #158 |
 | [app-shell-140.md](app-shell-140.md) | en | approved 2026-11-17 | App shell, router, view contract, legacy bridge, native drop; #140 (PRs 1-4), later views |
 | [ui-stack.md](ui-stack.md) | en | draft 2026-11-26 | UI libraries (Preact, Vite, TanStack, canvas) and where Rust does and does not fit; #150 |
