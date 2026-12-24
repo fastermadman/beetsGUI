@@ -17,6 +17,7 @@ work. Only import can also be blocked mid-unit waiting on a human, so
 only `ImportJob` overrides `abort()` to unblock that wait.
 """
 import queue
+import sys
 import threading
 import uuid
 
@@ -32,6 +33,12 @@ class Job:
     # importsession.py: the pending decision's source of truth is
     # self._pending, not this queue — replay() never reads from here).
     _MAX_BUFFERED_EVENTS = 200
+
+    # True for work that ends by itself in a moment and never waits for
+    # anyone (carrying out one parked answer, #141). A job started meanwhile
+    # is queued behind it instead of refused: the user did not start this one
+    # and should not have to know it is there.
+    short = False
 
     def __init__(self, kind, **meta):
         self.id = uuid.uuid4().hex
@@ -116,6 +123,18 @@ _pending = []
 # client reloaded (#65). Just the last one, not a history: the client panel
 # this feeds answers "what happened last", not a log.
 _last_finished = None
+# Called when a job has ended and nothing is queued, see when_idle().
+_idle_hooks = []
+
+
+def when_idle(hook):
+    """Call `hook()` every time the slot becomes free with nobody in line.
+
+    For work that is stored elsewhere and waits for its turn: store it, try
+    start(), and if that is refused, the running job's end calls the hook.
+    """
+    if hook not in _idle_hooks:
+        _idle_hooks.append(hook)
 
 
 def get(job_id):
@@ -170,7 +189,8 @@ def move_queued(job_id, delta):
 def start(job, work):
     """Register `job` and run `work(job)` on a background thread.
 
-    Raises RuntimeError if another job is running and hasn't been aborted.
+    Raises RuntimeError if another job is running and hasn't been aborted
+    (a `short` one is waited for instead, see Job.short).
     If the running job *has* been aborted but beets gives it no way to stop
     mid-unit (mbsync/bpsync — see sync.py), `job` is queued instead of
     rejected — behind any job already waiting — and starts automatically
@@ -186,7 +206,7 @@ def start(job, work):
             if existing.done.is_set():
                 del _jobs[existing.id]
                 continue
-            if not existing.aborted.is_set():
+            if not (existing.aborted.is_set() or existing.short) or job.short:
                 raise RuntimeError(
                     f'another job is already running ({existing.kind})')
             job.queued_behind = existing.kind
@@ -224,3 +244,9 @@ def _start_pending():
         nxt = _pending.pop(0) if _pending else None
     if nxt:
         _launch(*nxt)
+        return
+    for hook in _idle_hooks:
+        try:
+            hook()
+        except Exception as e:      # must not take the finished job down
+            print(f'idle hook failed: {type(e).__name__}: {e}', file=sys.stderr)

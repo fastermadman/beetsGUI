@@ -36,6 +36,7 @@ try:
     import importsession
     import jobs
     import libops
+    import parked
     import retag
     import settings
     import sync
@@ -1237,7 +1238,8 @@ def config_save():
 
 @app.route('/import/start', methods=['POST'])
 def import_start():
-    """Start an import. Body: {"path": "...", "mode": "interactive",
+    """Start an import. Body: {"path": "...", "mode": "interactive"
+    ("auto" never asks and parks what it is unsure of, see /parked),
     "handling": "copy", "incremental": false, "singleton": false,
     "log_path": null} or {"paths": [...]} instead of "path" for a curated
     multi-folder selection (e.g. from Unimported or an fd search)."""
@@ -1599,6 +1601,65 @@ def import_decide(job_id):
     return jsonify({'ok': True})
 
 
+@app.route('/import/runs/<run_id>')
+def import_run(run_id):
+    """One import's page in the ledger: how many albums and files it found,
+    what became of each, and why. The same summary is in the import's 'done'
+    event; this one can be read later, also after a restart."""
+    store = parked.store()
+    summary = store.summary(run_id)
+    if not summary:
+        return jsonify({'ok': False, 'error': 'unknown import run'}), 404
+    return jsonify({'ok': True, 'summary': summary,
+                    'entries': [parked.public(e) for e in store.entries(run_id)]})
+
+
+# ── Needs you: albums an import set aside (parked.py) ─────────────────────────
+
+@app.route('/parked')
+def parked_list():
+    """Albums waiting for an answer, plus those that failed and can be tried
+    again. `groups` counts the waiting ones by the kind of question."""
+    importsession.wake()
+    items = [parked.public(e) for e in parked.store().entries(states=('parked',))]
+    failed = [parked.public(e) for e in parked.store().entries(states=('failed',))]
+    groups = {}
+    for item in items:
+        groups[item['code']] = groups.get(item['code'], 0) + 1
+    return jsonify({'ok': True, 'count': len(items), 'groups': groups,
+                    'items': items, 'failed': failed})
+
+
+@app.route('/parked/count')
+def parked_count():
+    importsession.wake()
+    return jsonify({'ok': True, 'count': parked.store().count('parked'),
+                    'failed': parked.store().count('failed')})
+
+
+def _answer_parked(entry_id, reply):
+    try:
+        entry, job_id = importsession.answer_parked(entry_id, reply)
+    except importsession.AnswerError as e:
+        return jsonify({'ok': False, 'error': str(e), 'code': e.code}), e.status
+    return jsonify({'ok': True, 'item': parked.public(entry), 'job_id': job_id})
+
+
+@app.route('/parked/<entry_id>/resolve', methods=['POST'])
+def parked_resolve(entry_id):
+    """Answer a parked album. Body: {"choice": one of the item's `choices`,
+    "candidate": 0 (for apply), "id": "..." (for id)}.
+
+    Always accepted, also while another job runs: the answer is stored and
+    carried out when its turn comes. `job_id` is set if that is right now."""
+    return _answer_parked(entry_id, request.get_json(silent=True) or {})
+
+
+@app.route('/parked/<entry_id>/skip', methods=['POST'])
+def parked_skip(entry_id):
+    return _answer_parked(entry_id, {'choice': 'skip'})
+
+
 # ── Start ───────────────────────────────────────────────────────────────────────
 if __name__ == '__main__':
     beet = find_beet()
@@ -1615,6 +1676,9 @@ if __name__ == '__main__':
 
     if OPEN_APP:
         threading.Thread(target=open_app_when_ready, daemon=True).start()
+
+    # Answers given before the last shutdown but not carried out yet.
+    threading.Thread(target=importsession.wake, daemon=True).start()
 
     try:
         app.run(
