@@ -220,6 +220,22 @@ def test_flac_without_md5_is_not_equal_to_another():
     assert len(sigs) == 2 and all(s.startswith('flac:') for s in sigs), sigs
 
 
+def test_damaged_files_do_not_stop_a_run():
+    """Every format cut short or scrambled in the header: any answer but an
+    exception, which would end the background run at the same file each time."""
+    rng = random.Random(1)
+    for ext in CODECS:
+        whole = (TMP / 'pool' / f'other.{ext}').read_bytes()
+        path = TMP / f'damaged.{ext}'
+        for _ in range(60):
+            data = bytearray(whole[:rng.randrange(len(whole))])
+            for _ in range(rng.randrange(20)):
+                if data:
+                    data[rng.randrange(min(len(data), 400))] = rng.randrange(256)
+            path.write_bytes(data)
+            audiosig.read(path)
+
+
 def test_unreadable_files_have_no_sig():
     path = TMP / 'broken.mp3'
     path.write_bytes(b'not audio')
@@ -283,6 +299,18 @@ def test_copies_share_a_track_and_survive_each_other():
         assert w.uid(b) == uid
         with seguedb.session() as con:
             assert identity.items_for_track(con, uid) == [b]
+
+
+def test_copies_may_have_different_names():
+    with world() as w:
+        a, b = w.new('radio'), w.new('radio', 'aiff')
+        obj = w.get(b)
+        obj.title = 'Halo (promo)'
+        obj.store()
+        w.run()
+        uid = w.uid(a)
+        w.music.rename(w.dir / 'unmounted')
+        assert w.uid(a) == w.uid(b) == uid
 
 
 def test_inherited_uid_on_another_song_is_not_believed():

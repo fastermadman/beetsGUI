@@ -56,7 +56,6 @@ MIGRATIONS = {
                         CHECK (merged_into <> track_uid),
             created_at  INTEGER NOT NULL
         )''',
-        'CREATE INDEX tracks_key ON tracks(track_key)',
         'CREATE INDEX tracks_merged ON tracks(merged_into)',
         # The primary key is the rule: one signature, one track.
         '''CREATE TABLE audio_sigs (
@@ -74,12 +73,15 @@ MIGRATIONS = {
             audio_sig   TEXT REFERENCES audio_sigs(audio_sig),
             size        INTEGER,
             mtime_ns    INTEGER,
-            tag_key     TEXT,
+            tag_key     TEXT,             -- the name in the file
+            beets_key   TEXT,             -- the name and length in beets
+            beets_ms    INTEGER,
             seen_at     INTEGER NOT NULL
         )''',
         'CREATE INDEX track_files_track ON track_files(track_uid)',
         'CREATE INDEX track_files_path ON track_files(path)',
         'CREATE INDEX track_files_tag_key ON track_files(tag_key)',
+        'CREATE INDEX track_files_beets_key ON track_files(beets_key)',
         # Links made on evidence short of proof, and questions for the user.
         # The pair is unique, so an answered question is not asked again.
         '''CREATE TABLE track_links (

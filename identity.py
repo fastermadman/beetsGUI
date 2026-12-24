@@ -177,7 +177,7 @@ def _names(con, uid):
                 f'SELECT tag_key FROM track_files WHERE track_uid IN ({marks})',
                 uids)} - {None},
             {r[0] for r in con.execute(
-                f'SELECT track_key FROM tracks WHERE track_uid IN ({marks})',
+                f'SELECT beets_key FROM track_files WHERE track_uid IN ({marks})',
                 uids)} - {None})
 
 
@@ -283,7 +283,7 @@ def _by_path(con, item):
 def _by_name(con, keys):
     keys = [k for k in keys if k]
     return _roots(con, con.execute(
-        f'''SELECT track_uid FROM tracks WHERE track_key IN ({_marks(keys)})
+        f'''SELECT track_uid FROM track_files WHERE beets_key IN ({_marks(keys)})
             UNION SELECT track_uid FROM track_files
             WHERE tag_key IN ({_marks(keys)})''', keys + keys))
 
@@ -307,27 +307,43 @@ def _attach(con, item, uid, sig, st, tag_key):
     row = row or con.execute(        # the same file, back again
         'SELECT * FROM track_files WHERE item_id IS NULL AND track_uid = ?'
         ' AND path = ? AND audio_sig IS ?', (uid, path, sig)).fetchone()
-    values = item.id, path, sig, size, mtime, tag_key, now_ms()
+    values = (item.id, path, sig, size, mtime, tag_key,
+              *_described(item), now_ms())
     if row:
         con.execute(
             'UPDATE track_files SET item_id = ?, path = ?, audio_sig = ?, size = ?,'
-            ' mtime_ns = ?, tag_key = ?, seen_at = ? WHERE id = ?',
+            ' mtime_ns = ?, tag_key = ?, beets_key = ?, beets_ms = ?, seen_at = ?'
+            ' WHERE id = ?',
             (*values, row['id']))
     else:
         con.execute(
             'INSERT INTO track_files (item_id, path, audio_sig, size, mtime_ns,'
-            ' tag_key, seen_at, track_uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            ' tag_key, beets_key, beets_ms, seen_at, track_uid)'
+            ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             (*values, uid))
     _rename(con, uid, item)
 
 
+def _described(item):
+    """What beets says about an item."""
+    return match_key(item.artist, item.title), item.length_ms
+
+
+def _refresh(con, item, row):
+    """The file is unchanged; follow a move or a new name in beets."""
+    new = _path_key(item.raw_path), *_described(item)
+    if new != (row['path'], row['beets_key'], row['beets_ms']):
+        with transaction(con):
+            con.execute('UPDATE track_files SET path = ?, beets_key = ?, beets_ms = ?'
+                        ' WHERE id = ?', (*new, row['id']))
+            _rename(con, row['track_uid'], item)
+
+
 def _rename(con, uid, item):
-    """Keep the track's name as beets shows it."""
+    """The track is shown under the name beets last gave one of its files."""
     con.execute(
-        'UPDATE tracks SET artist = ?, title = ?, track_key = ? WHERE track_uid = ?'
-        ' AND (artist, title) <> (?, ?)',
-        (item.artist, item.title, match_key(item.artist, item.title), uid,
-         item.artist, item.title))
+        'UPDATE tracks SET artist = ?, title = ?, track_key = ? WHERE track_uid = ?',
+        (item.artist, item.title, match_key(item.artist, item.title), uid))
 
 
 def _identify(con, item, audio, pcm_sig, tag_key):
@@ -465,17 +481,11 @@ def _process(con, lib, item):
     if row and st is None:
         # Can't look at the file. If beets describes something else than it did
         # when we last could, this may be another file: wait for the drive.
-        known = _track(con, item.claimed)
-        if (known['artist'], known['title']) != (item.artist, item.title) or (
-                known['length_ms'] and item.length_ms
-                and not _same_length(known['length_ms'], item.length_ms)):
+        if _described(item) != (row['beets_key'], row['beets_ms']):
             return 'waiting', None
         return 'known', item.claimed
     if row and row['audio_sig'] and audiosig.stat_key(st) == (row['size'], row['mtime_ns']):
-        if row['path'] != _path_key(item.raw_path):
-            con.execute('UPDATE track_files SET path = ? WHERE id = ?',
-                        (_path_key(item.raw_path), row['id']))
-        _rename(con, item.claimed, item)
+        _refresh(con, item, row)
         return 'known', item.claimed
 
     audio = audiosig.read(item.path) if st else None

@@ -86,7 +86,7 @@ The promise is that what you taught the app about a track is never lost and neve
 
 **Known limit.** Two different recordings with the same artist, title and length, where the first is gone, are linked. The link is listed as made by the app (`state = 'auto'`), so it can be shown and taken back.
 
-**For #152:** read facts for every id in `identity.members(uid)`, not only the root. An answer given before two tracks were linked stays on the track it was given to, which is what makes a link reversible.
+**For #152:** read facts for every id in `identity.members(uid)`, not only the root. An answer given before two tracks were linked stays on the track it was given to, which is what makes a link reversible. And when an item gets another `sg_uid`, write all its `sg_*` fields again: a re-import copies those to the wrong song too.
 
 ### `audio_sig` as built (#159, for review)
 
