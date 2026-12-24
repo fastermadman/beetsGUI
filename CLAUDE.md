@@ -62,6 +62,19 @@ Every test uses a throwaway `BEETSDIR` in a temp dir — copy the pattern in
 new one. If you need to inspect real files (e.g. to check tags), reading is
 fine; writing/importing/deleting through them is not, without asking.
 
+The same goes for the app's own data, `~/Library/Application Support/beetsGUI`
+(`appdata.py`): a test that starts `server.py` sets `BEETSGUI_SUPPORT_DIR` to a
+temp dir, because the server writes to `segue.db` at startup.
+
+## Which track is it? (#159)
+
+A beets item id is not an identity (beets reuses them), and neither is `sg_uid`
+on an item (a re-import copies it to whatever file is at that path). Go from
+item to track with `identity.track_for_item()`, nothing else. To write a
+flexible attribute on an item that may have been removed meanwhile, check it
+inside the same `lib.transaction()` like `identity._stamp()`: beets stores it
+anyway, and the next item to get that id inherits it.
+
 ## Request-boundary security model (#12, #28)
 
 Two `before_request` guards in `server.py`: Host check (`_reject_foreign_host`,

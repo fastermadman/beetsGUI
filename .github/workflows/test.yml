@@ -56,6 +56,12 @@ jobs:
       - name: Run test_config_save.py
         run: python test_config_save.py
 
+      - name: Run test_seguedb.py
+        run: python test_seguedb.py
+
+      - name: Run test_identity.py
+        run: python test_identity.py
+
       - name: Run test_filter.py
         run: python test_filter.py
 

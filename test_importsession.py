@@ -125,6 +125,7 @@ class StubsourcePlugin(MetadataSourcePlugin):
 
 def start_server(beetsdir, **extra_env):
     env = {**os.environ, 'BEETSDIR': str(beetsdir),
+           'BEETSGUI_SUPPORT_DIR': str(Path(beetsdir).parent / 'appdata'),
            'BEETSGUI_PORT': str(PORT), 'BEETSGUI_NO_OPEN': '1', **extra_env}
     proc = subprocess.Popen(
         [sys.executable, str(HERE / 'server.py')], env=env,

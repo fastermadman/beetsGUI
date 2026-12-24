@@ -33,6 +33,7 @@ try:
     import configwriter
     import duplicates
     import fingerprint
+    import identity
     import importsession
     import jobs
     import libops
@@ -1615,6 +1616,8 @@ if __name__ == '__main__':
 
     if OPEN_APP:
         threading.Thread(target=open_app_when_ready, daemon=True).start()
+
+    identity.start(get_library_db_path)
 
     try:
         app.run(
