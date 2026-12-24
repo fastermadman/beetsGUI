@@ -216,4 +216,4 @@ Built by DR. WARTEMAL — if you'd like to hear what this tool is for, find my m
 
 ## License
 
-AGPLv3 — see [LICENSE](LICENSE).
+AGPLv3 — see [LICENSE](LICENSE). Licences of dependencies and what they mean for sharing: [docs/licensing.md](docs/licensing.md).
