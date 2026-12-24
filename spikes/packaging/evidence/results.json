@@ -1,0 +1,1115 @@
+{
+ "run": "https://github.com/fastermadman/beetsGUI/actions/runs/51640869455",
+ "date": "2026-12-24",
+ "routes": {
+  "autobpm (macos-15)": {
+   "size": {
+    "installed_mb": 471,
+    "zip_mb": 161,
+    "needs_macos": "14.0"
+   },
+   "checks": {
+    "first start": [
+     "pass",
+     "1.76 s (limit 10 s), disk cache emptied"
+    ],
+    "second start": [
+     "pass",
+     "0.54 s (limit 3 s)"
+    ],
+    "preset plugins load": [
+     "pass",
+     "19 of 19 load"
+    ],
+    "plugin from a user folder loads": [
+     "pass",
+     "imports mailbox, colorsys, xmlrpc, wave"
+    ],
+    "ffmpeg runs, empty PATH": [
+     "pass",
+     "ffmpeg version 9.0 Copyright (c) 2000-2026 the FFmpeg developers"
+    ],
+    "fpcalc runs, empty PATH": [
+     "pass",
+     "fpcalc version 1.5.1 (FFmpeg Lavc58.134.100 Lavf58.76.100 SwR3.9.100)"
+    ],
+    "mediafile reads a tag": [
+     "pass",
+     "Søndag 1"
+    ],
+    "acoustic fingerprint of a file": [
+     "pass",
+     "[3, 18]"
+    ],
+    "reads the text catalogue": [
+     "pass",
+     "Ærøskøbing · 音楽 · Музыка"
+    ],
+    "HTTPS (requests)": [
+     "pass",
+     "200"
+    ],
+    "HTTPS (standard library)": [
+     "pass",
+     "200"
+    ],
+    "system language": [
+     "pass",
+     "['da-DK', 'en-US']"
+    ],
+    "the decoy home library was left alone": [
+     "pass",
+     ""
+    ]
+   }
+  },
+  "naive (macos-15)": {
+   "size": {
+    "installed_mb": 110,
+    "zip_mb": 51,
+    "needs_macos": "14.0"
+   },
+   "checks": {
+    "first start": [
+     "pass",
+     "2.26 s (limit 10 s), disk cache emptied"
+    ],
+    "second start": [
+     "pass",
+     "0.42 s (limit 3 s)"
+    ],
+    "preset plugins load": [
+     "fail",
+     "0 of 19 load; lost: {'beatport4': \"ModuleNotFoundError: No module named 'beetsplug.beatport4'\", 'bpsync': \"ModuleNotFoundError: No module named 'beetsplug.bpsync'\", 'convert': \"ModuleNotFoundError: No module named 'beetsplug.convert'\", 'deezer': \"ModuleNotFoundError: No module named 'beetsplug.deezer'\", 'discogs': \"ModuleNotFoundError: No module named 'beetsplug.discogs'\", 'duplicates': \"ModuleNotFoundError: No module named 'beetsplug.duplicates'\", 'embedart': \"ModuleNotFoundError: No module named 'beetsplug.embedart'\", 'fetchart': \"ModuleNotFoundError: No module named 'beetsplug.fetchart'\", 'fromfilename': \"ModuleNotFoundError: No module named 'beetsplug.fromfilename'\", 'importfeeds': \"ModuleNotFoundError: No module named 'beetsplug.importfeeds'\", 'keyfinder': \"ModuleNotFoundError: No module named 'beetsplug.keyfinder'\", 'lastgenre': \"ModuleNotFoundError: No module named 'beetsplug.lastgenre'\", 'lyrics': \"ModuleNotFoundError: No module named 'beetsplug.lyrics'\", 'mbsync': \"ModuleNotFoundError: No module named 'beetsplug.mbsync'\", 'missing': \"ModuleNotFoundError: No module named 'beetsplug.missing'\", 'spotify': \"ModuleNotFoundError: No module named 'beetsplug.spotify'\", 'tidal': \"ModuleNotFoundError: No module named 'beetsplug.tidal'\", 'musicbrainz': 'imports, but beets did not load it', 'chroma': 'imports, but beets did not load it'}"
+    ],
+    "plugin from a user folder loads": [
+     "fail",
+     "imports mailbox, colorsys, xmlrpc, wave"
+    ],
+    "ffmpeg runs, empty PATH": [
+     "pass",
+     "ffmpeg version 9.0 Copyright (c) 2000-2026 the FFmpeg developers"
+    ],
+    "fpcalc runs, empty PATH": [
+     "pass",
+     "fpcalc version 1.5.1 (FFmpeg Lavc58.134.100 Lavf58.76.100 SwR3.9.100)"
+    ],
+    "mediafile reads a tag": [
+     "pass",
+     "Søndag 1"
+    ],
+    "acoustic fingerprint of a file": [
+     "pass",
+     "[3, 18]"
+    ],
+    "reads the text catalogue": [
+     "pass",
+     "Ærøskøbing · 音楽 · Музыка"
+    ],
+    "HTTPS (requests)": [
+     "pass",
+     "200"
+    ],
+    "HTTPS (standard library)": [
+     "pass",
+     "200"
+    ],
+    "system language": [
+     "pass",
+     "['da-DK', 'en-US']"
+    ],
+    "the decoy home library was left alone": [
+     "pass",
+     ""
+    ]
+   }
+  },
+  "onedir (macos-15)": {
+   "size": {
+    "installed_mb": 116,
+    "zip_mb": 54,
+    "needs_macos": "14.0"
+   },
+   "checks": {
+    "first start": [
+     "pass",
+     "1.91 s (limit 10 s), disk cache emptied"
+    ],
+    "second start": [
+     "pass",
+     "0.47 s (limit 3 s)"
+    ],
+    "preset plugins load": [
+     "pass",
+     "19 of 19 load"
+    ],
+    "plugin from a user folder loads": [
+     "pass",
+     "imports mailbox, colorsys, xmlrpc, wave"
+    ],
+    "ffmpeg runs, empty PATH": [
+     "pass",
+     "ffmpeg version 9.0 Copyright (c) 2000-2026 the FFmpeg developers"
+    ],
+    "fpcalc runs, empty PATH": [
+     "pass",
+     "fpcalc version 1.5.1 (FFmpeg Lavc58.134.100 Lavf58.76.100 SwR3.9.100)"
+    ],
+    "mediafile reads a tag": [
+     "pass",
+     "Søndag 1"
+    ],
+    "acoustic fingerprint of a file": [
+     "pass",
+     "[3, 18]"
+    ],
+    "reads the text catalogue": [
+     "pass",
+     "Ærøskøbing · 音楽 · Музыка"
+    ],
+    "HTTPS (requests)": [
+     "pass",
+     "200"
+    ],
+    "HTTPS (standard library)": [
+     "pass",
+     "200"
+    ],
+    "system language": [
+     "pass",
+     "['da-DK', 'en-US']"
+    ],
+    "opens the configured library": [
+     "pass",
+     "$TMP/segue-spike-4hrxrd2t/Bibliotek Ærø 音楽/library.db"
+    ],
+    "import starts and live events arrive": [
+     "pass",
+     "decision with 1 candidate(s)"
+    ],
+    "a second change is refused while one runs": [
+     "pass",
+     "second import 409, edit 409, convert 409"
+    ],
+    "reads and /jobs/current work while one runs": [
+     "pass",
+     "/library 200 in 2 ms"
+    ],
+    "import finishes with the chosen match": [
+     "pass",
+     "2 tracks, first \"Café 1 曲\""
+    ],
+    "tags in the file, non-Latin names on disk": [
+     "pass",
+     "Bjørk Музыка/Ærø 音楽/01 Café 1 曲.flac"
+    ],
+    "edit a tag through the app": [
+     "pass",
+     "200 200 \"Ærø 音楽\""
+    ],
+    "audio ranges (206)": [
+     "pass",
+     "206 bytes 1000-1999/54659, suffix 206, past the end 416"
+    ],
+    "convert with the bundled ffmpeg": [
+     "pass",
+     "2 ALAC file(s); {'type': 'done', 'aborted': False, 'sent': 2, 'total': 2, 'pretend': False}"
+    ],
+    "serves the interface": [
+     "pass",
+     "200, 209998 bytes"
+    ],
+    "a second engine on the same library is refused": [
+     "pass",
+     "sidecar.already_running"
+    ],
+    "window dies during a conversion: ffmpeg stops too": [
+     "pass",
+     "2 ffmpeg running, 0 left after 5.2 s"
+    ],
+    "control: server.py as it is today finds the library": [
+     "fail",
+     "opened ~/.config/beets/library.db"
+    ],
+    "FastAPI: /health and ranges": [
+     "pass",
+     "/health 200, 206 bytes 1000-1999/54659"
+    ],
+    "FastAPI: live events are not buffered": [
+     "pass",
+     "3 events over 0.8 s"
+    ],
+    "normal close leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "control, no watchdog: normal close": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "force quit leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "control, no watchdog: force quit": [
+     "fail",
+     "1 process(es) running, 1 process(es) left after 10 s"
+    ],
+    "crash leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.3 s"
+    ],
+    "control, no watchdog: crash": [
+     "fail",
+     "1 process(es) running, 1 process(es) left after 10 s"
+    ],
+    "window kills the engine it started, and stays open": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "the decoy home library was left alone": [
+     "pass",
+     ""
+    ]
+   }
+  },
+  "onedir (macos-15-intel)": {
+   "size": {
+    "installed_mb": 149,
+    "zip_mb": 62,
+    "needs_macos": "14.0"
+   },
+   "checks": {
+    "first start": [
+     "pass",
+     "1.88 s (limit 10 s), disk cache emptied"
+    ],
+    "second start": [
+     "pass",
+     "0.85 s (limit 3 s)"
+    ],
+    "preset plugins load": [
+     "pass",
+     "19 of 19 load"
+    ],
+    "plugin from a user folder loads": [
+     "pass",
+     "imports mailbox, colorsys, xmlrpc, wave"
+    ],
+    "ffmpeg runs, empty PATH": [
+     "pass",
+     "ffmpeg version 9.0.2-tessus  https://evermeet.cx/ffmpeg/  Copyright (c) 2000-2026 the FFmpeg developers"
+    ],
+    "fpcalc runs, empty PATH": [
+     "pass",
+     "fpcalc version 1.5.1 (FFmpeg Lavc58.134.100 Lavf58.76.100 SwR3.9.100)"
+    ],
+    "mediafile reads a tag": [
+     "pass",
+     "Søndag 1"
+    ],
+    "acoustic fingerprint of a file": [
+     "pass",
+     "[3, 18]"
+    ],
+    "reads the text catalogue": [
+     "pass",
+     "Ærøskøbing · 音楽 · Музыка"
+    ],
+    "HTTPS (requests)": [
+     "pass",
+     "200"
+    ],
+    "HTTPS (standard library)": [
+     "pass",
+     "200"
+    ],
+    "system language": [
+     "pass",
+     "['da-DK', 'en-US']"
+    ],
+    "opens the configured library": [
+     "pass",
+     "$TMP/segue-spike-5xifz49o/Bibliotek Ærø 音楽/library.db"
+    ],
+    "import starts and live events arrive": [
+     "pass",
+     "decision with 1 candidate(s)"
+    ],
+    "a second change is refused while one runs": [
+     "pass",
+     "second import 409, edit 409, convert 409"
+    ],
+    "reads and /jobs/current work while one runs": [
+     "pass",
+     "/library 200 in 4 ms"
+    ],
+    "import finishes with the chosen match": [
+     "pass",
+     "2 tracks, first \"Café 1 曲\""
+    ],
+    "tags in the file, non-Latin names on disk": [
+     "pass",
+     "Bjørk Музыка/Ærø 音楽/01 Café 1 曲.flac"
+    ],
+    "edit a tag through the app": [
+     "pass",
+     "200 200 \"Ærø 音楽\""
+    ],
+    "audio ranges (206)": [
+     "pass",
+     "206 bytes 1000-1999/54659, suffix 206, past the end 416"
+    ],
+    "convert with the bundled ffmpeg": [
+     "pass",
+     "2 ALAC file(s); {'type': 'done', 'aborted': False, 'sent': 2, 'total': 2, 'pretend': False}"
+    ],
+    "serves the interface": [
+     "pass",
+     "200, 209998 bytes"
+    ],
+    "a second engine on the same library is refused": [
+     "pass",
+     "sidecar.already_running"
+    ],
+    "window dies during a conversion: ffmpeg stops too": [
+     "pass",
+     "2 ffmpeg running, 0 left after 5.2 s"
+    ],
+    "control: server.py as it is today finds the library": [
+     "fail",
+     "opened ~/.config/beets/library.db"
+    ],
+    "FastAPI: /health and ranges": [
+     "pass",
+     "/health 200, 206 bytes 1000-1999/54659"
+    ],
+    "FastAPI: live events are not buffered": [
+     "pass",
+     "3 events over 0.9 s"
+    ],
+    "normal close leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.2 s"
+    ],
+    "control, no watchdog: normal close": [
+     "pass",
+     "1 process(es) running, gone after 0.2 s"
+    ],
+    "force quit leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "control, no watchdog: force quit": [
+     "fail",
+     "1 process(es) running, 1 process(es) left after 10 s"
+    ],
+    "crash leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.2 s"
+    ],
+    "control, no watchdog: crash": [
+     "fail",
+     "1 process(es) running, 1 process(es) left after 10 s"
+    ],
+    "window kills the engine it started, and stays open": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "the decoy home library was left alone": [
+     "pass",
+     ""
+    ]
+   }
+  },
+  "onefile (macos-15)": {
+   "size": {
+    "installed_mb": 54,
+    "zip_mb": 54,
+    "needs_macos": "11.0"
+   },
+   "checks": {
+    "first start": [
+     "pass",
+     "2.11 s (limit 10 s), disk cache emptied"
+    ],
+    "second start": [
+     "pass",
+     "1.35 s (limit 3 s)"
+    ],
+    "preset plugins load": [
+     "pass",
+     "19 of 19 load"
+    ],
+    "plugin from a user folder loads": [
+     "pass",
+     "imports mailbox, colorsys, xmlrpc, wave"
+    ],
+    "ffmpeg runs, empty PATH": [
+     "pass",
+     "ffmpeg version 9.0 Copyright (c) 2000-2026 the FFmpeg developers"
+    ],
+    "fpcalc runs, empty PATH": [
+     "pass",
+     "fpcalc version 1.5.1 (FFmpeg Lavc58.134.100 Lavf58.76.100 SwR3.9.100)"
+    ],
+    "mediafile reads a tag": [
+     "pass",
+     "Søndag 1"
+    ],
+    "acoustic fingerprint of a file": [
+     "pass",
+     "[3, 18]"
+    ],
+    "reads the text catalogue": [
+     "pass",
+     "Ærøskøbing · 音楽 · Музыка"
+    ],
+    "HTTPS (requests)": [
+     "pass",
+     "200"
+    ],
+    "HTTPS (standard library)": [
+     "pass",
+     "200"
+    ],
+    "system language": [
+     "pass",
+     "['da-DK', 'en-US']"
+    ],
+    "opens the configured library": [
+     "pass",
+     "$TMP/segue-spike-pbby6q6a/Bibliotek Ærø 音楽/library.db"
+    ],
+    "import starts and live events arrive": [
+     "pass",
+     "decision with 1 candidate(s)"
+    ],
+    "a second change is refused while one runs": [
+     "pass",
+     "second import 409, edit 409, convert 409"
+    ],
+    "reads and /jobs/current work while one runs": [
+     "pass",
+     "/library 200 in 3 ms"
+    ],
+    "import finishes with the chosen match": [
+     "pass",
+     "2 tracks, first \"Café 1 曲\""
+    ],
+    "tags in the file, non-Latin names on disk": [
+     "pass",
+     "Bjørk Музыка/Ærø 音楽/01 Café 1 曲.flac"
+    ],
+    "edit a tag through the app": [
+     "pass",
+     "200 200 \"Ærø 音楽\""
+    ],
+    "audio ranges (206)": [
+     "pass",
+     "206 bytes 1000-1999/54659, suffix 206, past the end 416"
+    ],
+    "convert with the bundled ffmpeg": [
+     "pass",
+     "2 ALAC file(s); {'type': 'done', 'aborted': False, 'sent': 2, 'total': 2, 'pretend': False}"
+    ],
+    "serves the interface": [
+     "pass",
+     "200, 209998 bytes"
+    ],
+    "a second engine on the same library is refused": [
+     "pass",
+     "sidecar.already_running"
+    ],
+    "window dies during a conversion: ffmpeg stops too": [
+     "pass",
+     "2 ffmpeg running, 0 left after 5.2 s"
+    ],
+    "control: server.py as it is today finds the library": [
+     "fail",
+     "opened ~/.config/beets/library.db"
+    ],
+    "FastAPI: /health and ranges": [
+     "pass",
+     "/health 200, 206 bytes 1000-1999/54659"
+    ],
+    "FastAPI: live events are not buffered": [
+     "pass",
+     "3 events over 0.9 s"
+    ],
+    "normal close leaves nothing behind": [
+     "pass",
+     "2 process(es) running, gone after 0.1 s"
+    ],
+    "control, no watchdog: normal close": [
+     "pass",
+     "2 process(es) running, gone after 0.1 s"
+    ],
+    "force quit leaves nothing behind": [
+     "pass",
+     "2 process(es) running, gone after 0.1 s"
+    ],
+    "control, no watchdog: force quit": [
+     "fail",
+     "2 process(es) running, 2 process(es) left after 10 s"
+    ],
+    "crash leaves nothing behind": [
+     "pass",
+     "2 process(es) running, gone after 0.2 s"
+    ],
+    "control, no watchdog: crash": [
+     "fail",
+     "2 process(es) running, 2 process(es) left after 10 s"
+    ],
+    "window kills the engine it started, and stays open": [
+     "fail",
+     "2 process(es) running, 1 process(es) left after 10 s"
+    ],
+    "the decoy home library was left alone": [
+     "pass",
+     ""
+    ]
+   }
+  },
+  "pywebview (macos-15)": {
+   "size": {
+    "installed_mb": 119,
+    "zip_mb": 57,
+    "needs_macos": "14.0"
+   },
+   "checks": {
+    "first start": [
+     "pass",
+     "7.55 s (limit 10 s), disk cache emptied"
+    ],
+    "a window opens": [
+     "pass",
+     "beetsGUI"
+    ],
+    "preset plugins load": [
+     "pass",
+     "19 of 19 load"
+    ],
+    "plugin from a user folder loads": [
+     "pass",
+     "imports mailbox, colorsys, xmlrpc, wave"
+    ],
+    "ffmpeg runs, empty PATH": [
+     "pass",
+     "ffmpeg version 9.0 Copyright (c) 2000-2026 the FFmpeg developers"
+    ],
+    "fpcalc runs, empty PATH": [
+     "pass",
+     "fpcalc version 1.5.1 (FFmpeg Lavc58.134.100 Lavf58.76.100 SwR3.9.100)"
+    ],
+    "mediafile reads a tag": [
+     "pass",
+     "Søndag 1"
+    ],
+    "acoustic fingerprint of a file": [
+     "pass",
+     "[3, 18]"
+    ],
+    "reads the text catalogue": [
+     "pass",
+     "Ærøskøbing · 音楽 · Музыка"
+    ],
+    "HTTPS (requests)": [
+     "pass",
+     "200"
+    ],
+    "HTTPS (standard library)": [
+     "pass",
+     "200"
+    ],
+    "system language": [
+     "pass",
+     "['da-DK', 'en-US']"
+    ],
+    "opens the configured library": [
+     "pass",
+     "$TMP/segue-spike-teugu9tz/Bibliotek Ærø 音楽/library.db"
+    ],
+    "import starts and live events arrive": [
+     "pass",
+     "decision with 1 candidate(s)"
+    ],
+    "a second change is refused while one runs": [
+     "pass",
+     "second import 409, edit 409, convert 409"
+    ],
+    "reads and /jobs/current work while one runs": [
+     "pass",
+     "/library 200 in 4 ms"
+    ],
+    "import finishes with the chosen match": [
+     "pass",
+     "2 tracks, first \"Café 1 曲\""
+    ],
+    "tags in the file, non-Latin names on disk": [
+     "pass",
+     "Bjørk Музыка/Ærø 音楽/01 Café 1 曲.flac"
+    ],
+    "edit a tag through the app": [
+     "pass",
+     "200 200 \"Ærø 音楽\""
+    ],
+    "audio ranges (206)": [
+     "pass",
+     "206 bytes 1000-1999/54659, suffix 206, past the end 416"
+    ],
+    "convert with the bundled ffmpeg": [
+     "pass",
+     "2 ALAC file(s); {'type': 'done', 'aborted': False, 'sent': 2, 'total': 2, 'pretend': False}"
+    ],
+    "serves the interface": [
+     "pass",
+     "200, 209998 bytes"
+    ],
+    "normal close leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "second start": [
+     "pass",
+     "0.82 s (limit 3 s)"
+    ],
+    "force quit leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "crash leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "window dies during a conversion: ffmpeg stops too": [
+     "fail",
+     "2 ffmpeg running, 2 left after 10.2 s"
+    ],
+    "the decoy home library was left alone": [
+     "pass",
+     ""
+    ]
+   }
+  },
+  "relocatable (macos-15)": {
+   "size": {
+    "installed_mb": 218,
+    "zip_mb": 81,
+    "needs_macos": "12.0"
+   },
+   "checks": {
+    "first start": [
+     "pass",
+     "1.33 s (limit 10 s), disk cache emptied"
+    ],
+    "second start": [
+     "pass",
+     "0.33 s (limit 3 s)"
+    ],
+    "preset plugins load": [
+     "pass",
+     "19 of 19 load"
+    ],
+    "plugin from a user folder loads": [
+     "pass",
+     "imports mailbox, colorsys, xmlrpc, wave"
+    ],
+    "ffmpeg runs, empty PATH": [
+     "pass",
+     "ffmpeg version 9.0 Copyright (c) 2000-2026 the FFmpeg developers"
+    ],
+    "fpcalc runs, empty PATH": [
+     "pass",
+     "fpcalc version 1.5.1 (FFmpeg Lavc58.134.100 Lavf58.76.100 SwR3.9.100)"
+    ],
+    "mediafile reads a tag": [
+     "pass",
+     "Søndag 1"
+    ],
+    "acoustic fingerprint of a file": [
+     "pass",
+     "[3, 18]"
+    ],
+    "reads the text catalogue": [
+     "pass",
+     "Ærøskøbing · 音楽 · Музыка"
+    ],
+    "HTTPS (requests)": [
+     "pass",
+     "200"
+    ],
+    "HTTPS (standard library)": [
+     "pass",
+     "200"
+    ],
+    "system language": [
+     "pass",
+     "['da-DK', 'en-US']"
+    ],
+    "opens the configured library": [
+     "pass",
+     "$TMP/segue-spike-zye_c14f/Bibliotek Ærø 音楽/library.db"
+    ],
+    "import starts and live events arrive": [
+     "pass",
+     "decision with 1 candidate(s)"
+    ],
+    "a second change is refused while one runs": [
+     "pass",
+     "second import 409, edit 409, convert 409"
+    ],
+    "reads and /jobs/current work while one runs": [
+     "pass",
+     "/library 200 in 7 ms"
+    ],
+    "import finishes with the chosen match": [
+     "pass",
+     "2 tracks, first \"Café 1 曲\""
+    ],
+    "tags in the file, non-Latin names on disk": [
+     "pass",
+     "Bjørk Музыка/Ærø 音楽/01 Café 1 曲.flac"
+    ],
+    "edit a tag through the app": [
+     "pass",
+     "200 200 \"Ærø 音楽\""
+    ],
+    "audio ranges (206)": [
+     "pass",
+     "206 bytes 1000-1999/54659, suffix 206, past the end 416"
+    ],
+    "convert with the bundled ffmpeg": [
+     "pass",
+     "2 ALAC file(s); {'type': 'done', 'aborted': False, 'sent': 2, 'total': 2, 'pretend': False}"
+    ],
+    "serves the interface": [
+     "pass",
+     "200, 209998 bytes"
+    ],
+    "a second engine on the same library is refused": [
+     "pass",
+     "sidecar.already_running"
+    ],
+    "window dies during a conversion: ffmpeg stops too": [
+     "pass",
+     "2 ffmpeg running, 0 left after 5.3 s"
+    ],
+    "control: server.py as it is today finds the library": [
+     "fail",
+     "opened ~/.config/beets/library.db"
+    ],
+    "FastAPI: /health and ranges": [
+     "pass",
+     "/health 200, 206 bytes 1000-1999/54659"
+    ],
+    "FastAPI: live events are not buffered": [
+     "pass",
+     "3 events over 0.9 s"
+    ],
+    "normal close leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "control, no watchdog: normal close": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "force quit leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "control, no watchdog: force quit": [
+     "fail",
+     "1 process(es) running, 1 process(es) left after 10 s"
+    ],
+    "crash leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.0 s"
+    ],
+    "control, no watchdog: crash": [
+     "fail",
+     "1 process(es) running, 1 process(es) left after 10 s"
+    ],
+    "window kills the engine it started, and stays open": [
+     "pass",
+     "1 process(es) running, gone after 0.0 s"
+    ],
+    "the decoy home library was left alone": [
+     "pass",
+     ""
+    ]
+   }
+  },
+  "relocatable (macos-15-intel)": {
+   "size": {
+    "installed_mb": 262,
+    "zip_mb": 97,
+    "needs_macos": "10.15"
+   },
+   "checks": {
+    "first start": [
+     "pass",
+     "2.73 s (limit 10 s), disk cache emptied"
+    ],
+    "second start": [
+     "pass",
+     "0.64 s (limit 3 s)"
+    ],
+    "preset plugins load": [
+     "pass",
+     "19 of 19 load"
+    ],
+    "plugin from a user folder loads": [
+     "pass",
+     "imports mailbox, colorsys, xmlrpc, wave"
+    ],
+    "ffmpeg runs, empty PATH": [
+     "pass",
+     "ffmpeg version 9.0.2-tessus  https://evermeet.cx/ffmpeg/  Copyright (c) 2000-2026 the FFmpeg developers"
+    ],
+    "fpcalc runs, empty PATH": [
+     "pass",
+     "fpcalc version 1.5.1 (FFmpeg Lavc58.134.100 Lavf58.76.100 SwR3.9.100)"
+    ],
+    "mediafile reads a tag": [
+     "pass",
+     "Søndag 1"
+    ],
+    "acoustic fingerprint of a file": [
+     "pass",
+     "[3, 18]"
+    ],
+    "reads the text catalogue": [
+     "pass",
+     "Ærøskøbing · 音楽 · Музыка"
+    ],
+    "HTTPS (requests)": [
+     "pass",
+     "200"
+    ],
+    "HTTPS (standard library)": [
+     "pass",
+     "200"
+    ],
+    "system language": [
+     "pass",
+     "['da-DK', 'en-US']"
+    ],
+    "opens the configured library": [
+     "pass",
+     "$TMP/segue-spike-vuravfrw/Bibliotek Ærø 音楽/library.db"
+    ],
+    "import starts and live events arrive": [
+     "pass",
+     "decision with 1 candidate(s)"
+    ],
+    "a second change is refused while one runs": [
+     "pass",
+     "second import 409, edit 409, convert 409"
+    ],
+    "reads and /jobs/current work while one runs": [
+     "pass",
+     "/library 200 in 7 ms"
+    ],
+    "import finishes with the chosen match": [
+     "pass",
+     "2 tracks, first \"Café 1 曲\""
+    ],
+    "tags in the file, non-Latin names on disk": [
+     "pass",
+     "Bjørk Музыка/Ærø 音楽/01 Café 1 曲.flac"
+    ],
+    "edit a tag through the app": [
+     "pass",
+     "200 200 \"Ærø 音楽\""
+    ],
+    "audio ranges (206)": [
+     "pass",
+     "206 bytes 1000-1999/54659, suffix 206, past the end 416"
+    ],
+    "convert with the bundled ffmpeg": [
+     "pass",
+     "2 ALAC file(s); {'type': 'done', 'aborted': False, 'sent': 2, 'total': 2, 'pretend': False}"
+    ],
+    "serves the interface": [
+     "pass",
+     "200, 209998 bytes"
+    ],
+    "a second engine on the same library is refused": [
+     "pass",
+     "sidecar.already_running"
+    ],
+    "window dies during a conversion: ffmpeg stops too": [
+     "pass",
+     "2 ffmpeg running, 0 left after 5.1 s"
+    ],
+    "control: server.py as it is today finds the library": [
+     "fail",
+     "opened ~/.config/beets/library.db"
+    ],
+    "FastAPI: /health and ranges": [
+     "pass",
+     "/health 200, 206 bytes 1000-1999/54659"
+    ],
+    "FastAPI: live events are not buffered": [
+     "pass",
+     "3 events over 0.9 s"
+    ],
+    "normal close leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.2 s"
+    ],
+    "control, no watchdog: normal close": [
+     "pass",
+     "1 process(es) running, gone after 0.2 s"
+    ],
+    "force quit leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "control, no watchdog: force quit": [
+     "fail",
+     "1 process(es) running, 1 process(es) left after 10 s"
+    ],
+    "crash leaves nothing behind": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "control, no watchdog: crash": [
+     "fail",
+     "1 process(es) running, 1 process(es) left after 10 s"
+    ],
+    "window kills the engine it started, and stays open": [
+     "pass",
+     "1 process(es) running, gone after 0.1 s"
+    ],
+    "the decoy home library was left alone": [
+     "pass",
+     ""
+    ]
+   }
+  },
+  "tauri (macos-15)": {
+   "size": {
+    "installed_mb": 227,
+    "zip_mb": 97,
+    "needs_macos": "12.0"
+   },
+   "checks": {
+    "first start": [
+     "pass",
+     "5.53 s (limit 10 s), disk cache emptied"
+    ],
+    "a window opens": [
+     "pass",
+     "Segue"
+    ],
+    "preset plugins load": [
+     "pass",
+     "19 of 19 load"
+    ],
+    "plugin from a user folder loads": [
+     "pass",
+     "imports mailbox, colorsys, xmlrpc, wave"
+    ],
+    "ffmpeg runs, empty PATH": [
+     "pass",
+     "ffmpeg version 9.0 Copyright (c) 2000-2026 the FFmpeg developers"
+    ],
+    "fpcalc runs, empty PATH": [
+     "pass",
+     "fpcalc version 1.5.1 (FFmpeg Lavc58.134.100 Lavf58.76.100 SwR3.9.100)"
+    ],
+    "mediafile reads a tag": [
+     "pass",
+     "Søndag 1"
+    ],
+    "acoustic fingerprint of a file": [
+     "pass",
+     "[3, 18]"
+    ],
+    "reads the text catalogue": [
+     "pass",
+     "Ærøskøbing · 音楽 · Музыка"
+    ],
+    "HTTPS (requests)": [
+     "pass",
+     "200"
+    ],
+    "HTTPS (standard library)": [
+     "pass",
+     "200"
+    ],
+    "system language": [
+     "pass",
+     "['da-DK', 'en-US']"
+    ],
+    "opens the configured library": [
+     "pass",
+     "$TMP/segue-spike-7l4ynhhm/Bibliotek Ærø 音楽/library.db"
+    ],
+    "import starts and live events arrive": [
+     "pass",
+     "decision with 1 candidate(s)"
+    ],
+    "a second change is refused while one runs": [
+     "pass",
+     "second import 409, edit 409, convert 409"
+    ],
+    "reads and /jobs/current work while one runs": [
+     "pass",
+     "/library 200 in 5 ms"
+    ],
+    "import finishes with the chosen match": [
+     "pass",
+     "2 tracks, first \"Café 1 曲\""
+    ],
+    "tags in the file, non-Latin names on disk": [
+     "pass",
+     "Bjørk Музыка/Ærø 音楽/01 Café 1 曲.flac"
+    ],
+    "edit a tag through the app": [
+     "pass",
+     "200 200 \"Ærø 音楽\""
+    ],
+    "audio ranges (206)": [
+     "pass",
+     "206 bytes 1000-1999/54659, suffix 206, past the end 416"
+    ],
+    "convert with the bundled ffmpeg": [
+     "pass",
+     "2 ALAC file(s); {'type': 'done', 'aborted': False, 'sent': 2, 'total': 2, 'pretend': False}"
+    ],
+    "serves the interface": [
+     "pass",
+     "200, 209998 bytes"
+    ],
+    "normal close leaves nothing behind": [
+     "pass",
+     "2 process(es) running, gone after 0.1 s"
+    ],
+    "second start": [
+     "pass",
+     "0.99 s (limit 3 s)"
+    ],
+    "force quit leaves nothing behind": [
+     "pass",
+     "2 process(es) running, gone after 0.1 s"
+    ],
+    "crash leaves nothing behind": [
+     "pass",
+     "2 process(es) running, gone after 0.1 s"
+    ],
+    "window dies during a conversion: ffmpeg stops too": [
+     "pass",
+     "2 ffmpeg running, 0 left after 5.1 s"
+    ],
+    "the decoy home library was left alone": [
+     "pass",
+     ""
+    ]
+   }
+  }
+ }
+}
