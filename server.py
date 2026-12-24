@@ -715,17 +715,27 @@ def library_modify():
 
 @app.route('/library/update', methods=['POST'])
 def library_update():
-    """Body: {"scope": {...}, "pretend": true}. `pretend` defaults to true:
-    this rewrites library rows, so an omitted flag must not mean "do it"."""
+    """Body: {"scope": {...}, "pretend": true, "expect_missing": 12}.
+    `pretend` defaults to true: this rewrites library rows, so an omitted flag
+    must not mean "do it". `expect_missing` is the previewed number of tracks
+    without a file, needed before many of them are dropped (libops.update)."""
     if busy := _busy_response():
         return busy
     data = request.get_json(silent=True) or {}
+    expect = data.get('expect_missing')
+    if isinstance(expect, bool) or not isinstance(expect, int):
+        expect = None
     try:
-        output = libops.update(libops.scope_query(data),
-                               bool(data.get('pretend', True)))
+        output, missing = libops.update(libops.scope_query(data),
+                                        bool(data.get('pretend', True)), expect)
+    except libops.MessageError as e:
+        status = 400 if e.code == 'update.folder_unavailable' else 409
+        return jsonify({'ok': False, 'error': str(e), 'code': e.code,
+                        'values': e.values}), status
     except UserError as e:
         return jsonify({'ok': False, 'error': str(e)}), 400
-    return jsonify({'ok': True, 'output': output})
+    return jsonify({'ok': True, 'output': output, 'missing': missing,
+                    'needs_confirm': missing > libops.MAX_UNCONFIRMED_MISSING})
 
 
 @app.route('/library/write', methods=['POST'])
