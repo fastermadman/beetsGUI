@@ -501,6 +501,53 @@ def test_known_limit_same_name_and_length():
         assert w.uid(b) != uid
 
 
+def test_server_matches_the_library_at_startup():
+    """The real thing: a real import, a real server, a real re-import."""
+    import sqlite3
+    import time
+
+    from test_importsession import start_server, stop_server
+    base = TMP / 'server'
+    beetsdir, music = base / 'beets', base / 'music'
+    beetsdir.mkdir(parents=True)
+    music.mkdir()
+    (beetsdir / 'config.yaml').write_text(
+        f'directory: {music}\nlibrary: {beetsdir / "library.db"}\nplugins: []\n')
+    for name in ('radio', 'cyrillic'):
+        shutil.copyfile(TMP / 'pool' / f'{name}.flac', music / f'{name}.flac')
+
+    def beet_import():
+        subprocess.run([sys.executable, '-m', 'beets', 'import', '-qACs', str(music)],
+                       env={**os.environ, 'BEETSDIR': str(beetsdir)}, check=True,
+                       capture_output=True)
+
+    def uids():
+        con = sqlite3.connect(beetsdir / 'library.db')
+        rows = con.execute("""SELECT i.path, a.value FROM items i JOIN item_attributes a
+                              ON a.entity_id = i.id AND a.key = 'sg_uid'""").fetchall()
+        con.close()
+        return dict(rows)
+
+    beet_import()
+    config = (beetsdir / 'config.yaml').read_bytes()
+    proc = start_server(beetsdir)
+    try:
+        for _ in range(100):
+            if len(uids()) == 2:
+                break
+            time.sleep(.1)
+    finally:
+        stop_server(proc)
+    before = uids()
+    assert len(set(before.values())) == 2, before
+    assert (base / 'appdata' / 'segue.db').exists()
+    assert (beetsdir / 'config.yaml').read_bytes() == config
+    # beets carries the id over to whatever is at the path now.
+    shutil.copyfile(TMP / 'pool' / 'japanese.flac', music / 'radio.flac')
+    beet_import()
+    assert uids() == before, 'beets no longer copies flexible attributes'
+
+
 def test_messages_cover_every_code():
     source = Path(identity.__file__).read_text()
     source += Path(seguedb.__file__).read_text()

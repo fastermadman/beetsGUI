@@ -35,7 +35,7 @@ import unicodedata
 import uuid
 from collections import Counter, namedtuple
 
-from beets import library
+from beets import config, library
 from beets.dbcore import types
 
 import audiosig
@@ -601,25 +601,27 @@ def _wait_for_jobs():
         time.sleep(0.5)
 
 
-def start(library_path):
+def start(before=lambda: None):
     """Start the background thread and ask for the first run.
 
-    `library_path()` returns where library.db is. It is called on the thread,
-    because it can start a `beet` process, and nothing is opened while the
-    file doesn't exist: a first start must not create the library itself.
+    `before` runs first, on the thread. The server passes the function that
+    starts its first `beet` process: beets may migrate the library then, and
+    two processes should not do that at once.
     """
     def work():
         while True:
             _wake.wait()
             _wake.clear()
             try:
-                if not os.path.exists(library_path()):
+                before()
+                # The library get_library() would open. Not there yet on a
+                # first start, and it isn't for us to create it.
+                if not os.path.exists(config['library'].as_filename()):
                     continue
                 _wait_for_jobs()
                 lib = get_library()
                 register_field()
-                counts = reconcile(lib, _wait_for_jobs)
-                log.info('reconciled: %s', counts)
+                log.info('reconciled: %s', reconcile(lib, _wait_for_jobs))
             except Exception:
                 log.exception('could not match the library with segue.db')
 
