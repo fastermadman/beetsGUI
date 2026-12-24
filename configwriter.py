@@ -307,8 +307,8 @@ def dumps(cfg: dict) -> str:
     """Serialize, and prove the result parses back to what went in.
 
     The realistic way to brick this app is a config beets can't load, since
-    get_config_path() shells out to `beet config --path` and everything
-    downstream depends on it. safe_dump quoting whatever it's handed makes
+    every library path is read from it (beetspaths.py) and everything
+    downstream depends on that. safe_dump quoting whatever it's handed makes
     that unlikely; reading it back makes it checked.
     """
     text = yaml.safe_dump(cfg, sort_keys=False, default_flow_style=False,

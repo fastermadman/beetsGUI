@@ -19,7 +19,6 @@ from pathlib import Path
 
 from platform import python_version
 
-import beets
 from beets import library, plugins
 from beets.dbcore.query import OrQuery, PathQuery
 from beets.ui import UserError
@@ -380,7 +379,7 @@ def playlist_item_ids(playlist_dir, names):
     absolute as-is, otherwise relative to the library directory.
     """
     lib = get_library()
-    library_dir = beets.config['directory'].as_filename()
+    library_dir = os.fsdecode(lib.directory)
     ids = set()
     for name in names:
         m3u = Path(os.path.expanduser(playlist_dir)) / f'{name}.m3u'
