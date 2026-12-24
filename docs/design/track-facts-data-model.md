@@ -59,6 +59,8 @@ Når appen starter, og efter hver import, kører en afstemning, der kobler beets
 
 Et nummer der er fjernet fra beets, beholder sin række og sine fakta i `segue.db`. Kommer filen tilbage, får den sine svar igen.
 
+*(Added in English 2026-12-24 with #159, `segue.db` schema version 1. For the user's review; being completed in the same PR.)*
+
 ## Fakta, kilder og rangorden
 
 `segue.db` gemmer ét svar pr. nummer, akse og kilde, og beets får kun vinderen. Det er ændringen i forhold til #152, som i dag kun har `sg_*`-felterne: et felt i beets kan holde ét svar, så når du fortryder dit eget, er analysens svar væk.

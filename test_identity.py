@@ -376,6 +376,59 @@ def test_title_only_is_never_more_than_a_question():
         assert [l['code'] for l in w.links()] == ['identity.ask.same_title']
 
 
+def test_name_only_beets_knows_is_never_more_than_a_question():
+    """The random histories found this: a file replaced before the app first
+    looked still has the old name in beets."""
+    with world() as w:
+        a = w.new('other')
+        uid = w.uid(a)
+        w.get(a).remove()
+        b = w.new('other', 'mp3', to='b.mp3')
+        w.put('length', 'mp3', to='b.mp3')
+        assert w.get(b).title == 'Halo'
+        assert w.uid(b) != uid
+        assert [l['state'] for l in w.links()] == ['open']
+
+
+def test_title_only_at_the_same_path_is_a_question():
+    with world() as w:
+        ids = []
+        for name in ('other', 'length'):
+            path = w.put(name, to='01 Track 01.flac')
+            tag(path, '', 'Track 01')
+            ids.append(w.add(path))
+            uid = w.uid(ids[-1])
+            w.get(ids[-1]).remove()
+        assert [l['state'] for l in w.links()] == ['open'] and uid
+
+
+def test_file_replaced_before_it_was_ever_read():
+    """Created while the drive was away; another song of the same length is
+    there when it comes back."""
+    with world() as w:
+        item = w.new('other', to='x.flac')
+        w.put('length', to='x.flac')
+        away = w.music.rename(w.dir / 'unmounted')
+        uid = w.uid(item)
+        assert uid
+        away.rename(w.music)
+        assert w.uid(item) not in (None, uid)
+
+
+def test_changed_in_beets_while_the_drive_is_away():
+    with world() as w:
+        item = w.new('other')
+        assert w.uid(item)
+        away = w.music.rename(w.dir / 'unmounted')
+        assert w.uid(item)
+        obj = w.get(item)
+        obj.title = 'Something else'
+        obj.store()
+        assert w.uid(item) is None               # a retag, or another file?
+        away.rename(w.music)
+        assert w.uid(item)
+
+
 def test_unmounted_drive():
     with world() as w:
         a = w.new('radio')
