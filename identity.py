@@ -8,8 +8,8 @@ nobody notices it. So there are three claims and three outcomes:
 
 * **Same audio** (equal `audio_sig`): proof. The file joins the track. A track
   can have many files, so deleting one of two copies loses nothing.
-* **Same recording** (other audio, but the artist and title in the file and its
-  length agree, and there is only one candidate): the new sound gets its own track that points
+* **Same recording** (other audio, but the files' own artist, title and length
+  agree, and there is only one candidate): the new sound gets its own track that points
   at the old one. `answer(link, same=False)` takes the pointer away again.
 * **Anything weaker:** its own track, and an open question for the user.
 
@@ -170,12 +170,15 @@ def items_for_track(con, uid):
 
 
 def _names(con, uid):
-    """Every name key this track has been seen with."""
+    """The names this track has been seen with: (in its files, in beets)."""
     uids = members(con, uid)
-    return {r[0] for r in con.execute(
-        f'''SELECT track_key FROM tracks WHERE track_uid IN ({_marks(uids)})
-            UNION SELECT tag_key FROM track_files
-            WHERE track_uid IN ({_marks(uids)})''', uids + uids)} - {None}
+    marks = _marks(uids)
+    return ({r[0] for r in con.execute(
+                f'SELECT tag_key FROM track_files WHERE track_uid IN ({marks})',
+                uids)} - {None},
+            {r[0] for r in con.execute(
+                f'SELECT track_key FROM tracks WHERE track_uid IN ({marks})',
+                uids)} - {None})
 
 
 def _owner(con, sig):
@@ -378,9 +381,10 @@ def _was_unheard(con, uid, audio, tag_key):
 def _weigh(con, uid, other, tag_key, length_ms, link=True):
     """Compare a sound with the track it seems to continue: the one its item
     claims, or the one that used to be at its path."""
-    name = tag_key in _names(con, other)
+    in_files, in_beets = _names(con, other)
+    name = tag_key in in_files | in_beets
     length = _same_length(_track(con, other)['length_ms'], length_ms)
-    if name and length and link and tag_key[0] == 'A':     # artist and title
+    if link and length and tag_key in in_files and tag_key[0] == 'A':
         _link(con, uid, other, 'auto', 'identity.link.same_recording')
         return 'auto'
     if name or length:
@@ -394,8 +398,9 @@ def _weigh(con, uid, other, tag_key, length_ms, link=True):
 def _weigh_names(con, uid, tag_key, beets_key, length_ms, skip):
     """Compare a sound with every track of the same name.
 
-    Only the name in the file can link: the one in beets may describe a file
-    that has been replaced since. It is still good enough to ask about.
+    Only names read from files can link, on both sides: the ones in beets may
+    describe a file that has been replaced since, or be a slip in an edit.
+    They are still good enough to ask about.
     """
     fits, questions = [], []
     for other in _by_name(con, {tag_key, beets_key}):
@@ -403,11 +408,12 @@ def _weigh_names(con, uid, tag_key, beets_key, length_ms, skip):
             continue
         gone = not items_for_track(con, other)
         length = _same_length(_track(con, other)['length_ms'], length_ms)
-        named = {k[0] for k in {tag_key, beets_key} - {None} & _names(con, other)}
-        full = 'A' in named          # artist and title, not just a title
+        in_files, in_beets = _names(con, other)
+        shared = {tag_key, beets_key} & (in_files | in_beets)
+        # Keys start with A for artist and title, T for only a title.
+        full = any(key[0] == 'A' for key in shared)
         if length and full:
-            in_file = tag_key and tag_key[0] == 'A' and tag_key in _names(con, other)
-            fits.append((other, gone and in_file))
+            fits.append((other, gone and tag_key in in_files and tag_key[0] == 'A'))
             questions.append((other, 'same_name_and_length'))
         elif length and gone:
             questions.append((other, 'same_title'))

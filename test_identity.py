@@ -73,6 +73,11 @@ RECORDINGS = {
     'clean':    ('MC Test', 'Say It (Clean)', 2.8, 14),  # 50 ms bleeped
 }
 
+# Each history plays with two of these, so that mix-ups are likely.
+GROUPS = [('radio', 'extended', 'other'), ('other', 'length'),
+          ('cyrillic', 'cyrillic2', 'japanese'), ('symbols', 'symbols2'),
+          ('untitled', 'untitled2'), ('untagged', 'untagged2'), ('explicit', 'clean')]
+
 
 def make_pool():
     # beets runs its migrations, noisily, on every new library: do it once.
@@ -477,6 +482,7 @@ class Sequence:
 
     def __init__(self, w, seed):
         self.w, self.rng = w, random.Random(seed)
+        self.cast = sorted({n for g in self.rng.sample(GROUPS, 2) for n in g})
         self.items = {}          # item id -> (recording, path)
         self.shown = {}          # item id -> recording
         self.seen = {}           # item id -> recording
@@ -512,7 +518,7 @@ class Sequence:
     # -- what can happen to a library --
 
     def op_import(self):
-        name = self.rng.choice(list(RECORDINGS))
+        name = self.rng.choice(self.cast)
         ext = self.rng.choice(list(CODECS))
         self.add(name, self.w.put(name, ext, self.fresh(ext)))
 
@@ -539,8 +545,8 @@ class Sequence:
         if item := self.pick():
             name, path = self.items[item]
             seconds = RECORDINGS[name][2]
-            names = [r[:2] for n, r in RECORDINGS.items()
-                     if n == name or r[2] != seconds] + [('New Name', name)]
+            names = [r[:2] for n, r in RECORDINGS.items() if n in self.cast
+                     and (n == name or abs(r[2] - seconds) > .3)] + [('New Name', name)]
             artist, title = self.rng.choice(names)
             if self.rng.random() < .3:
                 title = unicodedata.normalize('NFD', title)
@@ -582,7 +588,7 @@ class Sequence:
         if item := self.pick():
             path = self.items[item][1]
             ext = path.name.split('.', 1)[1]
-            name = self.rng.choice(list(RECORDINGS))
+            name = self.rng.choice(self.cast)
             self.w.put(name, ext, path.name)
             self.items[item] = name, path
             if self.rng.random() < .5:
@@ -605,7 +611,7 @@ class Sequence:
             uid = self.w.get(item).get('sg_uid')
             name, path = self.let_go(item)
             if self.rng.random() < .5:
-                name = self.rng.choice(list(RECORDINGS))
+                name = self.rng.choice(self.cast)
                 self.w.put(name, path.name.split('.', 1)[1], path.name)
             self.add(name, path, like=uid)
 
