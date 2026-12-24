@@ -2,7 +2,7 @@
 """The same checks on every route (packaging spike, #183).
 
     python check.py ROUTE OUT.json --engine CMD... [--sandbox PROFILE]
-    python check.py ROUTE OUT.json --app Segue.app
+    python check.py ROUTE OUT.json --app Segue.app --inner Contents/MacOS/Segue --bundle-id ID
 
 Runs outside the bundle, with the build Python. The bundle under test runs
 with an environment like the one Finder gives an app (no LANG, no shell
@@ -90,7 +90,9 @@ class World:
             f'pluginpath: [{plugins}]\nplugins: [spikesource, convert, duplicates, missing]\n'
             'import:\n    copy: yes\n    write: yes\n    resume: no\n'
             f'convert:\n    dest: {self.tmp / "Konverteret Ærø"}\n    format: alac\n    never_convert_lossy_files: yes\n'
-            "    formats:\n        alac: {command: ffmpeg -i $source -c:a alac -map_metadata 0 $dest, extension: m4a}\n",
+            "    formats:\n        alac: {command: ffmpeg -i $source -c:a alac -map_metadata 0 $dest, extension: m4a}\n"
+            # A conversion that takes a minute, to be interrupted.
+            "        slow: {command: ffmpeg -re -stream_loop 20 -i $source -c:a alac $dest, extension: mov}\n",
             encoding='utf-8')
         for n in (1, 2):
             subprocess.run([ffmpeg, '-loglevel', 'error', '-y', '-f', 'lavfi', '-i',
@@ -153,6 +155,30 @@ def kill_leftovers(tag):
             os.kill(pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+
+
+def converting(world):
+    out = subprocess.run(['ps', '-axww', '-o', 'pid=,command='], capture_output=True).stdout.decode(errors='replace')
+    return [int(l.split(None, 1)[0]) for l in out.splitlines() if 'ffmpeg' in l and world.tmp.name in l and '-re' in l]
+
+
+def die_while_converting(base, world, die):
+    """The helper programs count too: ffmpeg must not outlive the app."""
+    status, body = jcall(base, '/convert/start', {'scope': {'query': ''}, 'format': 'slow', 'pretend': False})
+    if status != 200:
+        return False, str(body)
+    start = time.monotonic()
+    while not converting(world) and time.monotonic() - start < 10:
+        time.sleep(0.05)
+    running = len(converting(world))
+    die()
+    start = time.monotonic()
+    while converting(world) and time.monotonic() - start < 10:
+        time.sleep(0.1)
+    left = converting(world)
+    for pid in left:
+        os.kill(pid, signal.SIGKILL)
+    return running > 0 and not left, f'{running} ffmpeg running, {len(left)} left after {time.monotonic() - start:.1f} s'
 
 
 # ── Checks that only need a base URL ─────────────────────────────────────────
@@ -303,23 +329,8 @@ def drop_disk_cache():
     return False
 
 
-def engine_checks(cmd, world, baseline, probe_only=False):
-    cold = drop_disk_cache()
-
-    def start(label, limit):
-        def run():
-            e = Engine([*cmd, 'serve'], world).start()
-            seconds = e.until_status()
-            e.close()
-            results.append({'check': f'{label} (seconds)', 'status': 'measured', 'detail': round(seconds, 2)})
-            return seconds <= limit, f'{seconds:.2f} s (limit {limit} s)' + (', disk cache emptied' if cold and 'first' in label else '')
-        return run
-    if not check('first start', start('first start', 10)):
-        if results[-1]['detail'].startswith('RuntimeError'):
-            return      # nothing below can work
-    check('second start', start('second start', 3))
-
-    # Inside the bundle
+def probe_checks(cmd, world, baseline):
+    """Ask the bundle to try things from the inside."""
     probe_file = world.tmp / 'probe.json'
     r = subprocess.run([*cmd, 'probe', str(probe_file)], env=world.env(), cwd='/', capture_output=True, text=True)
     if not probe_file.exists():
@@ -351,6 +362,24 @@ def engine_checks(cmd, world, baseline, probe_only=False):
         else:
             record('system language', 'not tested', 'macOS only')
 
+
+def engine_checks(cmd, world, baseline, probe_only=False):
+    cold = drop_disk_cache()
+
+    def start(label, limit):
+        def run():
+            e = Engine([*cmd, 'serve'], world).start()
+            seconds = e.until_status()
+            e.close()
+            results.append({'check': f'{label} (seconds)', 'status': 'measured', 'detail': round(seconds, 2)})
+            return seconds <= limit, f'{seconds:.2f} s (limit {limit} s)' + (', disk cache emptied' if cold and 'first' in label else '')
+        return run
+    if not check('first start', start('first start', 10)):
+        if results[-1]['detail'].startswith('RuntimeError'):
+            return      # nothing below can work
+    check('second start', start('second start', 3))
+
+    probe_checks(cmd, world, baseline)
     if probe_only:
         return
     engine = Engine([*cmd, 'serve'], world).start()
@@ -367,6 +396,16 @@ def engine_checks(cmd, world, baseline, probe_only=False):
         check('a second engine on the same library is refused', second_instance)
     finally:
         engine.close()
+
+    def crash_mid_conversion():
+        e = Engine([*cmd, 'serve'], world).start()
+        e.until_status()
+        try:
+            # Closing the pipe is all the kernel does when the window crashes.
+            return die_while_converting(e.base, world, e.proc.stdin.close)
+        finally:
+            kill_leftovers(e.tag)
+    check('window dies during a conversion: ffmpeg stops too', crash_mid_conversion)
 
     def unpatched():
         e = Engine([*cmd, 'serve'], world, extra={'SPIKE_UNPATCHED': '1'}).start()
@@ -450,7 +489,7 @@ def life_checks(cmd, world):
 
 # ── A real .app, opened the way Finder opens it ──────────────────────────────
 
-def app_checks(app, world, bundle_id):
+def app_checks(app, world, bundle_id, engine, baseline):
     marker = str(app)
     ready = world.tmp / 'ready.json'
     launch_env = {k: v for k, v in world.env().items() if k != 'PATH'}
@@ -496,6 +535,7 @@ def app_checks(app, world, bundle_id):
         r = subprocess.run(['osascript', '-e', script], capture_output=True, text=True, timeout=30)
         return r.returncode == 0 and bool(r.stdout.strip()), (r.stdout or r.stderr).strip()[:200]
     check('a window opens', window_loaded)
+    probe_checks([str(engine)], world, baseline)
     behaviour(out['base'], world)
 
     def quit_app():
@@ -525,6 +565,10 @@ def app_checks(app, world, bundle_id):
     launch()
     check('crash leaves nothing behind', closing('crash'))
     kill_leftovers(marker)
+    base, _ = launch()
+    check('window dies during a conversion: ffmpeg stops too', lambda: die_while_converting(
+        base, world, lambda: os.kill(main_pid(), signal.SIGKILL)))
+    kill_leftovers(marker)
 
 
 def main():
@@ -534,6 +578,7 @@ def main():
     ap.add_argument('--engine', nargs='+')
     ap.add_argument('--app', type=Path)
     ap.add_argument('--bundle-id')
+    ap.add_argument('--inner', help='the engine inside the .app, which answers `probe`')
     ap.add_argument('--sandbox')
     ap.add_argument('--baseline', help="probe.json from the source environment")
     ap.add_argument('--probe-only', action='store_true', help='stop after what runs inside the bundle')
@@ -544,7 +589,7 @@ def main():
     before = hashlib.sha256((decoy / 'config.yaml').read_bytes()).hexdigest()
     try:
         if args.app:
-            app_checks(args.app.resolve(), world, args.bundle_id)
+            app_checks(args.app.resolve(), world, args.bundle_id, args.app.resolve() / args.inner, args.baseline)
         else:
             cmd = args.engine
             if args.sandbox:

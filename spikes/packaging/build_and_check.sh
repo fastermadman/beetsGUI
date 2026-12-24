@@ -3,6 +3,7 @@
 #   build_and_check.sh onedir|onefile|relocatable|naive|pywebview|tauri|autobpm
 set -euo pipefail
 cd "$(dirname "$0")"
+[ "$1" = controls ] && exec ./controls.sh
 route=$1; clean=/tmp/clean; out=$PWD/results; root=$(cd ../.. && pwd)
 export SPIKE_TOOLS=$PWD/tools
 mkdir -p "$clean" "$out" dist
@@ -10,11 +11,12 @@ python fetch_tools.py tools
 
 freeze() { SPIKE_SHAPE=$1 pyinstaller --noconfirm --log-level WARN --distpath dist --workpath build sidecar.spec; }
 measure() {   # installed size, download size, newest macOS any part asks for
-  local mb zip min
+  local mb zip min list=$out/$route.minos.txt
   mb=$(du -sm "$1" | cut -f1)
   ditto -c -k --keepParent "$1" /tmp/size.zip; zip=$(du -sm /tmp/size.zip | cut -f1); rm /tmp/size.zip
-  min=$( { find "$1" -type f -print0 | xargs -0 file --no-pad | grep Mach-O | sed 's/ (for arch.*//; s/: *Mach-O.*//' | sort -u \
-    | while IFS= read -r f; do otool -l "$f" 2>/dev/null | awk '/minos|LC_VERSION_MIN/{if($1=="minos")print $2}' | head -1; done; } | sort -V | tail -1)
+  { find "$1" -type f -print0 | xargs -0 file --no-pad | grep Mach-O | sed 's/ (for arch.*//; s/: *Mach-O.*//' | sort -u \
+    | while IFS= read -r f; do otool -l "$f" 2>/dev/null | awk -v f="${f#"$1"}" '$1=="minos"{print $2, f; exit}'; done; } | sort -rV > "$list.all"
+  min=$(head -1 "$list.all" | cut -d' ' -f1); head -8 "$list.all" > "$list"; rm "$list.all"
   echo "{\"route\": \"$route\", \"installed_mb\": $mb, \"zip_mb\": $zip, \"needs_macos\": \"$min\"}" | tee "$out/$route.size.json"
 }
 gatekeeper() { { codesign -dv --verbose=2 "$1" 2>&1 | grep -E 'Signature|flags|TeamIdentifier'; spctl --assess --type execute -vv "$1" 2>&1; } | tee "$out/$route.gatekeeper.txt" || true; }
@@ -52,7 +54,7 @@ case $route in
     SPIKE_WINDOW_SRC=$PWD/build/window freeze pywebview; ditto dist/Segue.app "$clean/Segue.app"
     ./sign.sh "$clean/Segue.app"; measure "$clean/Segue.app"; gatekeeper "$clean/Segue.app"
     SPIKE_SCREENSHOT=$out/$route.png python check.py $route "$out/$route.json" "${common[@]}" \
-      --app "$clean/Segue.app" --bundle-id com.segue.spike.pywebview;;
+      --baseline /tmp/baseline.json --inner Contents/MacOS/Segue --app "$clean/Segue.app" --bundle-id com.segue.spike.pywebview;;
   tauri)
     ./build_relocatable.sh "$PWD/dist/relocatable" tools
     (cd tauri && npx --yes @tauri-apps/cli@2.13.1 build --bundles app)
@@ -61,5 +63,10 @@ case $route in
     ditto dist/relocatable "$clean/SegueTauri.app/Contents/Resources/engine"
     ./sign.sh "$clean/SegueTauri.app"; measure "$clean/SegueTauri.app"; gatekeeper "$clean/SegueTauri.app"
     SPIKE_SCREENSHOT=$out/$route.png python check.py $route "$out/$route.json" "${common[@]}" \
-      --app "$clean/SegueTauri.app" --bundle-id com.segue.spike.tauri;;
+      --baseline /tmp/baseline.json --inner Contents/Resources/engine/segue-engine --app "$clean/SegueTauri.app" --bundle-id com.segue.spike.tauri;;
 esac
+# Running the app must not change it: one stray .pyc breaks the signature.
+for app in "$clean"/*.app "$clean/segue-engine"; do
+  [ -e "$app" ] || continue
+  codesign --verify --deep --strict "$app" && echo "still validly signed after use" || echo "SIGNATURE BROKEN BY USE"
+done 2>&1 | tee "$out/$route.after.txt"

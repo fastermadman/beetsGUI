@@ -114,6 +114,10 @@ def use_bundled_tools():
     os.environ['PATH'] = os.pathsep.join(
         p for p in (str(tools), os.environ.get('PATH', '')) if p)
     os.environ['FPCALC'] = str(tools / 'fpcalc')
+    # A bundled Python looks for certificates where its builder kept them.
+    # `requests` brings its own list; the standard library needs to be told.
+    import certifi
+    os.environ.setdefault('SSL_CERT_FILE', certifi.where())
     return tools
 
 

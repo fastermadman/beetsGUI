@@ -10,7 +10,14 @@ uv python install --quiet --install-dir "$out/.uv" 3.12
 mv "$(find "$out/.uv" -maxdepth 1 -type d -name 'cpython-3.12.*' | head -1)" "$out/python"
 rm -rf "$out/.uv" "$out/python/lib/python3.12/EXTERNALLY-MANAGED"
 grep -vE '^(pyinstaller|pyinstaller-hooks-contrib|pywebview|imageio-ffmpeg)==' requirements.txt > "$out/req.txt"
-uv pip install --quiet --python "$out/python/bin/python3.12" --break-system-packages -r "$out/req.txt" "$@"
+# Ask for packages built for an older macOS than this machine's. Left alone, the
+# installer picks the newest build and the app quietly stops opening on older Macs.
+platform=()
+if [ "$(uname)" = Darwin ]; then
+  export MACOSX_DEPLOYMENT_TARGET=${SPIKE_MACOS:-12.0}
+  platform=(--only-binary :all: --python-platform "$(uname -m | sed s/arm64/aarch64/)-apple-darwin")
+fi
+uv pip install --quiet ${platform[@]+"${platform[@]}"} --python "$out/python/bin/python3.12" --break-system-packages -r "$out/req.txt" "$@"
 rm "$out/req.txt"
 # Not needed at run time.
 rm -rf "$out"/python/{include,share} "$out"/python/lib/{tcl*,tk*,itcl*,thread*,libtcl*,libtk*,pkgconfig} \

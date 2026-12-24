@@ -7,3 +7,5 @@
   (subpath "/Library/Developer") (subpath "/Applications/Xcode.app")
   (regex #"^/Users/[^/]+/(hostedtoolcache|\.local|\.pyenv|\.cargo|work)(/|$)")
   (literal "/usr/bin/python3"))
+; An app opened straight from Downloads runs from a read-only place.
+(deny file-write* (subpath "/tmp/clean") (subpath "/private/tmp/clean"))

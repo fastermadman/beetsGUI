@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        route: [onedir, onefile, relocatable, naive, autobpm, pywebview, tauri]
+        route: [controls, onedir, onefile, relocatable, naive, autobpm, pywebview, tauri]
         os: [macos-15]
         include:
           - { route: onedir, os: macos-15-intel }
