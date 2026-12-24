@@ -139,6 +139,7 @@ CREATE TABLE files (
     entry_id TEXT NOT NULL REFERENCES entries(id),
     held BLOB,                     -- our own copy, for files from an archive
     size INTEGER, mtime_ns INTEGER,
+    dest BLOB,                     -- its place in the library, once chosen
     PRIMARY KEY (run_id, path));
 CREATE INDEX files_entry ON files(entry_id);
 PRAGMA user_version = 1;
@@ -378,15 +379,17 @@ class Store:
             'question = COALESCE(?, question), private = COALESCE(?, private), updated = ? '
             'WHERE id = ?',
             (state, code, json.dumps(values),
-             json.dumps(question) if question is not None else None,
-             json.dumps(private) if private is not None else None,
+             json.dumps(question, default=str) if question is not None else None,
+             json.dumps(private, default=str) if private is not None else None,
              time.time(), entry_id))
         if state in ('imported', 'skipped'):
             self._closed.append(entry_id)
-        if code in _PASSED_OVER:
+        if code in _PASSED_OVER and code != 'import.skipped.already_done':
             return
         # The same album in an earlier run: one open question is enough.
-        close = ('failed',) if state == 'failed' else OPEN
+        close = OPEN
+        if state == 'failed' or code == 'import.skipped.already_done':
+            close = ('failed',)
         for row in self._db.execute(
                 'SELECT id, vals FROM entries WHERE id != ? AND run_id != (SELECT run_id FROM '
                 'entries WHERE id = ?) AND key = (SELECT key FROM entries WHERE id = ?) AND '
@@ -439,7 +442,8 @@ class Store:
             e[field] = json.loads(e[field]) if e[field] else None
         e['files'] = [
             {'path': os.fsdecode(f['path']), 'held': os.fsdecode(f['held']) if f['held'] else None,
-             'size': f['size'], 'mtime_ns': f['mtime_ns']}
+             'size': f['size'], 'mtime_ns': f['mtime_ns'],
+             'dest': os.fsdecode(f['dest']) if f['dest'] else None}
             for f in self._db.execute('SELECT * FROM files WHERE entry_id = ? ORDER BY path',
                                       (e['id'],))]
         return e
@@ -466,16 +470,18 @@ class Store:
                     out.setdefault(row[0], set()).add(path)
         return out
 
-    def earlier(self, run_id, paths):
-        """The newest entry for this album from another run that says
-        something about it, or None."""
+    def history(self, run_id, paths):
+        """What other runs say about this album, newest first."""
         with self._lock:
-            for row in self._db.execute(
-                    'SELECT * FROM entries WHERE run_id != ? AND key = ? ORDER BY updated DESC',
-                    (run_id, key_for(paths))):
-                if row['code'] not in _PASSED_OVER:
-                    return self._entry(row)
-        return None
+            return [self._entry(r) for r in self._db.execute(
+                'SELECT * FROM entries WHERE run_id != ? AND key = ? ORDER BY created DESC',
+                (run_id, key_for(paths))).fetchall()]
+
+    def earlier(self, run_id, paths):
+        """The newest entry from another run that says something about this
+        album, or None."""
+        skip = {*_PASSED_OVER, 'import.skipped.superseded'}
+        return next((e for e in self.history(run_id, paths) if e['code'] not in skip), None)
 
     def entries(self, run_id=None, states=STATES):
         sql = f'SELECT * FROM entries WHERE state IN ({",".join("?" * len(states))})'
@@ -485,6 +491,33 @@ class Store:
         with self._lock:
             return [self._entry(r) for r in
                     self._db.execute(sql + ' ORDER BY created', args).fetchall()]
+
+    def moving(self, run_id, source, dest):
+        """Write down a file's place in the library, before the library does."""
+        with self._lock, self._db:
+            self._db.execute('UPDATE files SET dest = ? WHERE run_id = ? AND '
+                             '(path = ? OR held = ?)', (dest, run_id, source, source))
+
+    def half_placed(self):
+        """Albums cut short while their files were being moved or copied into
+        the library: no outcome yet, but at least one file got there."""
+        self._claim()
+        if self._owner is None:
+            return []
+        with self._lock:
+            entries = [self._entry(r) for r in self._db.execute(
+                "SELECT * FROM entries WHERE (code = 'import.failed.interrupted' "
+                "OR (state IN ('parked','failed') AND answer IS NOT NULL)) AND id IN "
+                '(SELECT entry_id FROM files WHERE dest IS NOT NULL)').fetchall()]
+        return [e for e in entries if any(
+            f['dest'] and os.path.exists(f['dest']) for f in e['files'])]
+
+    def settled_in(self, run_id):
+        """How many albums of a run have their outcome."""
+        with self._lock:
+            return self._db.execute("SELECT COUNT(*) FROM entries WHERE run_id = ? AND "
+                                    "state NOT IN ('seen','found','split')",
+                                    (run_id,)).fetchone()[0]
 
     def count(self, state='parked'):
         with self._lock:
@@ -500,7 +533,11 @@ class Store:
                 "state IN ('parked','failed')", (json.dumps(answer), entry_id))
 
     def next_answered(self):
-        """The oldest stored answer not carried out yet, or None."""
+        """The oldest stored answer not carried out yet, or None. Always None
+        while another living process owns the imports: it will do them."""
+        self._claim()
+        if self._owner is None:
+            return None
         with self._lock:
             row = self._db.execute(
                 "SELECT * FROM entries WHERE answer IS NOT NULL AND state IN "

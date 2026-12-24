@@ -13,6 +13,7 @@ Needs ffmpeg to make the test audio.
 import contextlib
 import json
 import os
+import random
 import re
 import shutil
 import signal
@@ -400,6 +401,8 @@ def test_dropping_a_folder_again_asks_once():
         old = get(f'/import/runs/{first["run"]}')
         assert old['entries'][0]['code'] == 'import.skipped.superseded', old
         check(old['summary'])
+        summary, _ = auto(e.src, incremental=True)
+        assert summary['reasons'] == {'import.skipped.already_waiting': 1}, summary
     print('same folder again asks once: ok')
 
 
@@ -537,6 +540,28 @@ def test_one_bad_album_does_not_stop_the_rest():
     print('one bad album does not stop the rest: ok')
 
 
+def test_error_while_cleaning_up():
+    """The album is in, then something breaks. The others still get in."""
+    with env() as e:
+        with open(e.plugins / 'ledgerstub.py', 'a') as f:
+            f.write('''
+    def __init__(self):
+        super().__init__()
+        self.register_listener('album_imported', self.broken)
+
+    def broken(self, lib, album):
+        raise RuntimeError('plugin trouble')
+''')
+        e.stop()
+        e.start()
+        for n in 'abc':
+            make_album(e.src / n, f'Artist {n}', f'Sure {n}', [f'Song {n}'])
+        summary, _ = auto(e.src)
+        assert counts(summary) == (3, 0, 0, 0), summary
+        assert e.titles() == ['Song a', 'Song b', 'Song c'], e.titles()
+    print('error while cleaning up: ok')
+
+
 def test_archive():
     """Files from a zip sit in a temporary folder that beets deletes."""
     with env() as e:
@@ -550,6 +575,7 @@ def test_archive():
         assert archive.exists(), 'the archive must stay while an album in it waits'
         item = waiting('Unsure Z')
         assert item['paths'] == [str(archive / 'Zipped')], item
+        assert resolve(item, choice='id', id='wrong')['state'] == 'parked'
         assert resolve(item, choice='apply', candidate=0)['state'] == 'imported'
         assert e.titles() == ['Right 1'] and archive.exists()
         held = e.support / 'held'
@@ -672,6 +698,93 @@ def test_killed_and_restarted():
             time.sleep(0.1)
         assert len(waiting()) == 2 and 'Right 1' in e.titles(), (waiting(), e.titles())
     print('killed and restarted: ok')
+
+
+def test_killed_while_placing_files():
+    """One file is in the library folder, two are not, and the library may
+    still point at the place the first one left."""
+    for handling in ('move', 'copy'):
+        with env() as e:
+            make_album(e.src / 'a', 'A', 'Sure A', ['One', 'Two', 'Three'])
+            e.stop()
+            code = '''
+import os, signal, importsession, server
+from beets import plugins
+real, placed = plugins.send, []
+def send(event, **k):
+    out = real(event, **k)
+    if event in ('item_moved', 'item_copied'):
+        placed.append(event)
+        if len(placed) == 2:
+            os.kill(os.getpid(), signal.SIGKILL)
+    return out
+plugins.send = send
+importsession.start(os.environ['SRC'], 'auto', handling=os.environ['HOW']).done.wait(60)
+'''
+            done = subprocess.run([os.sys.executable, '-c', code], cwd=HERE, env={
+                **os.environ, 'BEETSDIR': str(e.beetsdir), 'SRC': str(e.src), 'HOW': handling,
+                'BEETSGUI_SUPPORT_DIR': str(e.support)}, capture_output=True, text=True)
+            assert done.returncode == -signal.SIGKILL, done
+            assert len(list(e.library.rglob('*.mp3'))) == 2
+            e.start()
+            for _ in range(100):
+                if not get('/parked')['failed']:
+                    break
+                time.sleep(0.1)
+            assert get('/parked')['failed'] == [] and waiting() == []
+            assert e.titles() == ['One', 'Three', 'Two'], e.titles()
+            assert len(list(e.src.rglob('*.mp3'))) == (0 if handling == 'move' else 3)
+            for _, _, _, path in e.items():
+                assert not os.path.isabs(path), path       # inside the library folder
+                assert os.path.exists(os.path.join(os.fsencode(e.library), path)), path
+            assert len(list(e.library.rglob('*.mp3'))) == 3
+    print('killed while placing files: ok')
+
+
+def test_killed_at_random_moments():
+    """Killed four times over the same folder, then left alone: every track is
+    in the library or waiting, once, and the library points at real files."""
+    for seed, handling in ((3, 'copy'), (12, 'move')):
+        rnd = random.Random(seed)
+        with env() as e:
+            want = []
+            for n in range(12):
+                titles = [f'{n}-{i}' for i in range(rnd.randint(1, 3))]
+                want += titles
+                make_album(e.src / f'{n:02}', f'A{n}',
+                           f'{rnd.choice(["Sure", "Sure", "Unsure"])} {n}', titles)
+            for _ in range(4):
+                assert post('/import/start', {'path': str(e.src), 'mode': 'auto',
+                                              'handling': handling})[0] == 200
+                time.sleep(rnd.uniform(0, 0.4))
+                e.kill()
+                e.start()
+                idle()
+            auto(e.src, handling=handling)
+            asked = [f[3:-4] for i in waiting() for p in i['paths'] for f in os.listdir(p)]
+            assert sorted(e.titles() + asked) == sorted(want), (e.titles(), asked)
+            assert get('/parked')['failed'] == [], get('/parked')['failed']
+            for title, _, _, path in e.items():
+                assert os.path.exists(os.path.join(os.fsencode(e.library), path)), title
+    print('killed at random moments: ok')
+
+
+def test_finished_folder_again_is_no_question():
+    with env() as e:
+        for n in 'ab':
+            make_album(e.src / n, n, f'Sure {n}', [f'Song {n}'])
+        auto(e.src)
+        summary, _ = auto(e.src)
+        assert summary['reasons'] == {'import.skipped.already_done': 2}, summary
+        # Gone from the library: then the same files are welcome again.
+        with sqlite3.connect(e.beetsdir / 'library.db') as con:
+            for table in ('items', 'albums'):
+                con.execute(f"DELETE FROM {table} WHERE album = 'Sure a'")
+        con.close()
+        assert e.titles() == ['Song b'], e.titles()
+        summary, _ = auto(e.src)
+        assert counts(summary) == (1, 0, 1, 0), summary
+    print('finished folder again is no question: ok')
 
 
 def test_kill_between_the_two_writes():

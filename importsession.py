@@ -39,8 +39,9 @@ try:
 except ImportError:
     DuplicateAction = None                        # beets < 2.13
 from beets.importer import Action, ImportAbortError, ImportSession
+from beets.dbcore.query import PathQuery
 from beets.library import Item, ReadError
-from beets.util import displayable_path, get_most_common_tags
+from beets.util import MoveOperation, displayable_path, get_most_common_tags
 
 # Local-only fingerprint comparison (#90) — acoustid.compare_fingerprints()
 # never touches the network, unlike the AcoustID *lookup* the chroma
@@ -439,7 +440,7 @@ def _folder(paths):
 
 
 class _Hooks(plugins.BeetsPlugin):
-    """Tells a session what beets does with its tasks. These two moments have
+    """Tells a session what beets does with its tasks. These moments have
     no method on ImportSession to override; plugin events are the official way
     to see them."""
 
@@ -447,6 +448,8 @@ class _Hooks(plugins.BeetsPlugin):
         super().__init__('beetsgui')
         self.register_listener('import_task_created', self.created)
         self.register_listener('import_task_files', self.files)
+        self.register_listener('before_item_moved', self.moving)
+        self.register_listener('item_copied', self.moving)
 
     def created(self, session, task):
         if isinstance(session, WebImportSession):
@@ -455,6 +458,11 @@ class _Hooks(plugins.BeetsPlugin):
     def files(self, session, task):
         if isinstance(session, WebImportSession):
             session.imported(task)
+
+    def moving(self, item, source, destination):
+        run_id = getattr(jobs.current(), 'run_id', None)
+        if run_id:
+            parked.store().moving(run_id, source, destination)
 
 
 class WebImportSession(ImportSession):
@@ -635,7 +643,7 @@ class WebImportSession(ImportSession):
         copies = {}
         for item in task.items:
             real, name = os.fsdecode(item.path), task.found_as[id(item)]
-            if real == name:
+            if real == name or real.startswith(self.ledger.held_dir('')):
                 continue
             target = os.path.join(self.ledger.held_dir(entry_id),
                                   str(len(copies)), os.path.basename(real))
@@ -872,6 +880,9 @@ class WebImportSession(ImportSession):
         if new_rank > existing_rank:
             payload['recommendation'] = 'remove'
         if self.job.mode == 'auto':
+            if self._came_in_before(task):
+                self.settle(task.ledger_id, 'import.skipped.already_done', self._values(task))
+                return 'skip'
             # An equal copy could be a wanted second version, and a better one
             # should replace the old, but deleting is not ours to decide.
             self.park(task, 'import.parked.duplicate', question=payload, private={
@@ -882,6 +893,16 @@ class WebImportSession(ImportSession):
         if reply['choice'] == 'skip':
             self.settle(task.ledger_id, 'import.skipped.by_you', self._values(task))
         return reply['choice']
+
+    def _came_in_before(self, task):
+        """True if the library's copy is there because these very files were
+        imported earlier. Dropping a finished folder again is not a question,
+        and would otherwise be one per album."""
+        def files(e):
+            return {(f['path'], f['size'], f['mtime_ns']) for f in e['files']}
+        entry = self.ledger.get(task.ledger_id)
+        return any(e['state'] == 'imported' and files(entry) <= files(e)
+                   for e in self.ledger.history(self.job.run_id, entry['paths']))
 
     if DuplicateAction is not None:
         # beets >= 2.13: ImportSession.resolve_duplicate was replaced by
@@ -915,11 +936,11 @@ class ResolveJob(jobs.Job):
     short = True
     mode = 'auto'            # whatever the answer leaves open is parked again
 
-    def __init__(self, entry, options):
-        super().__init__('resolve', entry_id=entry['id'])
-        self.entry_id = entry['id']
-        self.run_id = entry['run_id']
-        self.incremental = options.get('incremental', False)
+    def __init__(self, entry=None, options=None):
+        super().__init__('resolve', entry_id=entry and entry['id'])
+        self.entry_id = entry and entry['id']
+        self.run_id = entry and entry['run_id']
+        self.incremental = (options or {}).get('incremental', False)
         self.singleton = False
 
 
@@ -1147,19 +1168,22 @@ def _run_past_errors(job, lib, paths):
     """
     one_at_a_time = False
     while True:
+        settled = parked.store().settled_in(job.run_id)
         session = WebImportSession(job, lib, None, paths, None)
         try:
             return session.run()
         except Exception as e:
-            if one_at_a_time and not _blame(session, e):
-                raise
+            if one_at_a_time:
+                _blame(session, e)
+                if parked.store().settled_in(job.run_id) == settled:
+                    raise         # nothing got further: another pass would not either
             one_at_a_time = True
             config['threaded'] = False
 
 
 def _blame(session, error):
     """Settle the album that broke the import. False if there is none, or it
-    already had its outcome, in which case another pass would not help."""
+    already had its outcome (it broke while beets was cleaning up)."""
     task = session.current
     entry_id = task if isinstance(task, str) else getattr(task, 'ledger_id', None)
     entry = session.ledger.get(entry_id) if entry_id else None
@@ -1293,10 +1317,63 @@ _woken = threading.Event()
 
 
 def wake():
-    """Once per process: pick up answers a previous one did not get to."""
-    if not _woken.is_set():
-        _woken.set()
-        carry_out_answers()
+    """Once per process: finish what a previous one did not get to."""
+    if _woken.is_set():
+        return
+    _woken.set()
+    if parked.store().half_placed():
+        try:
+            jobs.start(ResolveJob(), _roll_forward)      # answers follow when it ends
+            return
+        except RuntimeError:
+            pass
+    carry_out_answers()
+
+
+def _roll_forward(job):
+    """Complete albums whose files were on their way into the library when the
+    app was closed.
+
+    Such an album is split between two places, and for the file in hand the
+    library may still point at the old one. Left like that, importing the
+    folder again meets its own half-finished copy and asks about a duplicate.
+    The ledger knows where each file was going, so do what databases do after
+    a crash and roll forward: the album ends up as it was going to.
+    """
+    lib, store = get_library(), parked.store()
+
+    def in_library(path):
+        return path and lib.items(PathQuery('path', os.fsencode(path))).get()
+
+    for entry in store.half_placed():
+        found = []
+        for f in entry['files']:
+            source = f['held'] or f['path']
+            item = in_library(f['dest']) or in_library(source)
+            if not item:
+                break
+            if f['dest'] and os.path.exists(f['dest']):
+                item.path = os.fsencode(f['dest'])
+            elif not os.path.exists(source):
+                break
+            found.append(item)
+        if len(found) < len(entry['files']):
+            continue              # not that story; it stays listed as failed
+        held = any(f['held'] for f in entry['files'])
+        handling = store.run(entry['run_id'])['options'].get('handling')
+        with _import_options():
+            _set_file_handling('move' if held else handling)
+            for item in found:
+                item.store()
+            for item in found:    # a file already in place stays there
+                item.move(MoveOperation.MOVE if held or handling == 'move'
+                          else MoveOperation.COPY)
+                if config['import']['write'].get(bool):
+                    item.try_write()
+                item.store()
+        store.settle(entry['id'], 'import.imported.matched', {
+            **entry['vals'], 'artist': found[0].albumartist or found[0].artist,
+            'album': found[0].album or entry['vals']['album']})
 
 
 def _run_resolve(job):
@@ -1325,6 +1402,7 @@ def _run_resolve(job):
         plugins.send('import', lib=lib, paths=[os.fsencode(p) for p in entry['paths']])
     except Exception as e:
         error = e
+        job.emit('error', message=_error_text(e))
     finally:
         # An answer is used up by the attempt, whatever came of it. One left
         # behind would start the next job, and the next, without end.
