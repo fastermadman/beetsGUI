@@ -15,7 +15,7 @@ grep -vE '^(pyinstaller|pyinstaller-hooks-contrib|pywebview|imageio-ffmpeg)==' r
 platform=()
 if [ "$(uname)" = Darwin ]; then
   export MACOSX_DEPLOYMENT_TARGET=${SPIKE_MACOS:-12.0}
-  platform=(--only-binary :all: --python-platform "$(uname -m | sed s/arm64/aarch64/)-apple-darwin")
+  platform=(--only-binary numpy --python-platform "$(uname -m | sed s/arm64/aarch64/)-apple-darwin")
 fi
 uv pip install --quiet ${platform[@]+"${platform[@]}"} --python "$out/python/bin/python3.12" --break-system-packages -r "$out/req.txt" "$@"
 rm "$out/req.txt"

@@ -46,7 +46,7 @@ case $route in
     ./sign.sh "$clean/engine"; measure "$clean/engine"
     python check.py $route "$out/$route.json" "${common[@]}" "${engine[@]}" --engine "$clean/engine/segue-engine";;
   autobpm)      # size and loading only: what librosa costs
-    ./build_relocatable.sh "$PWD/dist/relocatable" tools 'librosa>=0.11' 'numba>=0.65.1' 'resampy>=0.4.3'
+    SPIKE_MACOS=14.0 ./build_relocatable.sh "$PWD/dist/relocatable" tools 'librosa>=0.11' 'numba>=0.65.1' 'resampy>=0.4.3'
     ditto dist/relocatable "$clean/engine"; ./sign.sh "$clean/engine"; measure "$clean/engine"
     python check.py $route "$out/$route.json" "${common[@]}" "${engine[@]}" --probe-only --engine "$clean/engine/segue-engine";;
   pywebview)
