@@ -8,8 +8,8 @@ nobody notices it. So there are three claims and three outcomes:
 
 * **Same audio** (equal `audio_sig`): proof. The file joins the track. A track
   can have many files, so deleting one of two copies loses nothing.
-* **Same recording** (other audio, but artist, title and length agree, and
-  there is only one candidate): the new sound gets its own track that points
+* **Same recording** (other audio, but the artist and title in the file and its
+  length agree, and there is only one candidate): the new sound gets its own track that points
   at the old one. `answer(link, same=False)` takes the pointer away again.
 * **Anything weaker:** its own track, and an open question for the user.
 
@@ -345,41 +345,42 @@ def _identify(con, item, audio, pcm_sig, tag_key):
         _add_sigs(con, owner, audio.sig, pcm_sig)
         if claimed and root(con, claimed) != root(con, owner):
             # The audio is proof and wins over the id the item carries.
-            if not _has_audio(con, claimed) and _same_length(
-                    _track(con, claimed)['length_ms'], audio.length_ms):
+            if _was_unheard(con, claimed, audio, tag_key):
                 _link(con, claimed, owner, 'auto', 'identity.link.same_audio')
             else:
-                _weigh(con, owner, claimed, {tag_key}, audio.length_ms, link=False)
+                _weigh(con, owner, claimed, tag_key, audio.length_ms, link=False)
         return owner
 
-    if claimed and not _has_audio(con, claimed) and _same_length(
-            _track(con, claimed)['length_ms'], audio.length_ms):
-        # Known since its drive was unmounted; now it can be read.
+    if claimed and _was_unheard(con, claimed, audio, tag_key):
         _add_sigs(con, claimed, audio.sig, pcm_sig)
         return claimed
 
     # A sound never heard before.
     uid = _add_track(con, item, audio.length_ms)
     _add_sigs(con, uid, audio.sig, pcm_sig)
-    if claimed:
-        keys, before = {tag_key}, [root(con, claimed)]
-    else:
-        keys = {tag_key, match_key(item.artist, item.title)}
-        before = _by_path(con, item)
+    before = [root(con, claimed)] if claimed else _by_path(con, item)
     for other in before:
-        verdict = _weigh(con, uid, other, keys, audio.length_ms)
-        if verdict == 'auto':
+        if _weigh(con, uid, other, tag_key, audio.length_ms) == 'auto':
             return uid
-    _weigh_names(con, uid, keys, audio.length_ms, before)
+    _weigh_names(con, uid, tag_key, match_key(item.artist, item.title),
+                 audio.length_ms, before)
     return uid
 
 
-def _weigh(con, uid, other, keys, length_ms, link=True):
+def _was_unheard(con, uid, audio, tag_key):
+    """True if `uid` was created while its drive was away, and this is the
+    file it was created for: same name and length as beets described then."""
+    track = _track(con, uid)
+    return (not _has_audio(con, uid) and track['track_key'] == tag_key
+            and _same_length(track['length_ms'], audio.length_ms))
+
+
+def _weigh(con, uid, other, tag_key, length_ms, link=True):
     """Compare a sound with the track it seems to continue: the one its item
     claims, or the one that used to be at its path."""
-    name = bool(keys - {None} & _names(con, other))
+    name = tag_key in _names(con, other)
     length = _same_length(_track(con, other)['length_ms'], length_ms)
-    if name and length and link:
+    if name and length and link and tag_key[0] == 'A':     # artist and title
         _link(con, uid, other, 'auto', 'identity.link.same_recording')
         return 'auto'
     if name or length:
@@ -390,25 +391,34 @@ def _weigh(con, uid, other, keys, length_ms, link=True):
     return None
 
 
-def _weigh_names(con, uid, keys, length_ms, skip):
-    """Compare a sound with every track of the same name."""
-    others = [(o, not items_for_track(con, o),
-               _same_length(_track(con, o)['length_ms'], length_ms))
-              for o in _by_name(con, keys) if o not in skip and o != uid]
-    full = any(k and k[0] == 'A' for k in keys)
-    fits = [(o, gone) for o, gone, length in others if length]
-    asked = con.execute('SELECT 1 FROM track_links WHERE track_uid = ?',
-                        (uid,)).fetchone()
-    if full and not asked and len(fits) == 1 and fits[0][1]:
-        _link(con, uid, fits[0][0], 'auto', 'identity.link.same_recording')
-        return
-    questions = []
-    for other, gone, length in others:
-        if length and (full or gone):
-            questions.append((other, 'same_name_and_length' if full else 'same_title'))
-        elif gone and full:
+def _weigh_names(con, uid, tag_key, beets_key, length_ms, skip):
+    """Compare a sound with every track of the same name.
+
+    Only the name in the file can link: the one in beets may describe a file
+    that has been replaced since. It is still good enough to ask about.
+    """
+    fits, questions = [], []
+    for other in _by_name(con, {tag_key, beets_key}):
+        if other in skip or other == uid:
+            continue
+        gone = not items_for_track(con, other)
+        length = _same_length(_track(con, other)['length_ms'], length_ms)
+        named = {k[0] for k in {tag_key, beets_key} - {None} & _names(con, other)}
+        full = 'A' in named          # artist and title, not just a title
+        if length and full:
+            in_file = tag_key and tag_key[0] == 'A' and tag_key in _names(con, other)
+            fits.append((other, gone and in_file))
+            questions.append((other, 'same_name_and_length'))
+        elif length and gone:
+            questions.append((other, 'same_title'))
+        elif full and gone:
             questions.append((other, 'same_name'))
         # Else: another version, still in the library beside this one.
+    asked = con.execute('SELECT 1 FROM track_links WHERE track_uid = ?',
+                        (uid,)).fetchone()
+    if len(fits) == 1 and fits[0][1] and not asked:
+        _link(con, uid, fits[0][0], 'auto', 'identity.link.same_recording')
+        return
     for other, code in questions[:MAX_QUESTIONS]:
         _link(con, uid, other, 'open', f'identity.ask.{code}')
 
@@ -447,10 +457,13 @@ def _process(con, lib, item):
     except OSError:
         st = None
     if row and st is None:
-        known = _track(con, item.claimed)['length_ms']
-        if known and item.length_ms and not _same_length(known, item.length_ms):
+        # Can't look at the file. If beets describes something else than it did
+        # when we last could, this may be another file: wait for the drive.
+        known = _track(con, item.claimed)
+        if (known['artist'], known['title']) != (item.artist, item.title) or (
+                known['length_ms'] and item.length_ms
+                and not _same_length(known['length_ms'], item.length_ms)):
             return 'waiting', None
-        _rename(con, item.claimed, item)
         return 'known', item.claimed
     if row and row['audio_sig'] and audiosig.stat_key(st) == (row['size'], row['mtime_ns']):
         if row['path'] != _path_key(item.raw_path):

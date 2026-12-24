@@ -468,13 +468,19 @@ def test_messages_cover_every_code():
 
 class Sequence:
     """One random history. `truth` follows which recording each file really
-    is; the code under test never sees it."""
+    is; the code under test never sees it. With the drive away, neither the
+    app nor the user can hear a file, and what counts is `seen`, the recording
+    it was when the app last looked, or before that `shown`, the one beets
+    describes. Those differ after a file was replaced behind beets' back."""
 
     STEPS = 12
 
     def __init__(self, w, seed):
         self.w, self.rng = w, random.Random(seed)
         self.items = {}          # item id -> (recording, path)
+        self.shown = {}          # item id -> recording
+        self.seen = {}           # item id -> recording
+        self.offline = False
         self.trash = []          # (recording, path) of files beets has let go of
         self.taught = {}         # track_uid -> recordings the user judged there
         self.told = set()        # recordings the user has judged at all
@@ -496,6 +502,8 @@ class Sequence:
             item['sg_uid'] = like
             item.store()
         self.items[item.id] = name, path
+        self.shown[item.id] = name
+        self.seen.pop(item.id, None)
 
     def let_go(self, item):
         self.w.get(item).remove()
@@ -560,6 +568,7 @@ class Sequence:
             obj.read()
             obj.store()
             self.items[item] = name, to
+            self.shown[item] = name
             if self.rng.random() < .5:
                 self.trash.append((name, path))
 
@@ -580,6 +589,7 @@ class Sequence:
                 obj = self.w.get(item)
                 obj.read()
                 obj.store()
+                self.shown[item] = name
 
     def op_remove(self):
         if item := self.pick():
@@ -614,11 +624,13 @@ class Sequence:
 
     def op_offline(self):
         away = self.w.music.rename(self.w.dir / 'away')
+        self.offline = True
         self.w.run()
         self.check()
         if item := self.pick():
             self.teach(item)
         away.rename(self.w.music)
+        self.offline = False
 
     def op_crash(self):
         """segue.db is written, beets isn't."""
@@ -628,11 +640,20 @@ class Sequence:
             self.w.run()
         finally:
             identity._stamp = stamp
+        self.seen = {i: name for i, (name, _) in self.items.items()}
+
+    def recording(self, item):
+        if self.offline:
+            return self.seen.get(item, self.shown[item])
+        self.seen[item] = self.items[item][0]
+        return self.seen[item]
 
     def teach(self, item):
+        name = self.recording(item)
+        if self.offline and name != self.shown[item]:
+            return               # beets shows the wrong name: no fair judgement
         uid = self.w.uid(item)
         if uid:
-            name = self.items[item][0]
             self.taught.setdefault(uid, set()).add(name)
             self.told.add(name)
 
@@ -640,7 +661,8 @@ class Sequence:
 
     def check(self, final=False):
         with seguedb.session() as con:
-            for item, (name, _) in self.items.items():
+            for item in self.items:
+                name = self.recording(item)
                 uid = self.w.uid(item)
                 if uid is None:
                     self.stats['waiting'] += final
