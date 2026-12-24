@@ -2,7 +2,7 @@
   "productName": "SegueTauri",
   "version": "0.0.1",
   "identifier": "com.segue.spike.tauri",
-  "build": { "frontendDist": "dist" },
+  "build": { "frontendDist": "page" },
   "app": { "windows": [], "security": { "csp": null } },
   "bundle": { "active": true, "targets": ["app"], "icon": ["icons/icon.png", "icons/icon.icns"], "macOS": { "infoPlist": "Info.plist" } }
 }
