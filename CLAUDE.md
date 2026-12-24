@@ -115,6 +115,33 @@ shared across every job type, not import-specific — the route names don't
 say "import" despite older docs (including README, before this session)
 sometimes calling them that.
 
+Two additions from #141. A job with `short = True` (carrying out one parked
+answer) makes a newly started job wait behind it instead of being refused.
+`jobs.when_idle(hook)` runs a hook when the slot is free and nobody is in line;
+work that must not be refused is stored first and started from there.
+
+## The import ledger (`parked.py`, #141)
+
+Every import, in every mode, writes down each audio file it finds *before* beets
+reads it, and gives it exactly one outcome: imported, parked, skipped or failed.
+The summary at the end is a check, not a tally. Things that break it silently:
+
+- **Order.** Store the parked album first, then return beets' "skip". Never the
+  other way round.
+- **A new way for an album to leave the pipeline** needs a `settle(...)` call, or
+  it ends as `import.failed.unaccounted`.
+- **Reasons are codes with values**, never sentences. The English is in
+  `parked.MESSAGES`; `test_parked.py` fails on a code without a text.
+- **Import options** are set inside `_import_options()`, which takes all of them
+  back. Assigning `config['import'][...]` outside it leaks into the next import.
+- **"Remove" and "merge" on a duplicate:** beets searches for the duplicates
+  again and acts on every hit. `_real_duplicates()` limits it to the ones shown.
+- **Tests must set `BEETSGUI_SUPPORT_DIR`** when they start a server (the
+  `start_server()` harness does), or they write to the user's real app data.
+
+Resolving a parked album uses the stored files and the stored candidate. It never
+walks the folder again and never looks the candidate up again.
+
 ## `get_config_path()`/`get_library_db_path()`/`get_library_directory()` cache only on success (#12)
 
 beets >= 2.13 can run a one-time schema migration as a side effect of *any*

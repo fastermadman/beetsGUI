@@ -562,6 +562,28 @@ def test_error_while_cleaning_up():
     print('error while cleaning up: ok')
 
 
+def test_albums_that_are_not_one_folder():
+    """Two discs in two folders are one album; with group_albums, one folder
+    is two albums. Either way the answer covers exactly those files."""
+    with env() as e:
+        for disc in '12':
+            make_album(e.src / 'Set' / f'CD{disc}', 'X', 'Unsure Set', [f'D{disc}'])
+        make_album(e.src / 'Other', 'O', 'Unsure Other', ['O'])
+        summary, _ = auto(e.src)
+        assert counts(summary) == (0, 2, 0, 0), summary
+        assert resolve(waiting('Unsure Set'), choice='asis')['files'] == 2
+        assert e.titles() == ['D1', 'D2'], e.titles()
+    with env('import:\n    group_albums: yes\n') as e:
+        make_track(e.src / 'pile' / '1.mp3', 'A', 'Sure A', 'A1', 1)
+        make_track(e.src / 'pile' / '2.mp3', 'B', 'Unsure B', 'B1', 1)
+        make_track(e.src / 'pile' / '3.mp3', 'C', 'Unsure C', 'C1', 1)
+        summary, _ = auto(e.src)
+        assert counts(summary) == (1, 2, 0, 0) and summary['files']['found'] == 3, summary
+        assert resolve(waiting('Unsure B'), choice='asis')['state'] == 'imported'
+        assert e.titles() == ['A1', 'B1'], e.titles()
+    print('albums that are not one folder: ok')
+
+
 def test_archive():
     """Files from a zip sit in a temporary folder that beets deletes."""
     with env() as e:

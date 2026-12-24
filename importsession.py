@@ -1025,8 +1025,7 @@ class ResolveSession(WebImportSession):
         if choice == 'retry':
             return self._choose_or_park(task)
         if choice == 'apply':
-            self.applied = private['candidates'][self.answer['candidate']]
-            return _restore(self.applied, task)
+            return _restore(private['candidates'][self.answer['candidate']], task)
         if choice in ('keep', 'remove', 'merge') and private.get('match'):
             return _restore(private['match'], task)
         return {'tracks': Action.TRACKS, 'albums': Action.ALBUMS}.get(choice, Action.ASIS)
