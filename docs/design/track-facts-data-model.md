@@ -46,7 +46,7 @@ Appen skriver aldrig i `library.db` uden om beets' eget API, og beets kender ikk
 
 Hvert nummer får et fast id i `segue.db` (`track_uid`), fordi ingen af de nøgler vi har i dag holder alene. beets' item-id skifter, hvis et nummer fjernes og importeres igen. Stien skifter, når beets flytter filen. Traktor-historikken kender kun kunstner og titel.
 
-`tracks`-tabellen holder for hvert `track_uid`: beets item-id, sti, `audio_sig`, og `track_key` (samme normaliserede kunstner+titel som #42 bruger). `track_uid` skrives også i beets som `sg_uid`, så koblingen overlever, at en af de to databaser forsvinder.
+`tracks`-tabellen holder for hvert `track_uid`: beets item-id, sti, `audio_sig`, og `track_key` (samme normaliserede kunstner+titel som #42 bruger; ændret i #159, se "Identity rules as built"). `track_uid` skrives også i beets som `sg_uid`, så koblingen overlever, at en af de to databaser forsvinder.
 
 `audio_sig` er en hash af selve lydstrømmen, ikke af filen. Den ændrer sig ikke, når tags skrives om, og derfor kan analysen genbruges efter en tag-rettelse. Filens størrelse og ændringstid bruges kun til at afgøre, om hashen skal regnes igen.
 
@@ -59,7 +59,50 @@ Når appen starter, og efter hver import, kører en afstemning, der kobler beets
 
 Et nummer der er fjernet fra beets, beholder sin række og sine fakta i `segue.db`. Kommer filen tilbage, får den sine svar igen.
 
-*(Added in English 2026-12-24 with #159, `segue.db` schema version 1. For the user's review; being completed in the same PR.)*
+### Identity rules as built (#159, for review)
+
+> Added in English on 2026-12-24 with #159, `segue.db` schema version 1. **Not yet reviewed by the user.** Where it differs from the four rules above, this section describes the code.
+
+The promise is that what you taught the app about a track is never lost and never lands on the wrong track. A wrong link is worse than a lost one, because nobody notices it. So there are three claims, each with its own outcome:
+
+| Claim | Evidence | Outcome |
+|---|---|---|
+| Same audio | Equal `audio_sig` | The file joins the track. A track can have many files |
+| Same recording | Other audio, but the files' own artist, title and length (within 200 ms) agree, the old one is gone or was this very item or path, and there is one candidate | Linked softly: the new sound gets its own track, which points at the old one. One answer takes the pointer away |
+| Anything weaker | Some of the above | Its own track, and an open question in `track_links` |
+
+**What changed from the four rules, and why**
+
+1. **`sg_uid` is checked against the audio.** A re-import copies every flexible attribute to whatever file now has that path, so the id can sit on another song. If the signature belongs to another track, the signature wins.
+2. **One signature, one track, many files.** Two copies of the same audio share a track, so an answer given on one is there on the other, and deleting either loses nothing. Item id and path therefore live in `track_files`, not in `tracks`.
+3. **A path is never enough.** beets reuses paths. The same path makes a track a candidate; artist, title and length decide.
+4. **Artist and title are not enough either.** The length must agree too, or a radio edit would inherit the answers of the extended mix. Without an artist it is always a question.
+5. **Only names read from files can link.** beets doesn't notice when a file is replaced on disk, so its artist, title and length can describe the old one. They are used for questions only.
+6. **A beets item id is never evidence.** beets reuses the highest id after a removal. `identity.track_for_item()` is the only safe way from an item id to a track.
+7. **When a file can't be read** (drive away, still in iCloud), a known track keeps its id as long as beets describes it as before. A new item gets a track if nothing resembles it, and waits otherwise.
+8. **`sg_uid` that `segue.db` doesn't know** is adopted, so a lost `segue.db` can be rebuilt from the `sg_*` copies.
+
+**Names** use their own key (`identity.match_key`), not #42's `track_key`. That one keeps only a-z and 0-9, so every Cyrillic or Japanese title gets the same key. The new key ignores case, spacing, how an accent is encoded, the shape of quotes and dashes, and a trailing "(Original Mix)". It keeps everything else, including é versus e. #161 should use it for history too.
+
+**Known limit.** Two different recordings with the same artist, title and length, where the first is gone, are linked. The link is listed as made by the app (`state = 'auto'`), so it can be shown and taken back.
+
+**For #152:** read facts for every id in `identity.members(uid)`, not only the root. An answer given before two tracks were linked stays on the track it was given to, which is what makes a link reversible.
+
+### `audio_sig` as built (#159, for review)
+
+The audio bytes are found and hashed in-process. AIFF, WAV and FLAC are signed by their decoded samples, in the form FLAC already keeps in its header, so the same sound is equal across the three. MP3, AAC and ALAC are signed by the stored stream. ALAC is decoded only when there is a track it could turn out to be.
+
+Milliseconds per 5-minute file, median, in the cloud container with the file already in memory:
+
+| Format | ffmpeg, stream | ffmpeg, decoded | Chosen | 40,000 files |
+|---|---|---|---|---|
+| MP3 320 | 241 | 1,040 | **12** | 8 min |
+| AAC 256 | 285 | 971 | **10** | 6 min |
+| FLAC 16-bit | 148 | 339 | **under 1** | under 1 min |
+| ALAC 16 / 24-bit | 124 / 184 | 739 / 790 | **24 / 49** | 16 / 32 min |
+| AIFF 16 / 24-bit | 271 / 320 | 752 / 1,124 | **132 / 248** | 1.5 / 2.8 hours |
+
+AIFF misses the 50 ms goal, because the file is large and all of it is read. That happens once per file, in the background, and pauses while a beets job runs. On a real drive, reading the file will often take longer than hashing it. Reading only parts was rejected: a clean and an explicit edit can have the same length and differ for a fraction of a second.
 
 ## Fakta, kilder og rangorden
 
@@ -162,7 +205,7 @@ Rekordbox, Serato og Denon kommer ind gennem samme adapterlag og lander i de sam
 
 Der er én ændringslog i `segue.db`, og alt der ændrer noget ved et nummer, skriver i den: Listen through, action-panelet (#145), analysen, Health. Det er den "planned change history", som #152, #137 og visionen henviser til.
 
-- `change_sets`: hvornår, hvem (`you`, et job, en import), en tekst brugeren kan læse ("Set role to Peak on 14 tracks"), og om den er fortrudt.
+- `change_sets`: hvornår, hvem (`you`, et job, en import), en beskedkode med værdier, og hvilken `change_set` den eventuelt fortryder. (Ændret i #159, se "The change log as built".)
 - `change_rows`: `track_uid`, hvad der blev ændret, værdi før og efter.
 
 | Slags ændring | Før/efter gemmer | Fortryd gør |
@@ -177,7 +220,17 @@ Import er ikke med: beets' import flytter filer og slår op hos MusicBrainz, og 
 
 Fil-niveauet (papirkurv på samme drev, så der ikke kopieres på tværs af diske) designes i Health-issuet. Loggen har pladsen til det nu, så Health ikke skal lave sin egen.
 
+### The change log as built (#159, for review)
+
+> Added in English on 2026-12-24 with #159. **Not yet reviewed by the user.**
+
+- **A message code with values, not a sentence.** `change_sets` stores for example `fact.set` with `{axis, value, count}`. The English text lives in a `MESSAGES` list in the module that owns the code. A stored sentence would stay in the language it was written in.
+- **The log is a ledger.** Undo appends an entry and never edits or erases one; the database refuses both. Whether a change is undone is worked out from the entries that undo it, so there is no flag to get out of step.
+- **An undo where every value has changed since** changes nothing and is not logged. The count of skipped rows is still returned.
+- **Links between tracks are not in the log.** They are kept in `track_links` with their own state, and can be changed there at any time.
+
 ## Robusthed, sikkerhed og tests
+
 
 - **To databaser kan ikke skrives atomart.** Rækkefølgen er altid `segue.db` først, beets bagefter, og hver ventende projektion er markeret. Går appen ned midt imellem, retter afstemningen ved næste start op. `segue.db` vinder altid, undtagen når den ikke kender nummeret: så læses `sg_*` fra beets ind som udgangspunkt.
 - **Data-mappen kan flyttes.** Stien til `segue.db`, `playhistory.db` og `analysis.db` kommer ét sted fra og kan sættes med en miljøvariabel. Hver test peger den på en midlertidig mappe ved siden af sin `BEETSDIR`, så ingen test kan røre din rigtige app-data. Det er samme regel som for `~/.config/beets`.
@@ -185,6 +238,15 @@ Fil-niveauet (papirkurv på samme drev, så der ikke kopieres på tværs af disk
 - **Navnet `sg_`** bliver stående, uanset hvad appen ender med at hedde (#76). Feltnavne er data, og et nyt præfiks ville være en migration uden gevinst.
 - **Nye endpoints** følger de eksisterende regler: `{"scope": ...}` ind, Host- og Origin-vagterne arves, ingen `shell=True`.
 - **De to JSON-filer ved siden af `library.db`** (`beetsgui_settings.json`, `traktor_recovery.json`) bliver, hvor de er. De kan flyttes senere og er ikke en del af dette.
+
+### Can saving from a request collide with a running import? (#159, for #152)
+
+Measured on beets 2.14.1 with 120 stores from two threads, against another thread writing the way an import does:
+
+- **Same process: no errors.** beets has one lock per library, so a store waits its turn (4 ms median, 48 ms at most). With almost no pause between the import's transactions, stores can wait far longer. The queue is still right, for responsiveness rather than safety.
+- **No lost values.** `item.store()` only writes fields that were changed on that object.
+- **A store on an item removed meanwhile does harm, silently.** It leaves the attribute behind, and the next import that reuses the id inherits it: a wrong link. #152 must check the item is still the same inside the same `lib.transaction()`, as `identity._stamp()` does.
+- **Another process**, such as `beet` in a terminal, that holds the library for over 5 seconds gives `database is locked`. The value has to stay in the queue.
 
 ## Byggerækkefølge og ændringer i issues
 
@@ -240,8 +302,8 @@ Samme test bekræftede tre ting, designet bygger på:
 
 **Mangler**, og hører hjemme i de nævnte issues:
 
-- Trin 1: hvad `audio_sig` koster pr. fil, og at den er uforandret efter en tag-skrivning for MP3, FLAC, AIFF og M4A
-- Trin 2: om `item.store()` fra en request kan ramme et kørende import-job. Køen antager at det er usikkert
+- Trin 1 (målt i #159, se ovenfor): hvad `audio_sig` koster pr. fil, og at den er uforandret efter en tag-skrivning for MP3, FLAC, AIFF og M4A
+- Trin 2 (målt i #159, se ovenfor): om `item.store()` fra en request kan ramme et kørende import-job. Køen antager at det er usikkert
 - #137: forskydning mellem Traktors cue-tider og vores afkodning af MP3 og M4A. Selv 25 ms er hørbart på en cue
 - #158 og History: Traktors feltnavne for cues og `EXTENDEDDATA` på dine egne filer, og hvilken cue der er Mix in
 - Trin 5: størrelse og indlæsningstid for embeddings på din rigtige samling

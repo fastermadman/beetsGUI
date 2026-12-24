@@ -24,5 +24,5 @@ Product vision, the Lexicon/MIXO comparison and the 19 UI mockup boards were cla
 
 ## When code lands
 
-- #159 adds `segue.db` with `PRAGMA user_version`: from then on a schema change needs a numbered migration **and** an update to the data-model document (add a check to `scripts/check_repo.py` that the latest migration number is mentioned there).
+- `segue.db` has numbered migrations (`seguedb.py`): a schema change needs a new number **and** an update to the data-model document. `scripts/check_repo.py` checks that the document names the current schema version.
 - #140 PR 1 adds `test_ui_core.py`: add its step to `.github/workflows/test.yml` (the guard fails if you forget).

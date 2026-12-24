@@ -27,6 +27,7 @@ import os
 import shutil
 import struct
 import subprocess
+from array import array
 from dataclasses import dataclass
 
 from mediafile import MediaFile, UnreadableFileError
@@ -133,6 +134,16 @@ def _hash(f, kind, spans):
     return f'{kind}:{h.hexdigest()}'
 
 
+def _swap(data, width):
+    if width != 3:
+        words = array('H' if width == 2 else 'I', data)
+        words.byteswap()
+        return words
+    swapped = bytearray(data)
+    swapped[0::3], swapped[2::3] = data[2::3], data[0::3]
+    return swapped
+
+
 def _hash_pcm(f, start, end, rate, channels, bits, big_endian):
     width = bits // 8
     end -= (end - start) % (width * channels)
@@ -140,12 +151,7 @@ def _hash_pcm(f, start, end, rate, channels, bits, big_endian):
         return None
     h = hashlib.md5(usedforsecurity=False)
     for data in _chunks(f, start, end):
-        if big_endian:
-            swapped = bytearray(len(data))
-            for i in range(width):
-                swapped[i::width] = data[width - 1 - i::width]
-            data = swapped
-        h.update(data)
+        h.update(_swap(data, width) if big_endian else data)
     return _pcm(rate, channels, bits, h.hexdigest())
 
 
