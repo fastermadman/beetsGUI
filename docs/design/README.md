@@ -12,7 +12,7 @@ These are the **source of truth** for decisions that were expensive to make and 
 | [app-shell-140.md](app-shell-140.md) | en | approved 2026-11-17 | App shell, router, view contract, legacy bridge, native drop; #140 (PRs 1-4), later views |
 | [ui-stack.md](ui-stack.md) | en | draft 2026-11-26 | UI libraries (Preact, Vite, TanStack, canvas) and where Rust does and does not fit; #150 |
 | [play-history-traktor.md](play-history-traktor.md) | da | reference (adopted by the data model) | `playhistory.db` from Traktor sessions; #161, #158 |
-| [atlas.md](atlas.md) | en | draft, not approved | Atlas: the field, the eight next tracks, the energy curve, Fill the gaps, and the parts behind them; #203, informs #158, #160, #168, #169, #178 |
+| [atlas.md](atlas.md) | en | approved 2026-12-25 | Atlas: the field, the eight next tracks, the energy curve, Fill the gaps, and the parts behind them; #203, informs #158, #160, #168, #169, #178 |
 | [mixtape-render.md](mixtape-render.md) | en | draft, not approved | Set list with chosen transitions, automation lanes, offline render/bounce, master-bus VST chain; supersedes #175's scope; #164 |
 | [prototypes/auto-cues/](prototypes/auto-cues/README.md) | da | prototype, unapproved | Phrase-snapped mix in/out cues; to be scored in #137/#156 |
 | [archive/fable-brief-2026-11-17.md](archive/fable-brief-2026-11-17.md) | en | snapshot, may be stale | Status brief written for a design session |

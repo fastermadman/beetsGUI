@@ -1,10 +1,11 @@
 ---
-status: draft
+status: approved
+approved: 2026-12-25
 language: en
 issues: [203, 158, 160, 168, 169, 178]
 ---
 
-> **Draft, not approved.** Design only. It replaces how the mockups `Lydkort`, `LydkortSaet`, `Compass`, `Curves` and `SetBrief` behave. Transition rules come from `mixscore.py` in PR #188, read at commit `96f7f8d`. Index: [README.md](README.md).
+> **Approved 2026-12-25** by FasterMadman, with all five recommendations. Design only. It replaces how the mockups `Lydkort`, `LydkortSaet`, `Compass`, `Curves` and `SetBrief` behave. Transition rules come from `mixscore.py` in PR #188, read at commit `96f7f8d`. Index: [README.md](README.md).
 
 # Atlas: how it works
 
@@ -18,7 +19,7 @@ Atlas helps a DJ find a next track they would not have thought of, see why it fi
 
 ## Five recommendations
 
-You decide these. Each has the strongest argument against it.
+All five are approved. Each keeps the strongest argument against it, for when it is tried on real tracks.
 
 | Question | Recommendation | Strongest argument against |
 |---|---|---|
