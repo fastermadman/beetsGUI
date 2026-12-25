@@ -575,7 +575,23 @@ def whole_points(result):
 
 # ── Locks ─────────────────────────────────────────────────────────────────────
 
-def locks(a, b, active=LOCKS, key_lock=True):
+def relation(a, b, key_lock=True):
+    """Where B sits as seen from A, for drawing it. Unknown is None.
+
+    `steps` -5..6 around the circle of fifths, `mode` 0, +1 to major or -1 to
+    minor, `percent` how much faster B is once half or double time is matched,
+    and `octave` 1 for half time, -1 for double time.
+    """
+    playing = _Playing(a, 'hold', key_lock)
+    heard, gap = _heard(playing, b), _tempo_gap(playing, b)
+    steps, mode = (None, None) if heard is None else _relation(playing.heard, heard[0])
+    return {'steps': None if steps is None else (steps + 5) % 12 - 5,
+            'mode': mode,
+            'percent': None if gap is None else 100 * (2 ** gap[1] - 1),
+            'octave': None if gap is None else gap[0]}
+
+
+def locks(a, b, active=LOCKS, key_lock=True, tempo_limit=LOCK_TEMPO_PCT):
     """Hard limits, kept apart from the score: a score weighs one thing against
     another, a lock does not. (`key_lock` is the button on the deck, which is
     something else than the lock 'key'.)
@@ -609,8 +625,8 @@ def locks(a, b, active=LOCKS, key_lock=True):
             add(unverified, 'tempo', 'tempo_unknown')
         else:
             percent = 100 * (2 ** gap[1] - 1)
-            if abs(percent) > LOCK_TEMPO_PCT + 1e-9:
-                add(stopped, 'tempo', percent=percent, limit=LOCK_TEMPO_PCT)
+            if abs(percent) > tempo_limit + 1e-9:
+                add(stopped, 'tempo', percent=percent, limit=tempo_limit)
     if 'vocal' in active:
         found = _vocal_factor(playing, b)
         if found is None:
