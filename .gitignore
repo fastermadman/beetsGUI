@@ -7,3 +7,5 @@ grid-check.txt
 grid-dump.txt
 gear-check.txt
 gear-log.jsonl
+
+tools/keylock-test/.work/

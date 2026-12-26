@@ -360,6 +360,31 @@ def main():
                 "() => document.getElementById('config-out').textContent.includes('directory:')"), \
                 'Generate did not produce a config'
 
+            # Update from files (#189): the previewed number of missing files
+            # goes back to the server, and many of them need a yes first.
+            update = page.evaluate('''async () => {
+                const realFetch = window.fetch, realConfirm = window.confirm;
+                const sent = [], asked = [];
+                window.fetch = (url, opts) => {
+                    sent.push(JSON.parse(opts.body));
+                    return Promise.resolve({json:()=>Promise.resolve(
+                        {ok:true, output:['gone','  deleted'], missing:9, needs_confirm:true})});
+                };
+                const tick = () => new Promise(r => setTimeout(r, 20));
+                runUpdate(); await tick();
+                window.confirm = msg => { asked.push(msg); return false; };
+                runMaint('update', true); await tick();
+                const afterNo = sent.length;
+                window.confirm = () => true;
+                runMaint('update', true); await tick();
+                window.fetch = realFetch; window.confirm = realConfirm;
+                return {afterNo, asked, last: sent[sent.length - 1]};
+            }''')
+            assert update['afterNo'] == 1, f'Cancel still sent the update: {update}'
+            assert '9 tracks' in update['asked'][0], update
+            assert update['last']['expect_missing'] == 9, update
+            assert update['last']['pretend'] is False, update
+
             browser.close()
 
         with urllib.request.urlopen(f'{BASE}/jobs/current', timeout=10) as r:
