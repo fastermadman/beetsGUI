@@ -1252,7 +1252,9 @@ function openPrefs(){
   const el=document.getElementById('prefs-active-config');
   el.textContent='Loading active config…';
   fetch('/status').then(r=>r.json()).then(data=>{
-    el.textContent=data.ok
+    el.textContent=data.config_error
+      ?data.config_error.error
+      :data.ok
       ?'Currently active — directory: '+data.directory+' · config: '+data.config_path
       :'Could not read the active config.';
   }).catch(()=>{el.textContent='Could not reach the server.';});
