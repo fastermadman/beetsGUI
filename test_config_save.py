@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
 """
-Tests for the config.yaml writer and /config/save (#128).
+Tests for reading and changing config.yaml (#128).
 
-The load-bearing test here is test_no_request_field_becomes_a_key: EMITTABLE
-below is a hand-reviewed list of every key the app is allowed to write, and
-a hostile request must not produce anything outside it. #128's design pass
-found three code-execution vectors a first enumeration missed
-(`duplicates.checksum`, `keyfinder.bin`, and `statefile` — core, reaching
-pickle.load, invisible to any plugin allowlist), which is the argument for
-checking the allowlist rather than chasing the denylist.
+Two properties carry the weight:
+
+- **A save changes only what was changed.** Asserted on the bytes, against
+  configs written the awkward ways people write them: comments, their own
+  plugins and keys, unquoted `%` templates, CRLF, flow lists, a symlinked
+  file. What can't be edited that way must be refused with nothing written.
+- **test_no_request_field_becomes_a_key**: EMITTABLE below is a hand-reviewed
+  list of every key the app may write, and a hostile request must not produce
+  anything outside it.
 
 Safety: every test writes to a throwaway tmp dir. Nothing here reads or
-writes ~/.config/beets — this is literally the "add a code path that writes
-config.yaml" issue, so it is the exact case CLAUDE.md's rule exists for.
+writes ~/.config/beets.
 
 Run: ~/.local/pipx/venvs/beets/bin/python test_config_save.py
 """
+import difflib
 import re
+import subprocess
 import tempfile
 from importlib import metadata
 from pathlib import Path
@@ -26,7 +29,7 @@ import yaml
 
 import configwriter
 import server
-from configwriter import DROP
+import yamlpatch
 
 # Every key path this app may write. Derived by reading configwriter, not
 # generated from it — a generated expectation would pass no matter what the
@@ -82,8 +85,6 @@ def _fields(tmp, **over):
 
 def _keys(d, prefix=''):
     for k, v in d.items():
-        if v is DROP:
-            continue
         yield f'{prefix}{k}'
         if isinstance(v, dict):
             yield from _keys(v, f'{prefix}{k}.')
@@ -95,19 +96,6 @@ def test_dangerous_plugins_have_no_preset():
     may become a checkbox without someone thinking about this first."""
     overlap = set(configwriter.PLUGIN_PRESETS) & configwriter.NEVER_PRESET
     assert not overlap, f'PLUGIN_PRESETS must not contain {sorted(overlap)}'
-
-
-def test_offered_plugins_exist():
-    """A checkbox for a plugin that doesn't exist makes beets log an error
-    and carry on, so the user believes it is on (#197, `dirfields`)."""
-    html = (Path(__file__).parent / 'beetsgui.html').read_text(encoding='utf-8')
-    boxes = set(re.findall(r'class="plugin" value="([^"]+)"', html))
-    assert boxes == set(configwriter.PLUGIN_PRESETS), \
-        sorted(boxes ^ set(configwriter.PLUGIN_PRESETS))
-    shipped = {Path(f.parts[1]).stem for f in metadata.files('beets')
-               if f.parts[0] == 'beetsplug' and len(f.parts) > 1}
-    missing = boxes - shipped - set(EXTRA_PACKAGE_PLUGINS)
-    assert not missing, f'offered but not shipped with beets: {sorted(missing)}'
 
 
 def test_unknown_plugin_is_refused(tmp):
@@ -128,6 +116,19 @@ def test_unknown_credential_field_is_refused(tmp):
         assert 'pluginpath' in str(e)
     else:
         raise AssertionError('an unmapped credential field was accepted')
+
+
+def test_offered_plugins_exist():
+    """A checkbox for a plugin that doesn't exist makes beets log an error
+    and carry on, so the user believes it is on (#197, `dirfields`)."""
+    html = (Path(__file__).parent / 'beetsgui.html').read_text(encoding='utf-8')
+    boxes = set(re.findall(r'class="plugin" value="([^"]+)"', html))
+    assert boxes == set(configwriter.PLUGIN_PRESETS), \
+        sorted(boxes ^ set(configwriter.PLUGIN_PRESETS))
+    shipped = {Path(f.parts[1]).stem for f in metadata.files('beets')
+               if f.parts[0] == 'beetsplug' and len(f.parts) > 1}
+    missing = boxes - shipped - set(EXTRA_PACKAGE_PLUGINS)
+    assert not missing, f'offered but not shipped with beets: {sorted(missing)}'
 
 
 def test_no_request_field_becomes_a_key(tmp):
@@ -153,7 +154,7 @@ def test_no_request_field_becomes_a_key(tmp):
     extra = set(_keys(cfg)) - EMITTABLE
     assert not extra, f'emitted keys outside the allowlist: {sorted(extra)}'
 
-    back = yaml.safe_load(configwriter.dumps(configwriter.merge({}, cfg)))
+    back = yaml.safe_load(configwriter.dumps(cfg))
     for key in ('pluginpath', 'statefile'):
         assert key not in back, f'{key} reached the rendered YAML'
     assert 'checksum' not in back.get('duplicates', {})
@@ -161,140 +162,343 @@ def test_no_request_field_becomes_a_key(tmp):
     assert back['convert']['formats']['alac']['command'].startswith('ffmpeg ')
     assert 'command' not in {k for k in back['convert'] if k != 'formats'}
 
+    # The same request as changes to an existing file is refused outright.
+    for bad in ({'pluginpath': '/tmp/evil'}, {'statefile': '/tmp/pickle'},
+                {'plugins': {'add': ['hook']}}):
+        try:
+            configwriter.prepare(b'directory: /x\n', str(tmp / 'c.yaml'), bad)
+        except configwriter.ConfigError:
+            pass
+        else:
+            raise AssertionError(f'{bad} was accepted')
+
 
 def test_password_with_quote_and_newline_round_trips(tmp):
-    """buildConfig() does `'  pass: "' + mbPass + '"'` with no escaping, so
-    a quote or newline in a password produces broken — or attacker-shaped —
-    YAML in the text the user is told to paste. safe_dump removes the class."""
-    nasty = 'p"a\'ss\nlibrary: /tmp/evil.db\n#'
-    cfg = configwriter.render(_fields(
-        tmp, plugins=['musicbrainz'], credentials={'mb_pass': nasty}))
-    back = yaml.safe_load(configwriter.dumps(configwriter.merge({}, cfg)))
-    assert back['musicbrainz']['pass'] == nasty
-    assert back['library'] == str(tmp / 'library.db'), 'a password rewrote library:'
+    """safe_dump quoting means a password can't break out of its value, in a
+    new file or spliced into an old one."""
+    nasty = 'p"a\'ss\nlibrary: /tmp/evil.db\n#'.strip()
+    for raw in (None, b'library: /keep.db\nmusicbrainz:\n  pass: old\n'):
+        new, _ = configwriter.prepare(raw, str(tmp / 'config.yaml'), {
+            'mb_pass': nasty,
+            **({'directory': str(tmp), 'library': str(tmp / 'library.db')}
+               if raw is None else {})})
+        back = yamlpatch.load(new.decode())
+        assert back['musicbrainz']['pass'] == nasty
+        assert back['library'] != '/tmp/evil.db', 'a password rewrote library:'
 
 
-def test_handwritten_keys_survive_and_risky_ones_are_surfaced(tmp):
-    old = {
-        'pluginpath': '~/my-plugins',
-        'statefile': '~/.config/beets/state.pickle',
-        'replace': {'[\\\\/]': '_'},
-        'import': {'ignore_hidden': True},
-        'paths': {'albumtype:soundtrack': 'Soundtracks/$album'},
-        'plugins': ['chroma', 'hook'],
-        'hook': {'hooks': [{'event': 'import', 'command': 'say done'}]},
-    }
-    rendered = configwriter.render(_fields(tmp, plugins=['chroma']))
-    merged = configwriter.merge(old, rendered)
+# A config written the way people write them. Every line that a test does not
+# name must come out of a save exactly as it went in.
+HANDWRITTEN = """\
+# My beets setup -- do not lose this
+directory: /Volumes/Music   # external drive
+library: ~/beets/library.db
 
-    assert merged['replace'] == {'[\\\\/]': '_'}, 'a hand-written block was eaten'
-    assert merged['import']['ignore_hidden'] is True, 'sub-key of an owned block lost'
-    assert merged['paths']['albumtype:soundtrack'] == 'Soundtracks/$album'
-    assert merged['paths']['default'] == '$albumartist/$year - $album/$track - $title'
-    assert merged['pluginpath'] == '~/my-plugins', 'preserved, because it is theirs'
+plugins:
+  - chroma     # fingerprints
+  - hook
+  - inline
+import:
+    move: no
+    copy: yes
+    write: yes
+    ignore_hidden: yes
+paths:
+  default: %upper{$artist}/$album%aunique{}/$title
+  'albumtype:soundtrack': Soundtracks/$album
+  comp: Mine/$album/$title
+replace:
+  '[\\\\/]': _
+pluginpath: ~/my-plugins
+hook:
+  hooks: [{event: import, command: say done}]
+musicbrainz:
+  user: me
+  pass: "hunter2"   # old one
+# the end
+"""
 
-    risky = configwriter.preserved_risky(merged, rendered)
-    assert 'pluginpath' in risky and 'statefile' in risky, risky
-    assert configwriter.dropped_plugins(old, rendered) == ['hook']
+
+def _changed_lines(old: str, new: str):
+    """(removed, added) lines between two texts."""
+    diff = list(difflib.unified_diff(old.splitlines(), new.splitlines(), n=0,
+                                     lineterm=''))[2:]
+    return ([d[1:] for d in diff if d.startswith('-')],
+            [d[1:] for d in diff if d.startswith('+')])
 
 
-def test_owned_key_left_unset_is_cleared(tmp):
-    """Clearing the password field must remove `pass:`, not leave the old
-    one behind — otherwise Preferences shows empty while the file doesn't."""
-    old = {'musicbrainz': {'user': 'old', 'pass': 'old', 'foo': 'mine'}}
-    rendered = configwriter.render(_fields(
-        tmp, plugins=['musicbrainz'], credentials={'mb_user': 'new'}))
-    merged = configwriter.merge(old, rendered)
-    assert merged['musicbrainz']['user'] == 'new'
-    assert 'pass' not in merged['musicbrainz']
-    assert merged['musicbrainz']['foo'] == 'mine'
+def _save(tmp, text, changes):
+    new, review = configwriter.prepare(text.encode(), str(tmp / 'config.yaml'),
+                                       changes)
+    return new.decode(), review
+
+
+def test_saving_nothing_changes_nothing(tmp):
+    """The bug this replaced: an untouched form rewrote directory, library,
+    plugins and passwords with the app's defaults."""
+    for raw in (HANDWRITTEN, HANDWRITTEN.replace('\n', '\r\n'),
+                '\ufeff' + HANDWRITTEN, '# only a comment\n'):
+        new, review = configwriter.prepare(raw.encode('utf-8'),
+                                           str(tmp / 'config.yaml'), {})
+        assert new == raw.encode('utf-8'), new
+        assert review['nothing_to_change'] and not review['diff']
+
+
+def test_each_control_changes_only_its_own_lines(tmp):
+    lib = str(tmp / 'new.db')
+    cases = [
+        ({'directory': str(tmp)},
+         ['directory: /Volumes/Music   # external drive'],
+         [f'directory: {tmp}   # external drive']),
+        ({'library': lib},
+         ['library: ~/beets/library.db'], [f'library: {lib}']),
+        ({'import_strategy': 'move'}, ['    move: no'], ['    move: true']),
+        ({'import_strategy': 'none'},
+         ['    copy: yes', '    write: yes'],
+         ['    copy: false', '    write: false']),
+        ({'paths': {'artist': '$artist', 'album': '$album',
+                    'track': '$title'}},
+         ['  default: %upper{$artist}/$album%aunique{}/$title'],
+         ['  default: $artist/$album/$title']),   # a custom comp: stays
+        ({'plugins': {'add': ['missing']}}, [], ['  - missing']),
+        ({'plugins': {'remove': ['chroma']}},
+         ['  - chroma     # fingerprints'], []),
+        ({'mb_user': 'you'}, ['  user: me'], ['  user: you']),
+        ({'mb_user': ''}, ['  user: me'], []),
+        ({'mb_pass': 'new'},
+         ['  pass: "hunter2"   # old one'], ['  pass: new   # old one']),
+        ({'mb_pass': ''}, [], []),          # blank password field: keep it
+        ({'discogs_token': 'abc'}, [], ['discogs:', '  user_token: abc']),
+        ({'exclusions': {'add': ['Stems']}}, [],
+         ['    ignore:', '    - Stems']),
+    ]
+    for changes, removed, added in cases:
+        new, _ = _save(tmp, HANDWRITTEN, changes)
+        assert _changed_lines(HANDWRITTEN, new) == (removed, added), \
+            (changes, new)
+        yamlpatch.load(new)
+
+
+def test_awkward_shapes(tmp):
+    cases = [
+        ('plugins: [chroma, hook]  # mine\n',
+         {'plugins': {'add': ['missing'], 'remove': ['chroma']}},
+         'plugins: [hook, missing]  # mine\n'),
+        ('plugins: chroma dirfields\n', {'plugins': {'add': ['missing']}},
+         'plugins: chroma dirfields missing\n'),
+        ('plugins:\n- chroma\n', {'plugins': {'remove': ['chroma']}},
+         'plugins: []\n'),
+        ('a: 1\nplugins: []\n', {'plugins': {'add': ['missing']}},
+         'a: 1\nplugins: [missing]\n'),
+        ('import: {}\n', {'import_strategy': 'move'},
+         'import: {move: true}\n'),
+        ('musicbrainz:\nother: 1\n', {'mb_user': 'me'},
+         'musicbrainz:\n  user: me\nother: 1\n'),
+        ('musicbrainz:\n  user:\nother: 1\n', {'mb_user': 'me'},
+         'musicbrainz:\n  user: me\nother: 1\n'),
+        ('musicbrainz:\n  user: me\nother: 1\n', {'mb_user': ''},
+         'musicbrainz:\nother: 1\n'),
+        ('other: 1', {'mb_user': 'me'}, 'other: 1\nmusicbrainz:\n  user: me\n'),
+        ('a: 1\r\n', {'mb_user': 'me'},
+         'a: 1\r\nmusicbrainz:\r\n  user: me\r\n'),
+        ('a: |\n  text\n\nb: 2\n', {'mb_user': 'me'},
+         'a: |\n  text\n\nb: 2\nmusicbrainz:\n  user: me\n'),
+    ]
+    for old, changes, want in cases:
+        new, _ = _save(tmp, old, changes)
+        assert new == want, (old, changes, new)
+
+
+def test_absent_plugins_keeps_beets_default(tmp):
+    """With no `plugins:` line beets enables musicbrainz. Adding a plugin
+    must not switch that off."""
+    new, _ = _save(tmp, 'a: 1\n', {'plugins': {'add': ['missing']}})
+    assert yamlpatch.load(new)['plugins'] == ['musicbrainz', 'missing']
+
+
+def test_new_plugin_gets_its_block_but_never_over_yours(tmp):
+    new, _ = _save(tmp, 'plugins: []\n', {'plugins': {'add': ['fetchart']}})
+    assert yamlpatch.load(new)['fetchart']['auto'] is True
+    mine = 'plugins: []\nconvert:\n  dest: ~/out\n'
+    new, _ = _save(tmp, mine, {'plugins': {'add': ['convert']}})
+    assert yamlpatch.load(new)['convert'] == {'dest': '~/out'}
+
+
+def test_unsafe_files_are_refused(tmp):
+    for raw in (b'a: [unclosed\n', b'- a list\n', b'x: &a 1\ny: *a\n',
+                b'library: \xff\n', b'mb: 1\n---\nmb: 2\n',
+                b'musicbrainz:\n  user: a\n  user: b\n',
+                b'musicbrainz: {a: 1, user: x}\nplugins: 3\n'):
+        try:
+            configwriter.prepare(raw, str(tmp / 'config.yaml'),
+                                 {'mb_user': 'z',
+                                  'plugins': {'add': ['missing']}})
+        except ValueError:
+            continue
+        raise AssertionError(f'{raw!r} was edited')
+
+
+def test_included_file_wins_so_its_settings_are_locked(tmp):
+    (tmp / 'extra.yaml').write_text('directory: /from/include\n'
+                                    'musicbrainz:\n  pass: s3cret\n')
+    raw = b'include: [extra.yaml]\ndirectory: /old\n'
+    form = configwriter.form(raw, str(tmp / 'config.yaml'))
+    assert form['values']['directory'] == '/from/include'
+    assert form['locked'] == ['directory', 'mb_pass']
+    assert 's3cret' not in str(form)
+    try:
+        configwriter.prepare(raw, str(tmp / 'config.yaml'),
+                             {'directory': str(tmp)})
+    except configwriter.ConfigError as e:
+        assert 'included' in str(e)
+    else:
+        raise AssertionError('a setting the include overrides was written')
+
+
+def test_secrets_are_not_sent_or_shown(tmp):
+    form = configwriter.form(HANDWRITTEN.encode(), str(tmp / 'config.yaml'))
+    assert form['saved_secrets'] == ['mb_pass'] and 'hunter2' not in str(form)
+    _, review = _save(tmp, HANDWRITTEN, {'mb_pass': 'brandnew'})
+    assert 'hunter2' not in str(review) and 'brandnew' not in str(review)
+    assert review['diff'] and review['changes'], 'the change must still show'
+    for line in ('a: {pass: hunter2}\n', 'x:\n  "password": hunter2\n',
+                 'x:\n  user_token: hunter2\n'):
+        _, review = _save(tmp, line, {'mb_user': 'me'})
+        assert 'hunter2' not in str(review), review
 
 
 def test_write_backs_up_and_replaces_atomically(tmp):
+    real = tmp / 'dotfiles'
+    real.mkdir()
+    target = real / 'beets.yaml'
+    target.write_bytes(b'# hand written\ndirectory: /old\n')
+    target.chmod(0o600)
     path = tmp / 'config.yaml'
-    path.write_text('# hand written\ndirectory: /old\n')
-    backup = configwriter.write_config(path, 'directory: /new\n')
-    assert path.read_text() == 'directory: /new\n'
-    assert Path(backup).read_text() == '# hand written\ndirectory: /old\n'
-    assert not (tmp / 'config.yaml.tmp').exists(), 'temp file left behind'
-    assert configwriter.count_comments('# a\nb: 1  # c\nd: 2\n') == 2
+    path.symlink_to(target)
+
+    first = configwriter.write_config(path, b'two\n',
+                                      b'# hand written\ndirectory: /old\n')
+    second = configwriter.write_config(path, b'three\n', b'two\n')
+    assert path.is_symlink() and target.read_bytes() == b'three\n'
+    assert first != second, 'a backup was overwritten within one second'
+    assert Path(first).read_bytes() == b'# hand written\ndirectory: /old\n'
+    assert Path(second).read_bytes() == b'two\n'
+    for p in (target, Path(first)):
+        assert p.stat().st_mode & 0o777 == 0o600, f'{p} became readable'
+    assert sorted(f.name for f in real.iterdir()) == ['beets.yaml']
+
+    try:
+        configwriter.write_config(path, b'four\n', b'stale\n')
+    except configwriter.ConfigError:
+        assert target.read_bytes() == b'three\n'
+    else:
+        raise AssertionError('overwrote a file that had changed')
 
 
-def _client(tmp):
-    return server.app.test_client()
+def _post(path, **body):
+    with mock.patch('server._editable_config_path', return_value=str(path)):
+        return server.app.test_client().post(
+            '/config/save', json=body, base_url='http://localhost:1612')
 
 
-def test_endpoint_dry_run_does_not_write(tmp):
+def test_endpoint_writes_only_what_was_reviewed(tmp):
     path = tmp / 'config.yaml'
-    path.write_text('# keep me\ndirectory: /old\npluginpath: ~/p\n')
-    with mock.patch('server.get_config_path', return_value=str(path)):
-        r = _client(tmp).post('/config/save', json=_fields(tmp, dry_run=True),
-                              base_url='http://localhost:1612')
-    assert r.status_code == 200, r.data
-    body = r.get_json()
-    assert body['ok'] and body['dry_run']
-    assert body['comments_dropped'] == 1
-    assert body['preserved_risky'] == ['pluginpath']
-    assert 'directory: /old' in body['previous']
-    assert path.read_text().startswith('# keep me'), 'dry run wrote the file'
+    path.write_text(HANDWRITTEN)
+    with mock.patch('server._editable_config_path', return_value=str(path)):
+        form = server.app.test_client().get(
+            '/config/form', base_url='http://localhost:1612').get_json()
+    assert form['ok'] and form['values']['directory'] == '/Volumes/Music'
+    req = {'revision': form['revision'], 'changes': {'mb_user': 'you'}}
 
+    dry = _post(path, **req, dry_run=True)
+    assert dry.status_code == 200, dry.data
+    assert path.read_text() == HANDWRITTEN, 'dry run wrote the file'
+    reviewed = dry.get_json()['reviewed']
 
-def test_endpoint_saves_and_clears_the_path_caches(tmp):
-    path = tmp / 'config.yaml'
-    path.write_text('directory: /old\nlibrary: /old/library.db\n')
-    with mock.patch('server.get_config_path', return_value=str(path)), \
-         mock.patch.object(server._resolve_config_path, 'cache_clear') as c1, \
+    # No review, or a different change than the reviewed one.
+    assert _post(path, **req).status_code == 409
+    other = {**req, 'changes': {'mb_user': 'someone else'}}
+    assert _post(path, **other, reviewed=reviewed).status_code == 409
+    # The request an older page would send.
+    assert _post(path, directory=str(tmp), plugins=[]).status_code == 400
+    assert path.read_text() == HANDWRITTEN
+    assert not list(tmp.glob('*.bak*'))
+
+    with mock.patch.object(server._resolve_config_path, 'cache_clear') as c1, \
          mock.patch.object(server._resolve_config_key, 'cache_clear') as c2:
-        r = _client(tmp).post('/config/save', json=_fields(tmp),
-                              base_url='http://localhost:1612')
+        r = _post(path, **req, reviewed=reviewed)
     assert r.status_code == 200, r.data
     body = r.get_json()
-    assert body['restart_required'] and body['backup']
+    assert body['restart_required']
+    assert Path(body['backup']).read_text() == HANDWRITTEN
+    assert path.read_text() == HANDWRITTEN.replace('user: me', 'user: you')
     # A saved directory:/library: makes a cached *successful* resolution
     # stale — the same silent misdirection #12 fixed from the other end.
     assert c1.called and c2.called, 'the lru_caches were not cleared on save'
+
+    # The file changed since the form was filled.
+    stale = _post(path, **req, dry_run=True)
+    assert stale.status_code == 409, stale.data
+
+
+def test_endpoint_saving_nothing_writes_no_file(tmp):
+    path = tmp / 'config.yaml'
+    path.write_text(HANDWRITTEN)
+    req = {'revision': configwriter.revision(path.read_bytes()), 'changes': {}}
+    reviewed = _post(path, **req, dry_run=True).get_json()['reviewed']
+    r = _post(path, **req, reviewed=reviewed)
+    assert r.status_code == 200 and r.get_json()['backup'] is None
+    assert path.read_text() == HANDWRITTEN and len(list(tmp.iterdir())) == 1
+
+
+def test_endpoint_new_file(tmp):
+    path = tmp / 'config.yaml'
+    req = {'revision': 'absent', 'changes': {
+        'directory': str(tmp), 'library': str(tmp / 'library.db'),
+        'plugins': {'add': ['missing'], 'remove': ['beatport4']}}}
+    dry = _post(path, **req, dry_run=True)
+    assert dry.status_code == 200, dry.data
+    assert not path.exists()
+    r = _post(path, **req, reviewed=dry.get_json()['reviewed'])
+    assert r.status_code == 200, r.data
     saved = yaml.safe_load(path.read_text())
     assert saved['directory'] == str(tmp)
-    assert saved['import']['ignore'] == ['Samples', 'Stems']
-
-
-def test_config_with_retired_plugin_opens_and_saves(tmp):
-    path = tmp / 'config.yaml'
-    for line in ('plugins: [dirfields, chroma]', 'plugins: dirfields chroma'):
-        path.write_text(f'{line}\ndirfields:\n  field: mine\n')
-        before = yaml.safe_load(path.read_text())
-        with mock.patch('server.get_config_path', return_value=str(path)):
-            # Same plugins as the file: the line stays as the user wrote it.
-            for dry_run in (True, False):
-                r = _client(tmp).post(
-                    '/config/save', base_url='http://localhost:1612',
-                    json=_fields(tmp, plugins=['chroma'], dry_run=dry_run))
-                assert r.status_code == 200, r.data
-                assert r.get_json()['dropped_plugins'] == []
-            saved = yaml.safe_load(path.read_text())
-            assert saved['plugins'] == before['plugins']
-            assert saved['dirfields'] == before['dirfields']
-            # A changed list is rewritten, and the dialog says what goes.
-            r = _client(tmp).post(
-                '/config/save', base_url='http://localhost:1612',
-                json=_fields(tmp, plugins=['chroma', 'missing']))
-        assert r.status_code == 200, r.data
-        assert r.get_json()['dropped_plugins'] == ['dirfields']
-        saved = yaml.safe_load(path.read_text())
-        assert saved['plugins'] == ['chroma', 'missing']
-        assert saved['dirfields'] == {'field': 'mine'}
+    assert 'missing' in saved['plugins'] and 'beatport4' not in saved['plugins']
 
 
 def test_endpoint_refuses_a_bad_request(tmp):
     path = tmp / 'config.yaml'
     path.write_text('directory: /old\n')
-    with mock.patch('server.get_config_path', return_value=str(path)):
-        r = _client(tmp).post('/config/save',
-                              json=_fields(tmp, plugins=['hook']),
-                              base_url='http://localhost:1612')
-    assert r.status_code == 400, r.data
-    assert 'hook' in r.get_json()['error']
+    rev = configwriter.revision(path.read_bytes())
+    for changes in ({'plugins': {'add': ['hook']}}, {'directory': ''},
+                    {'directory': 'relative'}, {'directory': str(tmp / 'no')},
+                    {'library': str(tmp)}, {'bp4_priority': 7},
+                    {'import_strategy': 'all'}, {'paths': {'artist': 'x'}}):
+        r = _post(path, revision=rev, changes=changes, dry_run=True)
+        assert r.status_code == 400, (changes, r.data)
     assert path.read_text() == 'directory: /old\n', 'a refused request wrote'
+
+
+def test_unknown_config_location_is_never_guessed(tmp):
+    """get_config_path() guesses ~/.config/beets when beets fails; the save
+    path must not."""
+    failed = subprocess.CompletedProcess([], 1, stdout='', stderr='boom')
+    server._resolve_config_path.cache_clear()
+    with mock.patch('server.find_beet', return_value='beet'), \
+         mock.patch('server.subprocess.run', return_value=failed):
+        try:
+            server._editable_config_path()
+        except configwriter.ConfigError:
+            pass
+        else:
+            raise AssertionError('a config path was guessed')
+    missing = tmp / 'config.yaml'
+    fresh = subprocess.CompletedProcess(
+        [], 0, stderr='',
+        stdout=f"Created database backup at: '{tmp}/x.bak'.\n{missing}\n")
+    with mock.patch('server.find_beet', return_value='beet'), \
+         mock.patch('server.subprocess.run', return_value=fresh):
+        assert server._editable_config_path() == str(missing)
 
 
 def main():

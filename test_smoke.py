@@ -356,9 +356,33 @@ def main():
             hd_tips = page.evaluate(
                 "() => document.querySelectorAll('#prefs-dialog .auth-card-hd .tip-box').length")
             assert hd_tips == 0, f'{hd_tips} tooltip(s) inside a card header onclick'
-            assert page.evaluate(
-                "() => document.getElementById('config-out').textContent.includes('directory:')"), \
-                'Generate did not produce a config'
+            # #128: Preferences shows this file's settings, not the app's
+            # defaults, and a save changes only what was touched.
+            config = tmp / 'beets' / 'config.yaml'
+            before = config.read_text()
+            page.evaluate("() => openPrefs()")
+            page.wait_for_selector('#config-review-btn:enabled')
+            assert page.input_value('#cfg-dir') == str(tmp / 'library')
+            assert page.input_value('#cfg-lib') == str(tmp / 'beets' / 'library.db')
+            assert page.eval_on_selector_all('.plugin:checked', 'e => e.length') == 0
+            page.click('#config-review-btn')
+            page.wait_for_selector('#config-save-result >> text=Nothing to change')
+            page.fill('#mb-user', 'smoke-user')
+            page.click('#config-review-btn')
+            page.wait_for_selector('#config-confirm-btn')
+            diff = page.inner_text('#config-diff').splitlines()
+            assert [d for d in diff if d[:1] in '+-'] == [
+                '+musicbrainz:', '+  user: smoke-user'], diff
+            assert config.read_text() == before, 'the review wrote the file'
+            # An edit after the review takes the Confirm button away.
+            page.fill('#mb-user', 'smoke-user-2')
+            assert page.locator('#config-confirm-btn').count() == 0
+            page.click('#config-review-btn')
+            page.click('#config-confirm-btn')
+            page.wait_for_selector('#config-save-result >> text=Saved')
+            assert config.read_text() == \
+                before + 'musicbrainz:\n  user: smoke-user-2\n'
+            assert page.input_value('#mb-user') == 'smoke-user-2'
 
             # Update from files (#189): the previewed number of missing files
             # goes back to the server, and many of them need a yes first.

@@ -18,7 +18,6 @@ import threading
 import time
 from pathlib import Path
 
-import yaml
 
 try:
     from flask import (Flask, Response, request, send_file, send_from_directory,
@@ -1261,55 +1260,94 @@ def status():
     })
 
 
+_config_save_lock = threading.Lock()
+
+
+def _editable_config_path() -> str:
+    """The config file Preferences may write. Never get_config_path()'s
+    ~/.config/beets guess: if beets can't say where its config is, writing
+    somewhere likely is how the wrong file gets replaced."""
+    try:
+        return _resolve_config_path()
+    except Exception:
+        # A fresh install has no file yet. beets still names it, after any
+        # database migration messages.
+        r = subprocess.run([find_beet(), 'config', '--path'],
+                           capture_output=True, text=True, timeout=30)
+        for line in r.stdout.splitlines():
+            path = line.strip()
+            if (r.returncode == 0 and os.path.isabs(path)
+                    and os.path.basename(path) == 'config.yaml'):
+                return path
+        raise configwriter.ConfigError(
+            'beets did not say where its config file is')
+
+
+def _read_config(path):
+    """The file's bytes, or None if there is none. Other errors propagate: an
+    unreadable file must not look like a missing one."""
+    try:
+        return Path(path).read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _config_error(e, status=400):
+    return jsonify({'ok': False, 'error': str(e)}), status
+
+
+@app.route('/config/form')
+def config_form():
+    """The current config as Preferences should show it. Passwords and tokens
+    are never included."""
+    try:
+        path = _editable_config_path()
+        return jsonify({'ok': True, 'path': path,
+                        **configwriter.form(_read_config(path), path)})
+    except (ValueError, OSError, subprocess.SubprocessError) as e:
+        return _config_error(e)
+
+
 @app.route('/config/save', methods=['POST'])
 def config_save():
-    """Write Preferences to config.yaml (#128). Body is the field values in
-    configwriter.render()'s shape, plus {"dry_run": true} to get the
-    rendered text and the warnings back without touching the file — which
-    is what the Save dialog's diff is built from.
+    """Apply the changed Preferences controls to config.yaml (#128).
 
-    The server never accepts YAML here: it accepts values and renders the
-    file itself, so no request field can become a key. See configwriter's
-    module docstring for why that is the whole security argument, and for
-    what it does and does not claim.
+    Body: {"changes": {...}, "revision": from /config/form, "dry_run": bool}.
+    A dry run returns the line diff and `reviewed`, a hash of the file it
+    would write. The real save must send that back, so nothing the user has
+    not seen can be written.
+
+    The server never accepts YAML here; see configwriter's module docstring.
     """
     body = request.get_json(silent=True) or {}
-    path = get_config_path()
-    old_text = ''
-    if os.path.exists(path):
-        old_text = Path(path).read_text(encoding='utf-8', errors='replace')
+    changes = body.get('changes')
+    if not isinstance(changes, dict):
+        return _config_error('reload the page and try again')
     try:
-        old = yaml.safe_load(old_text) or {}
-    except yaml.YAMLError as e:
-        return jsonify({'ok': False,
-                        'error': f'existing config is not valid YAML: {e}'}), 400
-    if not isinstance(old, dict):
-        return jsonify({'ok': False,
-                        'error': f'{path} is not a YAML mapping'}), 400
-
-    try:
-        rendered = configwriter.render(body)
-        merged = configwriter.keep_retired(old, configwriter.merge(old, rendered))
-        text = configwriter.dumps(merged)
-    except configwriter.ConfigError as e:
-        return jsonify({'ok': False, 'error': str(e)}), 400
-
-    result = {
-        'ok': True,
-        'path': path,
-        'config': text,
-        'previous': old_text,
-        'comments_dropped': configwriter.count_comments(old_text),
-        'preserved_risky': configwriter.preserved_risky(merged, rendered),
-        'dropped_plugins': configwriter.dropped_plugins(old, merged),
-    }
-    if body.get('dry_run'):
-        return jsonify({**result, 'dry_run': True})
-
-    try:
-        backup = configwriter.write_config(path, text)
-    except OSError as e:
-        return jsonify({'ok': False, 'error': f'could not write {path}: {e}'}), 500
+        with _config_save_lock:
+            path = _editable_config_path()
+            raw = _read_config(path)
+            if body.get('revision') != configwriter.revision(raw):
+                return _config_error(
+                    'your config file changed since Preferences read it. '
+                    'Nothing was written. Close Preferences and open it again',
+                    409)
+            new, review = configwriter.prepare(raw, path, changes)
+            result = {'ok': True, 'path': path, **review,
+                      'reviewed': configwriter.revision(new)}
+            if body.get('dry_run'):
+                return jsonify({**result, 'dry_run': True})
+            if body.get('reviewed') != result['reviewed']:
+                return _config_error('this is not what you reviewed. Nothing '
+                                     'was written; review again', 409)
+            if review['nothing_to_change']:
+                return jsonify({**result, 'backup': None,
+                                'restart_required': False})
+            backup = configwriter.write_config(path, new, raw)
+    except ValueError as e:
+        return _config_error(e)
+    except (OSError, subprocess.SubprocessError) as e:
+        return _config_error(f'could not save the config: {e}', 500)
 
     # The saved `directory:`/`library:` make the cached successful
     # resolutions stale, which is the same silent-misdirection failure #12
