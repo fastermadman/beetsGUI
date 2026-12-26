@@ -98,5 +98,9 @@ jobs:
       - name: Run test_usb_mirror.py
         run: python test_usb_mirror.py
 
+      # Fetches and builds three stretchers from GitHub at fixed commits (#209).
+      - name: Run test_keylock.py
+        run: python test_keylock.py
+
       - name: Run test_smoke.py
         run: python test_smoke.py
