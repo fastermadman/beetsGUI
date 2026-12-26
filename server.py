@@ -1453,6 +1453,10 @@ def traktor_results():
     if not Path(path).exists():
         return jsonify({'ok': True, 'total': 0, 'tracks': [], 'scanned': False,
                         'assumptions': [], 'sources': [], 'stats': {}})
+    if traktor.is_outdated(path):
+        return jsonify({'ok': True, 'total': 0, 'tracks': [], 'scanned': False,
+                        'outdated': True, 'assumptions': [], 'sources': [],
+                        'stats': {}})
     state = traktor.load_state(path)
     # Re-checked on every read rather than only at scan time: the point of the
     # list is "what do I still need", and importing a recovered track is

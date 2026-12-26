@@ -1153,6 +1153,12 @@ function focusFilter(){
 }
 
 // ── Recover: most-played tracks from old Traktor files (#42) ────────────────
+// English strings, kept apart so they can move into the i18n layer.
+const RECOVER_TEXT={
+  outdated:'This list was made by an older version, which could mix up tracks '+
+    'with non-Latin names. Press Scan to build it again. The old list is kept '+
+    'as traktor_recovery.v1.json.'
+};
 function startTraktorScan(reset){
   const roots=document.getElementById('traktor-roots').value.split(',')
     .map(s=>s.trim()).filter(Boolean);
@@ -1169,8 +1175,11 @@ function loadTraktor(){
     .then(data=>{
       if(!data.ok){results.innerHTML='<div class="alert alert-red">'+escapeHtml(data.error)+'</div>';return;}
       if(!data.scanned){
-        results.innerHTML='<div class="lib-empty">Nothing scanned yet — hit Scan above.</div>';
+        results.innerHTML=data.outdated
+          ?'<div class="alert alert-yellow">'+escapeHtml(RECOVER_TEXT.outdated)+'</div>'
+          :'<div class="lib-empty">Nothing scanned yet — hit Scan above.</div>';
         document.getElementById('traktor-assumptions').innerHTML='';
+        document.getElementById('traktor-sources-box').style.display='none';
         return;
       }
       renderTraktor(data);
