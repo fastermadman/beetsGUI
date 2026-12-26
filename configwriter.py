@@ -130,6 +130,10 @@ IMPORT_STRATEGIES = {
 VALID_EXTENSIONS = ['.mp3', '.aiff', '.aif', '.wav', '.flac', '.alac',
                     '.m4a', '.aac', '.ogg']
 
+# beets' own `ignore:` list. Writing that key replaces it, so the app's
+# exclusions are added after these. test_config_save.py checks it matches beets.
+DEFAULT_IGNORE = ['.*', '*~', 'System Volume Information', 'lost+found']
+
 # The controls Preferences offers for the folder structure.
 PATH_PARTS = {
     'artist': ('$albumartist', '$artist'),
@@ -212,8 +216,6 @@ def render(fields: dict) -> dict:
 
     imp = dict(IMPORT_STRATEGIES[strategy])
     imp['valid_extensions'] = list(VALID_EXTENSIONS)
-    if exclusions:
-        imp['ignore'] = list(exclusions)
 
     cfg = {
         'directory': directory,
@@ -227,6 +229,10 @@ def render(fields: dict) -> dict:
         'plugins': list(plugins),
         'autotagger': {'strong_rec_thresh': 0.04},
     }
+    # Top level: beets never reads an `import: ignore:`.
+    if exclusions:
+        cfg['ignore'] = DEFAULT_IGNORE + [e for e in exclusions
+                                          if e not in DEFAULT_IGNORE]
 
     # A block is emitted only for an enabled plugin. Disabling one drops it
     # from `plugins:` — which is what actually turns it off — and leaves any
@@ -306,6 +312,13 @@ def _names(value) -> list:
     return [str(v) for v in value] if isinstance(value, list) else []
 
 
+def _ignored(data) -> list:
+    """The names and patterns beets skips on import."""
+    if 'ignore' not in data:
+        return list(DEFAULT_IGNORE)
+    return _names(data['ignore'])
+
+
 def _group(data, key) -> dict:
     v = data.get(key)
     return v if isinstance(v, dict) else {}
@@ -369,7 +382,6 @@ def _values(data) -> dict:
     imp, paths = _group(data, 'import'), _group(data, 'paths')
     pattern = paths.get('default')
     bp4 = _group(data, 'beatport4')
-    ignore = imp.get('ignore')
     return {
         'directory': str(data.get('directory') or ''),
         'library': str(data.get('library') or ''),
@@ -378,8 +390,7 @@ def _values(data) -> dict:
         'custom_pattern': (str(pattern) if pattern
                            and not _split_pattern(pattern) else ''),
         'plugins': [p for p in _enabled_plugins(data) if p in PLUGIN_PRESETS],
-        'exclusions': ([str(e) for e in ignore]
-                       if isinstance(ignore, list) else []),
+        'exclusions': [e for e in _ignored(data) if e not in DEFAULT_IGNORE],
         'mb_user': str(_group(data, 'musicbrainz').get('user') or ''),
         'bp4_user': str(bp4.get('username') or ''),
         'bp4_art': bool(bp4.get('art', False)),
@@ -395,7 +406,7 @@ FIELD_KEYS = {
     'import_strategy': ('import.copy', 'import.move', 'import.write'),
     'paths': ('paths.default',),
     'plugins': ('plugins',),
-    'exclusions': ('import.ignore',),
+    'exclusions': ('ignore',),
     'bp4_art': ('beatport4.art',),
     'bp4_priority': ('beatport4.data_source_mismatch_penalty',),
     **{field: (f'{plugin}.{key}',)
@@ -420,7 +431,8 @@ def form(raw, path) -> dict:
     """Everything Preferences needs to show the file as it is."""
     text, _ = _decode(raw)
     result = {'revision': revision(raw), 'exists': not _is_new(text),
-              'locked': [], 'warnings': [], 'saved_secrets': []}
+              'locked': [], 'warnings': [], 'saved_secrets': [],
+              'unused_exclusions': []}
     if _is_new(text):
         return {**result, 'values': {**NEW_DEFAULTS, 'custom_pattern': ''}}
     data = yamlpatch.load(text)
@@ -429,7 +441,12 @@ def form(raw, path) -> dict:
     saved = [f for f in SECRET_FIELDS
              if _group(effective, CREDENTIAL_KEYS[f][0]).get(
                  CREDENTIAL_KEYS[f][1])]
-    return {**result, 'values': _values(effective), 'locked': _locked(included),
+    # Earlier versions of this app wrote exclusions where beets never looks.
+    old = _group(effective, 'import').get('ignore')
+    unused = [str(e) for e in old if str(e) not in _ignored(effective)] \
+        if isinstance(old, list) else []
+    return {**result, 'unused_exclusions': unused,
+            'values': _values(effective), 'locked': _locked(included),
             'warnings': warnings, 'saved_secrets': saved}
 
 
@@ -512,14 +529,16 @@ def _plan(data, effective, changes) -> tuple:
 
     if 'exclusions' in changes:
         add, remove = _toggles('exclusions', changes['exclusions'])
-        current = imp.get('ignore')
-        current = current if isinstance(current, list) else []
+        current = _ignored(effective)
         add = [i for i in add if i not in current]
         remove = [i for i in remove if i in current]
-        if add:
-            ops.append(('add_items', ('import', 'ignore'), add))
-        if remove:
-            ops.append(('remove_items', ('import', 'ignore'), remove))
+        if add and 'ignore' not in data:
+            ops.append(('set', ('ignore',), current + add))
+        else:
+            if add:
+                ops.append(('add_items', ('ignore',), add))
+            if remove:
+                ops.append(('remove_items', ('ignore',), remove))
 
     enabled = _enabled_plugins(effective)
     add, remove = _toggles('plugins', changes.get('plugins', {}))

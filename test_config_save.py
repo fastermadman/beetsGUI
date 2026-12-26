@@ -21,12 +21,15 @@ import difflib
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from importlib import metadata
 from pathlib import Path
 from unittest import mock
 
 import yaml
+
+import beets
 
 import configwriter
 import server
@@ -38,7 +41,7 @@ import yamlpatch
 EMITTABLE = {
     'directory', 'library', 'plugins',
     'import', 'import.move', 'import.copy', 'import.write',
-    'import.valid_extensions', 'import.ignore',
+    'import.valid_extensions', 'ignore',
     'paths', 'paths.default', 'paths.singleton', 'paths.comp',
     'autotagger', 'autotagger.strong_rec_thresh',
     'musicbrainz', 'musicbrainz.data_source_mismatch_penalty',
@@ -271,7 +274,8 @@ def test_each_control_changes_only_its_own_lines(tmp):
         ({'mb_pass': ''}, [], []),          # blank password field: keep it
         ({'discogs_token': 'abc'}, [], ['discogs:', '  user_token: abc']),
         ({'exclusions': {'add': ['Stems']}}, [],
-         ['    ignore:', '    - Stems']),
+         ['ignore:', "- .*", "- '*~'", '- System Volume Information',
+          '- lost+found', '- Stems']),
     ]
     for changes, removed, added in cases:
         new, _ = _save(tmp, HANDWRITTEN, changes)
@@ -312,6 +316,56 @@ def test_awkward_shapes(tmp):
     for old, changes, want in cases:
         new, _ = _save(tmp, old, changes)
         assert new == want, (old, changes, new)
+
+
+def test_exclusions_reach_beets(tmp):
+    """beets' own directory walk must skip what Preferences excluded."""
+    for name in ('Album', 'Stems', 'One Shots', 'stem-vocals', '.hidden'):
+        (tmp / 'music' / name).mkdir(parents=True)
+        (tmp / 'music' / name / 'a.mp3').write_bytes(b'')
+
+    def walked(text):
+        path = tmp / 'config.yaml'
+        path.write_text(text)
+        script = ('import os, sys\n'
+                  'from beets import config\n'
+                  'from beets.importer.tasks import albums_in_dir\n'
+                  'config.read(user=True, defaults=True)\n'
+                  'for d, _ in albums_in_dir(os.fsencode(sys.argv[1])):\n'
+                  '    print(os.path.basename(os.fsdecode(d[0])))\n')
+        out = subprocess.run(
+            [sys.executable, '-c', script, str(tmp / 'music')], check=True,
+            capture_output=True, text=True,
+            env={**os.environ, 'BEETSDIR': str(tmp)}).stdout
+        return sorted(out.split('\n'))[1:]
+
+    everything = ['Album', 'One Shots', 'Stems', 'stem-vocals']
+    old = 'import:\n  ignore: [Stems]\n'
+    assert walked(old) == everything, 'beets now reads import.ignore?'
+    form = configwriter.form(old.encode(), str(tmp / 'config.yaml'))
+    assert form['values']['exclusions'] == []
+    assert form['unused_exclusions'] == ['Stems']
+
+    new, _ = _save(tmp, old, {'exclusions': {
+        'add': ['Stems', 'One Shots', 'stem-*']}})
+    assert new.startswith(old), 'the old setting was not left alone'
+    assert walked(new) == ['Album'], 'hidden folders must stay skipped too'
+    form = configwriter.form(new.encode(), str(tmp / 'config.yaml'))
+    assert form['values']['exclusions'] == ['Stems', 'One Shots', 'stem-*']
+    assert form['unused_exclusions'] == []
+    less, _ = _save(tmp, new, {'exclusions': {'remove': ['Stems']}})
+    assert walked(less) == ['Album', 'Stems']
+
+    fresh, _ = configwriter.prepare(None, str(tmp / 'config.yaml'), {
+        'directory': str(tmp), 'library': str(tmp / 'library.db')})
+    assert walked(fresh.decode()) == ['Album']
+
+
+def test_default_ignore_matches_beets(tmp):
+    shipped = Path(beets.__file__).parent / 'config_default.yaml'
+    text = shipped.read_text(encoding='utf-8')
+    line = next(l for l in text.splitlines() if l.startswith('ignore:'))
+    assert yaml.safe_load(line)['ignore'] == configwriter.DEFAULT_IGNORE
 
 
 def test_compilations_follow_only_a_changed_track_part(tmp):

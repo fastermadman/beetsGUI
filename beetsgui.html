@@ -489,16 +489,9 @@
         <div class="section">
           <div class="section-title">
             <span>Exclude folders</span>
-            <span class="tip-wrap"><i class="tip-icon" tabindex="0">ℹ</i><span class="tip-box">Exclusions are set in config.yaml under import: ignore: — edit them in Preferences. Shown here read-only.</span></span>
+            <span class="tip-wrap"><i class="tip-icon" tabindex="0">ℹ</i><span class="tip-box">Files and folders with these names are skipped on import. Change them in Preferences.</span></span>
           </div>
-          <div class="check-row">
-            <label class="check-item"><input type="checkbox" disabled checked> Samples</label>
-            <label class="check-item"><input type="checkbox" disabled checked> Stems</label>
-            <label class="check-item"><input type="checkbox" disabled checked> Splice</label>
-            <label class="check-item"><input type="checkbox" disabled checked> Ableton</label>
-            <label class="check-item"><input type="checkbox" disabled checked> One Shots</label>
-            <label class="check-item"><input type="checkbox" disabled checked> *.als</label>
-          </div>
+          <div class="hint" id="import-exclusions"></div>
         </div>
         <div class="btn-row">
           <button class="btn btn-primary" onclick="startImport()">Start Import</button>
@@ -954,7 +947,7 @@
         </div>
       </div>
       <div class="section">
-        <div class="section-title">Import — exclude folders<span class="tip-wrap"><i class="tip-icon" tabindex="0">ℹ</i><span class="tip-box">valid_extensions is always enabled in the generated config: a whitelist blocks every non-audio file (.jpg, .als, .nml, wavedata) without having to list them.</span></span></div>
+        <div class="section-title">Import — exclude folders<span class="tip-wrap"><i class="tip-icon" tabindex="0">ℹ</i><span class="tip-box">A file or folder with exactly this name is skipped on import (* is a wildcard, capitals count). valid_extensions is always enabled in the generated config: a whitelist blocks every non-audio file (.jpg, .als, .nml, wavedata) without having to list them.</span></span></div>
         <div class="check-row">
           <label class="check-item"><input type="checkbox" class="excl" value="Samples"> Samples</label>
           <label class="check-item"><input type="checkbox" class="excl" value="Sample"> Sample</label>
@@ -1105,6 +1098,7 @@ function switchTab(name,btn){
   if(btn)btn.classList.add('active');
   activeTab=name;
   if(name==='library'){loadLibrary();}
+  if(name==='inbox'){loadImportExclusions();}
   if(name==='recover'){loadTraktor();}
   updateSectionIndicator();
 }
@@ -3377,7 +3371,31 @@ function loadConfigForm(){
     if(data.values.custom_pattern)notes.push('Your folder structure is your own: '+data.values.custom_pattern+'. It stays unless you pick a new one.');
     if(data.locked.length)notes.push('Set in an included file, so greyed out here: '+data.locked.join(', ')+'.');
     status.innerHTML=notes.map(n=>configAlert('yellow',n)).join('');
+    if(data.unused_exclusions.length)showUnusedExclusions(status,data);
   }).catch(()=>{status.innerHTML=configAlert('red','Nothing can be saved: could not reach the server.');});
+}
+
+// `import: ignore:` is not a beets setting. Say so, and offer to tick the boxes;
+// the normal review and save then writes them where beets reads them.
+function showUnusedExclusions(status,data){
+  status.insertAdjacentHTML('beforeend',configAlert('yellow','Not excluded, although your file lists them under import: ignore:, which beets does not read: '+data.unused_exclusions.join(', ')+'.'));
+  const boxes=configEls('exclusions').filter(c=>data.unused_exclusions.includes(c.value));
+  if(!boxes.length||data.locked.includes('exclusions'))return;
+  const button=document.createElement('button');
+  button.className='btn btn-sm';
+  button.id='config-tick-unused';
+  button.textContent='Tick them below';
+  button.onclick=()=>{boxes.forEach(c=>c.checked=true);clearConfigReview();};
+  status.appendChild(button);
+}
+
+// The Inbox tab's list: what the config file really tells beets to skip.
+function loadImportExclusions(){
+  const box=document.getElementById('import-exclusions');
+  fetch('/config/form').then(r=>r.json()).then(data=>{
+    const names=data.ok&&data.exists?data.values.exclusions:[];
+    box.textContent=!data.ok?'Could not read your config.':names.length?names.join(', '):'None.';
+  }).catch(()=>{box.textContent='Could not read your config.';});
 }
 
 function configChanges(){
@@ -3448,6 +3466,7 @@ function confirmConfigSave(){
   postJSON('/config/save',{...body,dry_run:false}).then(data=>{
     if(!data.ok){out.innerHTML=configAlert('red',data.error||'Could not save.');return;}
     // Refill from the file that now exists, then say what happened.
+    loadImportExclusions();
     loadConfigForm().then(()=>{
       out.innerHTML=configAlert('green','Saved'+(data.backup?'. The previous config is at '+data.backup:'')+
         '. Restart beetsGUI (Ctrl+C, then run it again) to apply.');
@@ -3498,7 +3517,7 @@ function initGnomonShadow(){
   shadow.style.fontVariationSettings=`'TOTD' ${totd.toFixed(1)}, 'DIST' ${dist.toFixed(1)}`;
   face.style.fontVariationSettings=`'TOTD' ${totd.toFixed(1)}, 'DIST' 0`;
 }
-updatePathPreview();checkCurrentImport();checkCurrentJob();pollJobQueue();loadModFields();checkFirstRun();initGnomonShadow();
+updatePathPreview();loadImportExclusions();checkCurrentImport();checkCurrentJob();pollJobQueue();loadModFields();checkFirstRun();initGnomonShadow();
 </script>
 </body>
 </html>
