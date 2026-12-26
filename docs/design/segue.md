@@ -141,7 +141,7 @@ The map of the whole collection comes later, as "zoom out".
 
 ### From must-plays to a set
 
-Added 2026-12-26 at FasterMadman's request; not yet read by them. It reads their "storylines" as the energy curve templates in the [`Curves` mockup](artifacts/mockups/Curves.html).
+Added 2026-12-26 at FasterMadman's request; not yet read by them. They confirmed that "storylines" means the energy curve templates in the [`Curves` mockup](artifacts/mockups/Curves.html).
 
 Atlas fills a set from one track, adding at the end. But a set often starts as a handful of tracks you have to play, in no order. **Fill the gaps** should take that handful.
 
