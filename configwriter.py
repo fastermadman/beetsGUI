@@ -84,8 +84,11 @@ PLUGIN_PRESETS: dict[str, dict] = {
     'missing':     {},
     'mbsync':      {},
     'importfeeds': {'formats': 'm3u_multi', 'dir': '~/Playlister/'},
-    'dirfields':   {'field': 'original_folder'},
 }
+
+# Once offered by Preferences, but never a real plugin (#197). Nothing emits
+# them; keep_retired() is only about files that already list one.
+RETIRED_PLUGINS = frozenset({'dirfields'})
 
 # Plugins that are one config line away from arbitrary code execution:
 # `inline` evaluates Python from the config, `hook` runs a shell command per
@@ -258,6 +261,24 @@ def merge(old: dict, new: dict) -> dict:
     return out
 
 
+def _plugin_names(cfg: dict) -> list:
+    """`plugins:` as a list. beets also accepts one space-separated string."""
+    value = cfg.get('plugins') or []
+    return value.split() if isinstance(value, str) else list(value)
+
+
+def keep_retired(old: dict, merged: dict) -> dict:
+    """A file listing a retired plugin has no checkbox for it, so keep the
+    user's `plugins:` line as it is unless the save changes the rest of the
+    list. Once it does, the retired name goes, and dropped_plugins says so."""
+    names = _plugin_names(old)
+    if (RETIRED_PLUGINS.intersection(map(str, names))
+            and {str(n) for n in names} - RETIRED_PLUGINS
+            == set(merged.get('plugins') or [])):
+        return {**merged, 'plugins': old['plugins']}
+    return merged
+
+
 def _flat_keys(d, prefix=''):
     for k, v in d.items():
         key = f'{prefix}{k}'
@@ -280,11 +301,11 @@ def preserved_risky(merged: dict, rendered: dict) -> list:
                   if _is_risky(k) and k not in ours)
 
 
-def dropped_plugins(old: dict, rendered: dict) -> list:
+def dropped_plugins(old: dict, saved: dict) -> list:
     """Plugins the file enables that the checkboxes don't. Preferences owns
     `plugins:`, so these go away on save — loudly, via the diff."""
-    keep = set(rendered.get('plugins') or [])
-    return [p for p in (old.get('plugins') or [])
+    keep = set(_plugin_names(saved))
+    return [p for p in _plugin_names(old)
             if isinstance(p, str) and p not in keep]
 
 

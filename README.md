@@ -204,7 +204,7 @@ Metadata sources: `musicbrainz` `chroma` `beatport4` `discogs` `deezer` `spotify
 
 Enrichment: `fetchart` `embedart` `lastgenre` `fromfilename` `bpsync` `autobpm` `keyfinder` `replaygain` `lyrics`
 
-Maintenance: `duplicates` `missing` `mbsync` `importfeeds` `dirfields` `scrub` `smartplaylist` `unimported`
+Maintenance: `duplicates` `missing` `mbsync` `importfeeds` `scrub` `smartplaylist` `unimported`
 
 ## Contributing
 

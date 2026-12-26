@@ -16,7 +16,9 @@ config.yaml" issue, so it is the exact case CLAUDE.md's rule exists for.
 
 Run: ~/.local/pipx/venvs/beets/bin/python test_config_save.py
 """
+import re
 import tempfile
+from importlib import metadata
 from pathlib import Path
 from unittest import mock
 
@@ -53,7 +55,12 @@ EMITTABLE = {
     'convert.formats.mp3_320.extension',
     'importfeeds', 'importfeeds.formats', 'importfeeds.dir',
     'importfeeds.relative_to',
-    'dirfields', 'dirfields.field',
+}
+
+
+# Offered in Preferences but not part of beets itself. Each needs a reason.
+EXTRA_PACKAGE_PLUGINS = {
+    'beatport4': 'PyPI beets-beatport4; README has the install step',
 }
 
 
@@ -88,6 +95,19 @@ def test_dangerous_plugins_have_no_preset():
     may become a checkbox without someone thinking about this first."""
     overlap = set(configwriter.PLUGIN_PRESETS) & configwriter.NEVER_PRESET
     assert not overlap, f'PLUGIN_PRESETS must not contain {sorted(overlap)}'
+
+
+def test_offered_plugins_exist():
+    """A checkbox for a plugin that doesn't exist makes beets log an error
+    and carry on, so the user believes it is on (#197, `dirfields`)."""
+    html = (Path(__file__).parent / 'beetsgui.html').read_text(encoding='utf-8')
+    boxes = set(re.findall(r'class="plugin" value="([^"]+)"', html))
+    assert boxes == set(configwriter.PLUGIN_PRESETS), \
+        sorted(boxes ^ set(configwriter.PLUGIN_PRESETS))
+    shipped = {Path(f.parts[1]).stem for f in metadata.files('beets')
+               if f.parts[0] == 'beetsplug' and len(f.parts) > 1}
+    missing = boxes - shipped - set(EXTRA_PACKAGE_PLUGINS)
+    assert not missing, f'offered but not shipped with beets: {sorted(missing)}'
 
 
 def test_unknown_plugin_is_refused(tmp):
@@ -236,6 +256,33 @@ def test_endpoint_saves_and_clears_the_path_caches(tmp):
     saved = yaml.safe_load(path.read_text())
     assert saved['directory'] == str(tmp)
     assert saved['import']['ignore'] == ['Samples', 'Stems']
+
+
+def test_config_with_retired_plugin_opens_and_saves(tmp):
+    path = tmp / 'config.yaml'
+    for line in ('plugins: [dirfields, chroma]', 'plugins: dirfields chroma'):
+        path.write_text(f'{line}\ndirfields:\n  field: mine\n')
+        before = yaml.safe_load(path.read_text())
+        with mock.patch('server.get_config_path', return_value=str(path)):
+            # Same plugins as the file: the line stays as the user wrote it.
+            for dry_run in (True, False):
+                r = _client(tmp).post(
+                    '/config/save', base_url='http://localhost:1612',
+                    json=_fields(tmp, plugins=['chroma'], dry_run=dry_run))
+                assert r.status_code == 200, r.data
+                assert r.get_json()['dropped_plugins'] == []
+            saved = yaml.safe_load(path.read_text())
+            assert saved['plugins'] == before['plugins']
+            assert saved['dirfields'] == before['dirfields']
+            # A changed list is rewritten, and the dialog says what goes.
+            r = _client(tmp).post(
+                '/config/save', base_url='http://localhost:1612',
+                json=_fields(tmp, plugins=['chroma', 'missing']))
+        assert r.status_code == 200, r.data
+        assert r.get_json()['dropped_plugins'] == ['dirfields']
+        saved = yaml.safe_load(path.read_text())
+        assert saved['plugins'] == ['chroma', 'missing']
+        assert saved['dirfields'] == {'field': 'mine'}
 
 
 def test_endpoint_refuses_a_bad_request(tmp):

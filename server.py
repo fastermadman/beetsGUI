@@ -1289,7 +1289,7 @@ def config_save():
 
     try:
         rendered = configwriter.render(body)
-        merged = configwriter.merge(old, rendered)
+        merged = configwriter.keep_retired(old, configwriter.merge(old, rendered))
         text = configwriter.dumps(merged)
     except configwriter.ConfigError as e:
         return jsonify({'ok': False, 'error': str(e)}), 400
@@ -1301,7 +1301,7 @@ def config_save():
         'previous': old_text,
         'comments_dropped': configwriter.count_comments(old_text),
         'preserved_risky': configwriter.preserved_risky(merged, rendered),
-        'dropped_plugins': configwriter.dropped_plugins(old, rendered),
+        'dropped_plugins': configwriter.dropped_plugins(old, merged),
     }
     if body.get('dry_run'):
         return jsonify({**result, 'dry_run': True})
