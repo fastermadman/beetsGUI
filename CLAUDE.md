@@ -191,5 +191,8 @@ most self-contained first, `test_smoke.py` last (real browser + real
 import + real server, by far the slowest). If you add a 13th `test_*.py`,
 add its step to that workflow too, or it silently won't gate merges.
 
+The Rust side (`engine/`, #211) has its own tests: `cargo test --manifest-path
+engine/Cargo.toml`. Its rules are in `docs/design/set-model.md`.
+
 No `fd` or `xld` dependency — both were removed from what the app actually
 calls; don't reintroduce a shell-out to either without a documented reason.

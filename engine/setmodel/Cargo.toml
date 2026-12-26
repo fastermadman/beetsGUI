@@ -1,0 +1,17 @@
+[package]
+name = "setmodel"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+description = "What a Segue set is, where everything in it lands, and sets.db"
+
+[dependencies]
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: a tempo must come back from disk as exactly the same number.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
