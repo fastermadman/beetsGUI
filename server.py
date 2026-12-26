@@ -39,6 +39,7 @@ try:
     import retag
     import settings
     import sync
+    import thumbs
     import traktor
     import transcode
     from beets.ui import UserError
@@ -374,6 +375,10 @@ def _order_by(sorts, default, dynamic=None):
     return ', '.join(c + suffix for c in cols)
 
 
+# The album grid offers only these three (#143).
+GRID_SORTS = {k: ALBUM_SORTS[k] for k in ('added', 'artist', 'year')}
+
+
 def _page(default_limit=200, max_limit=1000):
     """(limit, offset) from the query string. Raises ValueError on garbage."""
     return (min(int(request.args.get('limit', default_limit)), max_limit),
@@ -452,6 +457,72 @@ def library():
         return jsonify({'ok': True, 'albums': albums, 'total': total})
     except sqlite3.Error as e:
         return jsonify({'ok': False, 'error': str(e)}), 500
+
+
+def _has_art(artpath):
+    return bool(artpath) and os.path.isfile(resolve_item_path(artpath))
+
+
+@app.route('/library/albums')
+def library_albums():
+    """One page of the album grid (#143).
+
+    ?scope= is the standard scope object as JSON; as everywhere, its ids are
+    item ids. Sends values only, so the client words and formats them.
+    """
+    try:
+        limit, offset = _page(default_limit=60, max_limit=500)
+    except ValueError:
+        return jsonify({'ok': False,
+                        'error': 'limit and offset must be integers'}), 400
+    try:
+        scope = json.loads(request.args.get('scope') or '{}')
+    except ValueError:
+        return jsonify({'ok': False, 'error': 'scope must be JSON'}), 400
+    q = libops.scope_query({'scope': scope}).strip()
+
+    con = _library_con()
+    if con is None:
+        return jsonify({'ok': True, 'albums': [], 'total': 0})
+
+    where = '1' + _filter_sql(q, 'albums')
+    # a.id last: without a unique tie-breaker, rows that compare equal can
+    # show up on two pages or on none.
+    order = _order_by(GRID_SORTS, 'artist')
+    order += ', a.id' + (' DESC' if request.args.get('dir') == 'desc' else '')
+    try:
+        rows = con.execute(f'''
+            SELECT a.id, a.album AS title, a.albumartist, a.year, a.label,
+                   a.added, a.artpath
+            FROM albums a WHERE {where}
+            ORDER BY {order} LIMIT ? OFFSET ?
+        ''', (max(limit, 0), offset)).fetchall()
+        total = con.execute(
+            f'SELECT COUNT(*) FROM albums a WHERE {where}').fetchone()[0]
+        # One query for the whole page's tracks. Counts the album's every
+        # track, not only those the scope matched.
+        formats = {}
+        ids = ','.join(str(r['id']) for r in rows)
+        for r in con.execute(f'''
+            SELECT album_id, format, COUNT(*) AS n FROM items
+            WHERE album_id IN ({ids})
+            GROUP BY album_id, format ORDER BY album_id, n DESC, format
+        '''):
+            formats.setdefault(r['album_id'], []).append((r['format'], r['n']))
+    except sqlite3.Error as e:
+        return jsonify({'ok': False, 'error': str(e)}), 500
+    finally:
+        con.close()
+
+    albums = []
+    for row in rows:
+        album = dict(row)
+        found = formats.get(album['id'], [])
+        album['format'] = ' + '.join(f for f, _ in found if f)
+        album['track_count'] = sum(n for _, n in found)
+        album['has_art'] = _has_art(album.pop('artpath'))
+        albums.append(album)
+    return jsonify({'ok': True, 'albums': albums, 'total': total})
 
 
 @app.route('/library/tracks')
@@ -626,8 +697,13 @@ def pick_path():
 @app.route('/art/<int:album_id>')
 def album_art(album_id):
     """Cover art for an album, if beets has any on disk. Same id-only
-    addressing as /stream — nothing here ever fetches or generates art, it
-    only serves what fetchart/embedart already put at albums.artpath."""
+    addressing as /stream — nothing here ever fetches art, it only serves
+    what fetchart/embedart already put at albums.artpath, or with ?size=
+    a cached thumbnail of it (#143)."""
+    size = request.args.get('size')
+    if size is not None and size not in map(str, thumbs.SIZES):
+        return jsonify({'ok': False, 'error': 'size must be one of '
+                        + ', '.join(map(str, thumbs.SIZES))}), 400
     con = _library_con()
     if con is None:
         return jsonify({'ok': False, 'error': 'no library database'}), 404
@@ -638,7 +714,12 @@ def album_art(album_id):
     path = resolve_item_path(row['artpath'])
     if not os.path.isfile(path):
         return jsonify({'ok': False, 'error': 'art file is missing from disk'}), 404
-    return send_file(path, conditional=True)
+    if size is None:
+        return send_file(path, conditional=True)
+    thumb = thumbs.thumbnail(album_id, path, int(size))
+    if thumb is None:
+        return jsonify({'ok': False, 'error': 'could not make a thumbnail'}), 404
+    return send_file(thumb, mimetype='image/jpeg', conditional=True)
 
 
 @app.route('/duplicates')

@@ -59,6 +59,9 @@ jobs:
       - name: Run test_filter.py
         run: python test_filter.py
 
+      - name: Run test_albums.py
+        run: python test_albums.py
+
       - name: Run test_queue.py
         run: python test_queue.py
 
