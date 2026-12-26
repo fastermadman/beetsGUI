@@ -1153,6 +1153,12 @@ function focusFilter(){
 }
 
 // ── Recover: most-played tracks from old Traktor files (#42) ────────────────
+// English strings, kept apart so they can move into the i18n layer.
+const RECOVER_TEXT={
+  outdated:'This list was made by an older version, which could mix up tracks '+
+    'with non-Latin names. Press Scan to build it again. The old list is kept '+
+    'as traktor_recovery.v1.json.'
+};
 function startTraktorScan(reset){
   const roots=document.getElementById('traktor-roots').value.split(',')
     .map(s=>s.trim()).filter(Boolean);
@@ -1169,8 +1175,11 @@ function loadTraktor(){
     .then(data=>{
       if(!data.ok){results.innerHTML='<div class="alert alert-red">'+escapeHtml(data.error)+'</div>';return;}
       if(!data.scanned){
-        results.innerHTML='<div class="lib-empty">Nothing scanned yet — hit Scan above.</div>';
+        results.innerHTML=data.outdated
+          ?'<div class="alert alert-yellow">'+escapeHtml(RECOVER_TEXT.outdated)+'</div>'
+          :'<div class="lib-empty">Nothing scanned yet — hit Scan above.</div>';
         document.getElementById('traktor-assumptions').innerHTML='';
+        document.getElementById('traktor-sources-box').style.display='none';
         return;
       }
       renderTraktor(data);
@@ -2818,14 +2827,25 @@ function applyModify(){
 // previewModify()/applyModify() and as /library/remove's expect check.
 const MAINT_LABELS={update:{verb:'Update the library',noun:'change'},
                     write:{verb:'Write these tags to files',noun:'file'}};
-let pendingMaint=null;
+// New user-facing text goes here until #184 brings the shared catalogue.
+const MAINT_MESSAGES={
+  confirmMissing:n=>n+' tracks have missing files and will be removed from the library. '+
+    'If they are on a drive that is not connected, cancel and connect it. Continue?',
+};
+let pendingMaint=null,pendingMissing=null;
 function runMaint(kind,apply){
   const scope=apply&&pendingMaint?pendingMaint:scopeBody();
-  if(!apply)pendingMaint=scope;
+  if(!apply){pendingMaint=scope;pendingMissing=null;}
+  const expect={};
+  if(apply&&kind==='update'&&pendingMissing){
+    if(pendingMissing.confirm&&!confirm(MAINT_MESSAGES.confirmMissing(pendingMissing.count)))return;
+    expect.expect_missing=pendingMissing.count;
+  }
   renderResult('<div class="lib-empty">Working…</div>');
-  postJSON('/library/'+kind,{pretend:!apply,...scope})
+  postJSON('/library/'+kind,{pretend:!apply,...expect,...scope})
     .then(data=>{
       if(!data.ok){renderResult('<div class="lib-empty">'+escapeHtml(data.error||'Failed.')+'</div>');return;}
+      if(!apply&&kind==='update')pendingMissing={count:data.missing,confirm:data.needs_confirm};
       if(!data.output.length){
         renderResult('<div class="lib-empty">Nothing to do — nothing would change.</div>');return;
       }

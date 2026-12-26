@@ -59,8 +59,14 @@ jobs:
       - name: Run test_config_save.py
         run: python test_config_save.py
 
+      - name: Run test_checks.py
+        run: python test_checks.py
+
       - name: Run test_filter.py
         run: python test_filter.py
+
+      - name: Run test_albums.py
+        run: python test_albums.py
 
       - name: Run test_queue.py
         run: python test_queue.py
@@ -100,6 +106,10 @@ jobs:
 
       - name: Run test_usb_mirror.py
         run: python test_usb_mirror.py
+
+      # Fetches and builds three stretchers from GitHub at fixed commits (#209).
+      - name: Run test_keylock.py
+        run: python test_keylock.py
 
       - name: Run test_smoke.py
         run: python test_smoke.py
