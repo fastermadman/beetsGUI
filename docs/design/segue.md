@@ -139,6 +139,26 @@ The first line matters most: **where a phrase is drums only, no key can clash.**
 
 The map of the whole collection comes later, as "zoom out".
 
+### From must-plays to a set
+
+Added 2026-12-26 at FasterMadman's request; not yet read by them. They confirmed that "storylines" means the energy curve templates in the [`Curves` mockup](artifacts/mockups/Curves.html).
+
+Atlas fills a set from one track, adding at the end. But a set often starts as a handful of tracks you have to play, in no order. **Fill the gaps** should take that handful.
+
+1. **Collect.** "Must play" on any track puts it in the set's pile. The pile has no order. It is not a pin (a place in time) or a lock (a limit on suggestions).
+2. **Pick a length and an arc:** Slow burn, Peak plateau, Waves, Journey, Sunrise, Afternoon open air, Closing, Party, or your own line.
+3. **Compare.** Segue orders the pile and adds tracks to bind it. You see up to three routes, each a different arc drawn with its tracks on it: your must-plays solid, the added ones dashed, the weakest join marked. Change any route's arc and only that one is worked out again. Point at a track to hear it.
+4. **Choose.** Nothing enters the set until you pick a route. Then swap, pin or remove as anywhere else. Fill again keeps your must-plays, what you kept and what you pinned.
+
+Rules:
+
+- **A must-play is never dropped or swapped out.** Locks limit what Segue adds, so a join between two must-plays may break one. It is marked, and Segue says what kind of track would bridge it.
+- **Tracks already in the set keep their order.** Must-plays go between them. This widens "your own tracks never move" in `atlas.md`: the pile is not yet in the set, so ordering it moves nothing.
+- **Too much for the length** is said plainly, with the length the pile needs.
+- **Arcs differ only where energy is marked.** Atlas never guesses energy, so on an unmarked collection the routes come out nearly the same. The screen says how many tracks are marked and offers to mark the pile first. Phrase analysis (H) would later fill the rest. Routes that share most tracks are shown as one.
+
+Not tried: whether a search over whole routes stays quick and varied when it must also order the pile. The route search in `atlas_route.py` today only adds after the tracks you have, and knows three of the arcs.
+
 ## 3. Loops, markers, pads and hands
 
 ![Timeline: a loop, a pin, and lanes from hand and plan](segue/2-timeline.png)
@@ -357,6 +377,7 @@ Nothing is thrown away. Each idea has a place, or is parked with a reason.
 | | Loudness report, gain per track, tracklist | C |
 | | Plugin windows, saved plugin states | K |
 | Atlas and the vision | Compass, the eight, curves and curve templates, Fill the gaps, vinyl mode | F |
+| 2026-12-26 | Must-plays ordered and bound into a set, compared across arcs | F |
 | | Map of the whole collection, more like this | After H |
 | #164 | Set diagnosis, Camelot on covers | Their own issues, unchanged |
 | | Key band, chord sections, energy 1 to 10, stems | Parked until H shows what the sound can tell us |
