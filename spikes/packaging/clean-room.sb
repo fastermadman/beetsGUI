@@ -1,0 +1,11 @@
+(version 1)
+(allow default)
+; Nothing a developer's Mac has and a normal Mac does not.
+(deny file-read* process-exec
+  (subpath "/opt/homebrew") (subpath "/usr/local")
+  (subpath "/Library/Frameworks/Python.framework")
+  (subpath "/Library/Developer") (subpath "/Applications/Xcode.app")
+  (regex #"^/Users/[^/]+/(hostedtoolcache|\.local|\.pyenv|\.cargo|work)(/|$)")
+  (literal "/usr/bin/python3"))
+; An app opened straight from Downloads runs from a read-only place.
+(deny file-write* (subpath "/tmp/clean") (subpath "/private/tmp/clean"))

@@ -1,0 +1,53 @@
+name: Packaging spike (#183)
+
+# Only on the spike's own branch. Remove this file when the spike is closed.
+on:
+  push:
+    branches: [claude/project-thread-ybgr1f]
+    paths: ['spikes/packaging/**', '.github/workflows/packaging-spike.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packaging-spike
+  cancel-in-progress: true
+
+jobs:
+  route:
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [controls, onedir, onefile, relocatable, naive, autobpm, pywebview, tauri]
+        os: [macos-15]
+        include:
+          - { route: onedir, os: macos-15-intel }
+          - { route: relocatable, os: macos-15-intel }
+    name: ${{ matrix.route }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0      # the pywebview route reads app.py from PR #136's commit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q uv -r spikes/packaging/requirements.txt
+      - run: git fetch -q origin claude/project-thread-cw9tqh
+        if: matrix.route == 'pywebview'
+      - name: Build, sign, check
+        run: spikes/packaging/build_and_check.sh ${{ matrix.route }}
+      - name: Print results
+        if: always()
+        working-directory: spikes/packaging
+        run: |
+          mkdir -p results; cd results
+          for f in *.json *.txt; do [ -f "$f" ] && { echo "=== $f"; cat "$f"; echo; }; done
+          for f in *.png; do [ -f "$f" ] && { sips -s format jpeg -s formatOptions 45 --resampleWidth 1000 "$f" --out shot.jpg > /dev/null; echo "=== $f.b64"; base64 -i shot.jpg; echo "=== end"; }; done
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.route }}-${{ matrix.os }}
+          path: spikes/packaging/results
