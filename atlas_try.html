@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Atlas</title>
+<style>
+  :root { --gold:#c08a1e; --wash:#f4f1ea; --line:#bbb; --soft:#666; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px 24px 40px; font:13px/1.4 -apple-system, Helvetica, Arial, sans-serif; color:#222; background:#fff; }
+  button, select, input { font:inherit; color:inherit; background:#fff; border:1px solid var(--line); border-radius:6px; padding:5px 12px; }
+  button { cursor:pointer; }
+  button[aria-pressed="true"] { background:var(--wash); border:2px solid var(--gold); font-weight:600; }
+  button.primary { background:var(--gold); border-color:var(--gold); color:#fff; font-weight:600; }
+  button:disabled { opacity:.45; cursor:default; }
+  h1 { font-size:18px; margin:0; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .soft { color:var(--soft); }
+  .gold { color:var(--gold); }
+  .spread { justify-content:space-between; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:24px; margin-top:14px; }
+  #search { width:260px; }
+  #results { position:absolute; z-index:5; background:#fff; border:1px solid var(--line); border-radius:6px; width:420px; max-height:60vh; overflow:auto; }
+  .item { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:10px; width:100%; text-align:left; margin:0 0 5px; }
+  .item span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #results .item { border:0; border-radius:0; margin:0; }
+  #field { display:block; width:100%; height:390px; border:1px solid var(--line); border-radius:6px; touch-action:none; }
+  #up { margin:0 0 6px; }
+  #card { border:1px solid #222; border-radius:8px; padding:12px; margin-top:12px; }
+  #card h2 { font-size:15px; margin:0; }
+  #card p { margin:4px 0; }
+  #bar { height:8px; background:var(--wash); border-radius:4px; cursor:pointer; margin:8px 0; }
+  #bar i { display:block; height:8px; width:0; background:var(--gold); border-radius:4px; }
+  #strip { border:1px solid var(--line); border-radius:6px; padding:12px 16px; margin-top:16px; }
+  #graph { width:100%; height:130px; display:block; overflow:visible; touch-action:none; }
+  #graph circle.handle { cursor:ns-resize; }
+  #cards { display:flex; gap:4px; align-items:stretch; overflow-x:auto; padding-top:6px; }
+  .card { flex:0 0 128px; text-align:left; overflow:hidden; }
+  .card b, .card span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .card.atlas, .card.ghost { border-style:dashed; border-color:var(--gold); }
+  .card.centre { background:var(--wash); border-width:2px; }
+  .join { align-self:center; flex:0 0 auto; border:0; padding:0 2px; }
+  .box { border:1px solid var(--gold); background:var(--wash); border-radius:6px; padding:8px 12px; margin-top:8px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header class="row spread">
+  <div class="row"><h1>Atlas</h1>
+    <div><input id="search" type="search" autocomplete="off"><div id="results" hidden></div></div>
+  </div>
+  <div class="row"><button id="undo"></button><button id="redo"></button></div>
+</header>
+<div id="status" class="box" hidden></div>
+
+<section id="start" hidden></section>
+
+<div id="work" hidden>
+<main>
+  <div>
+    <div class="row spread" style="align-items:flex-end">
+      <div><div class="soft" data-t="ui.where"></div>
+        <div class="row"><button data-way="lift"></button><button data-way="hold"></button><button data-way="breathe"></button><span id="from" class="gold"></span></div></div>
+      <div><div class="soft" data-t="ui.only"></div>
+        <div class="row"><button data-lock="key"></button><button data-lock="tempo"></button></div></div>
+    </div>
+    <div style="margin-top:12px"><select id="up"></select></div>
+    <canvas id="field"></canvas>
+    <div class="row spread soft"><button id="nokey"></button><span id="edge"></span></div>
+    <div id="nokeylist" hidden></div>
+    <div id="notes"></div>
+  </div>
+  <aside>
+    <div class="row spread"><b data-t="ui.fits_next"></b><span class="soft" data-t="ui.next_best"></span></div>
+    <div id="list"></div>
+    <div id="card"></div>
+  </aside>
+</main>
+
+<section id="strip">
+  <div class="row spread">
+    <div class="row"><b data-t="ui.your_set"></b><span id="length" class="soft"></span>
+      <label><span data-t="ui.length"></span> <select id="minutes"></select></label>
+      <label><span data-t="ui.curve"></span> <select id="curve"></select></label>
+      <label><span data-t="ui.end_at"></span> <input id="endbpm" type="number" min="60" max="220" step="1" style="width:84px"> BPM</label>
+    </div>
+    <div class="row"><button id="keepall"></button><button id="fill"></button></div>
+  </div>
+  <svg id="graph"></svg>
+  <div id="cards"></div>
+  <div id="fillnotes"></div>
+</section>
+<p id="tally" class="soft"></p>
+</div>
+
+<script>
+'use strict';
+// Every sentence the page shows. Transition reasons arrive as whole sentences from mixscore.py.
+const STR = {
+  'ui.search':'Search your collection', 'ui.undo':'Undo ⌘Z', 'ui.redo':'Redo ⇧⌘Z',
+  'ui.where':'Where should the floor go?', 'ui.lift':'Lift  L', 'ui.hold':'Hold  H', 'ui.breathe':'Breathe  B',
+  'ui.from_curve':'{way}, from your curve', 'ui.from_you':'{way}, your choice',
+  'way.lift':'Lift', 'way.hold':'Hold', 'way.breathe':'Breathe',
+  'ui.only':'Only suggest', 'ui.lock_key':'✓ Compatible key', 'ui.lock_key_off':'Compatible key',
+  'ui.lock_tempo':'✓ Tempo ±3 %', 'ui.lock_tempo_off':'Tempo ±3 %',
+  'ui.up_tempo':'Up means: faster', 'ui.up_energy':'Up means: more energy',
+  'ui.fits_next':'Fits next', 'ui.next_best':'Next best: N', 'ui.not_played':'Not played in Traktor yet',
+  'ui.nothing':'Nothing fits your locks in this direction.',
+  'ui.playing':'{title} · playing', 'ui.not_marked':'Not marked', 'ui.level':'Energy {level}',
+  'ui.no_key':{one:'Key not known: {times} track', other:'Key not known: {times} tracks'},
+  'ui.edge':'{fast} more are faster than +8 %, {slow} slower than −8 %',
+  'ui.few':'{fit} of {total} tracks fit your locks.',
+  'ui.more_without_key':{one:'{times} more fits if you turn off Compatible key.', other:'{times} more fit if you turn off Compatible key.'},
+  'ui.once':'Turn it off once', 'ui.once_on':'Compatible key is off for the next track only.',
+  'atlas.paused.key':'Compatible key is paused: {title} has no key in Traktor.',
+  'atlas.paused.tempo':'Tempo ±3 % is paused: {title} has no tempo in Traktor.',
+  'move.same':'same key', 'move.brighter':'brighter mood', 'move.darker':'darker mood',
+  'move.up':'one step up', 'move.down':'one step down', 'move.jump':'+2 jump', 'move.back':'−2',
+  'move.ups':'{steps} steps up', 'move.downs':'{steps} steps down', 'move.unknown':'key not known',
+  'ui.centre_card':'You are playing from this track.',
+  'ui.judged':'Judged on {what}', 'factor.key':'key', 'factor.tempo':'tempo', 'factor.energy':'energy', 'factor.vocal':'vocals', 'factor.history':'history', 'ui.and':'{first} and {last}',
+  'ui.leads_on':{one:'{times} track fits after this one.', other:'{times} tracks fit after this one.'},
+  'ui.plays':{one:'Traktor counts {times} play.', other:'Traktor counts {times} plays.'},
+  'ui.energy':'Energy', 'ui.energy_scale':'1 arriving · 5 peak',
+  'ui.listen':'▶ Listen · {key}  Space', 'ui.pause':'❚❚ Pause · {key}  Space',
+  'ui.press_space':'Press Space to listen.',
+  'ui.no_file':'The file is not where Traktor last saw it.',
+  'ui.cannot_play':'Safari cannot play this file.',
+  'ui.add':'Add to set  Enter', 'ui.add_anyway':'Add anyway  Enter', 'ui.keep':'Keep up to here  Enter', 'ui.in_set':'In your set',
+  'ui.your_set':'Your set', 'ui.length':'Length:', 'ui.curve':'Curve:', 'ui.end_at':'End at:',
+  'ui.minutes':'{minutes} min',
+  'curve.slow_burn':'Slow burn', 'curve.level':'Level', 'curve.waves':'Waves', 'curve.own':'Your own',
+  'ui.set_length':{one:'{times} track, {minutes} of {plan} minutes', other:'{times} tracks, {minutes} of {plan} minutes'},
+  'ui.fill':'Fill the gaps', 'ui.filling':'Looking for a route…', 'ui.keep_all':'Keep all ({count})',
+  'ui.if_added':'if you add it',
+  'ui.your_curve':'your curve (energy)', 'ui.target':'target {bpm} BPM',
+  'ui.handle':'Curve point {n}. Drag, or press + or −.',
+  'join.fits':'Fits your locks.', 'join.unknown':'Not known whether it fits.',
+  'ui.changed':{one:'{times} suggestion changed after {title}.', other:'{times} suggestions changed after {title}.'},
+  'atlas.fill.no_start':'Choose a track to start from first.',
+  'atlas.fill.short':'No route keeps your locks for the whole set. This is the longest one found: {minutes} minutes.',
+  'atlas.fill.loosen_key':'With Compatible key off, a route reaches {minutes} minutes.',
+  'atlas.fill.loosen_tempo':'With Tempo ±4 %, a route reaches {minutes} minutes.',
+  'atlas.fill.below_curve':{one:'The set stays below your curve from {minutes} minutes: only {times} track here is marked at energy {level}.', other:'The set stays below your curve from {minutes} minutes: {times} tracks here are marked at energy {level}.'},
+  'atlas.fill.above_curve':{one:'The set stays above your curve from {minutes} minutes: only {times} track here is marked at energy {level}.', other:'The set stays above your curve from {minutes} minutes: {times} tracks here are marked at energy {level}.'},
+  'ui.start':'Where do you start? Search above, or take a track you played last.',
+  'ui.tally':'Added from the field: {field}, the list: {list}, the unplayed places: {new}, search: {search}. “Add anyway”: {add_anyway}. Direction changed by you: {dir_changed}.',
+  'ui.save_failed':'Your changes could not be saved.', 'ui.failed':'Atlas did not answer. Is atlas_try.py still running?',
+};
+function t(code, v = {}) {
+  let s = STR[code];
+  if (typeof s === 'object') s = s[v.times === 1 ? 'one' : 'other'];
+  return s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
+}
+
+const $ = id => document.getElementById(id);
+function el(tag, attrs = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) node[k] = v;
+    else if (v !== false && v != null) node.setAttribute(k, v);
+  }
+  node.append(...kids.filter(k => k != null && k !== false));
+  return node;
+}
+async function post(path, body) {
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if (!r.ok) throw new Error(path);
+  return r.json();
+}
+
+let tracks = new Map(), curves = {}, S = null, view = null, why = null;
+let sel = null, hover = null, listen = true, undo = [], redo = [], fillNotes = [], noKeyOpen = false, hint = '';
+const audio = new Audio();
+
+const centre = () => S.set.centre;
+const inSet = id => S.set.tracks.find(x => x.id === id);
+const energy = id => S.marks[id] || null;
+const activeLocks = () => S.set.locks.filter(l => l !== S.set.once);
+const label = x => x.artist ? `${x.artist} – ${x.title}` : x.title;
+const bpmText = x => x.bpm ? String(Math.round(x.bpm * 10) / 10) : '?';
+const meta = x => `${bpmText(x)} · ${x.key || '?'}`;
+const signed = p => (p > 0.05 ? '+' : p < -0.05 ? '−' : '') + Math.abs(p).toFixed(1).replace(/\.0$/, '') + ' %';
+
+function request(extra = {}) {
+  return {centre:centre(), set:S.set.tracks.map(x => x.id), locks:activeLocks(), plan:S.set.plan,
+          direction:S.set.direction, ...extra};
+}
+
+// ── Saving, undo ─────────────────────────────────────────────────────────────
+let saving = Promise.resolve();
+function save() {
+  const body = JSON.stringify({marks:S.marks, set:S.set, tally:S.tally});
+  saving = saving.then(() => post('/api/state', JSON.parse(body))).catch(() => status(t('ui.save_failed')));
+}
+const snapshot = () => JSON.stringify({marks:S.marks, set:S.set});
+function remember() { undo.push(snapshot()); if (undo.length > 200) undo.shift(); redo = []; }
+function step(from, to) {
+  if (!from.length) return;
+  to.push(snapshot());
+  Object.assign(S, JSON.parse(from.pop()));
+  sel = centre(); fillNotes = [];
+  save(); refresh();
+}
+function status(text) { $('status').textContent = text || ''; $('status').hidden = !text; }
+
+// ── Asking the server ────────────────────────────────────────────────────────
+let asked = 0;
+async function refresh() {
+  const mine = ++asked;
+  if (!centre()) { view = why = null; render(); return; }
+  try {
+    const answer = await post('/api/view', request());
+    if (mine !== asked) return;
+    view = answer; view.byId = new Map(view.dots.map(d => [d.id, d]));
+    await askWhy();
+  } catch (e) { status(t('ui.failed')); }
+  render();
+}
+let askedWhy = 0;
+async function askWhy() {
+  const mine = ++askedWhy, id = sel || centre();
+  if (!view) return;
+  const answer = await post('/api/why', request({id, direction:view.direction}));
+  if (mine === askedWhy) why = {...answer, id};
+}
+
+// ── Sound: while Listen is on, you hear the selected track ───────────────────
+let restTimer = 0;
+function play(id) {
+  if (audio.dataset.id === id && !audio.paused) return;
+  audio.dataset.id = id; hint = '';
+  audio.src = '/audio/' + id;
+  audio.onloadedmetadata = () => { if (isFinite(audio.duration)) audio.currentTime = audio.duration / 3; };
+  audio.play().catch(e => { if (e.name === 'NotAllowedError') { hint = t('ui.press_space'); renderCard(); } });
+}
+audio.onerror = () => { audio.pause(); hint = t(why && why.file ? 'ui.cannot_play' : 'ui.no_file'); renderCard(); };
+audio.onplay = audio.onpause = () => renderCard();
+audio.ontimeupdate = () => { const i = $('bar') && $('bar').firstChild; if (i && audio.duration) i.style.width = 100 * audio.currentTime / audio.duration + '%'; };
+
+let via = 'field';
+function select(id, how, source) {
+  clearTimeout(restTimer);
+  if (source) via = source;
+  const same = sel === id;
+  sel = id; hint = '';
+  if (listen && how === 'sweep') restTimer = setTimeout(() => play(sel), 150);
+  else if (listen && how !== 'quiet' && !same) play(id);
+  drawField(); renderList();
+  askWhy().then(() => { renderCard(); drawStrip(); }).catch(() => status(t('ui.failed')));
+}
+
+// ── Changing the set ─────────────────────────────────────────────────────────
+function counts(id) {
+  const place = view && view.byId.get(id);
+  if (via === 'search') return 'search';
+  if (place && place.place === 'new') return 'new';
+  return via;
+}
+async function add(id) {
+  if (!id) return;
+  const held = inSet(id);
+  if (held && held.by === 'atlas') return keepThrough(id);
+  if (held) return;
+  remember();
+  const list = S.set.tracks, from = centre();
+  if (!list.length && from && from !== id) list.push({id:from, by:'you'});
+  let at = list.findIndex(x => x.by === 'atlas');
+  if (at < 0) at = list.length;
+  const old = list.slice(at).map(x => x.id);
+  if (from && from !== id) {
+    const dot = view && view.byId.get(id);
+    S.tally[counts(id)]++;
+    if (dot && !dot.fits) S.tally.add_anyway++;
+  }
+  list.splice(at, 0, {id, by:'you'});
+  S.set.centre = id; S.set.direction = null; S.set.once = null; sel = id; fillNotes = [];
+  if (old.length) {
+    list.length = at + 1;
+    const answer = await post('/api/fill', request({prefer:old}));
+    list.push(...answer.tracks.map(x => ({id:x, by:'atlas'})));
+    const changed = old.filter(x => x !== id && !answer.tracks.includes(x)).length;
+    if (changed) fillNotes.push(t('ui.changed', {times:changed, title:tracks.get(id).title}));
+  }
+  save(); refresh();
+}
+function keepThrough(id) {
+  remember();
+  for (const x of S.set.tracks) { x.by = 'you'; if (x.id === id) break; }
+  S.set.centre = id; S.set.direction = null; sel = id;
+  save(); refresh();
+}
+function removeFromSet(id) {
+  const at = S.set.tracks.findIndex(x => x.id === id);
+  if (at < 0) return;
+  remember();
+  S.set.tracks.splice(at, 1);
+  if (centre() === id) S.set.centre = (S.set.tracks[at - 1] || S.set.tracks[at] || {}).id || id;
+  sel = centre(); fillNotes = [];
+  save(); refresh();
+}
+async function fill() {
+  if (!centre()) return;
+  remember();
+  const list = S.set.tracks;
+  if (!list.length) list.push({id:centre(), by:'you'});
+  let at = list.findIndex(x => x.by === 'atlas');
+  if (at < 0) at = list.length;
+  const old = list.slice(at).map(x => x.id), kept = list.slice(0, at);
+  $('fill').disabled = true; $('fill').textContent = t('ui.filling');
+  try {
+    const answer = await post('/api/fill', request({set:kept.map(x => x.id), prefer:old}));
+    S.set.tracks = [...kept, ...answer.tracks.map(x => ({id:x, by:'atlas'}))];
+    fillNotes = answer.notes.map(n => t(n.code, n.values));
+    save();
+  } catch (e) { status(t('ui.failed')); }
+  $('fill').disabled = false; $('fill').textContent = t('ui.fill');
+  refresh();
+}
+function chooseWay(way) {
+  if (!view || way === view.direction) return;
+  remember();
+  if (way !== view.curve_direction) S.tally.dir_changed++;
+  S.set.direction = way;
+  save(); refresh();
+}
+function toggleLock(lock) {
+  remember();
+  S.set.locks = S.set.locks.includes(lock) ? S.set.locks.filter(l => l !== lock) : [...S.set.locks, lock];
+  S.set.once = null;
+  save(); refresh();
+}
+function mark(level) {
+  const id = sel || centre();
+  if (!id) return;
+  remember();
+  if (level) S.marks[id] = level; else delete S.marks[id];
+  // The server must have the mark before it is asked again.
+  save(); saving.then(refresh);
+}
+
+// ── The field ────────────────────────────────────────────────────────────────
+const canvas = $('field'), ctx = canvas.getContext('2d');
+let positions = new Map(), W = 0, H = 0;
+const PAD = {left:52, right:8, top:8, bottom:36};
+const colWidth = s => (Math.abs(s) <= 1 ? 0.2 : 0.4 / 9);
+function colLeft(s) { let x = 0; for (let i = -5; i < s; i++) x += colWidth(i); return PAD.left + x * (W - PAD.left - PAD.right); }
+const colSpan = s => colWidth(s) * (W - PAD.left - PAD.right);
+const hash = (id, at) => parseInt(id.slice(at, at + 6), 16) / 0xffffff;
+const plotH = () => H - PAD.top - PAD.bottom;
+function tempoY(p) {
+  const a = Math.abs(p), up = a <= 3 ? a / 3 / 3 : 1 / 3 + (a - 3) / 5 / 6;
+  return PAD.top + plotH() * (0.5 - Math.sign(p) * up);
+}
+function energyY(id) {
+  const level = energy(id), h = plotH();
+  if (!level) return PAD.top + h * (0.86 + 0.12 * hash(id, 6));      // the shelf
+  return PAD.top + h * ((5 - level) * 0.16 + 0.03 + 0.11 * hash(id, 6));
+}
+function place(dot, oneColumn) {
+  const id = dot.id;
+  if (S.set.up === 'tempo' && dot.percent !== null && Math.abs(dot.percent) > 8) return null;
+  if (!oneColumn && dot.steps === null) return null;
+  const x = oneColumn ? PAD.left + (W - PAD.left - PAD.right) * (0.03 + 0.94 * hash(id, 0))
+                      : colLeft(dot.steps) + colSpan(dot.steps) * (0.1 + 0.8 * hash(id, 0));
+  const y = S.set.up === 'energy' ? energyY(id) : tempoY(dot.percent ?? 0);
+  return {x, y};
+}
+function circle(x, y, r, fill, stroke, width = 1.5) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
+}
+function text(s, x, y, {size = 11, colour = '#666', align = 'center', bold = false} = {}) {
+  ctx.font = `${bold ? 700 : 400} ${size}px -apple-system, Helvetica, Arial`;
+  ctx.fillStyle = colour; ctx.textAlign = align; ctx.fillText(s, x, y);
+}
+function tag(s, x, y) {
+  ctx.font = '600 12px -apple-system, Helvetica, Arial';
+  const w = ctx.measureText(s).width + 16, left = Math.min(Math.max(x + 14, 4), W - w - 4);
+  ctx.beginPath(); ctx.roundRect(left, y - 24, w, 22, 6); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#222'; ctx.lineWidth = 1; ctx.stroke();
+  text(s, left + 8, y - 9, {size:12, colour:'#222', align:'left', bold:true});
+}
+function moveName(steps, mode) {
+  if (steps === null) return t('move.unknown');
+  if (steps === 0) return t(mode > 0 ? 'move.brighter' : mode < 0 ? 'move.darker' : 'move.same');
+  if (steps === 1) return t('move.up');
+  if (steps === -1) return t('move.down');
+  if (steps === 2) return t('move.jump');
+  if (steps === -2) return t('move.back');
+  return t(steps > 0 ? 'move.ups' : 'move.downs', {steps:Math.abs(steps)});
+}
+function drawField() {
+  if (!view) return;
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  const ratio = devicePixelRatio || 1;
+  canvas.width = W * ratio; canvas.height = H * ratio; ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const c = tracks.get(centre()), oneColumn = !c.key, h = plotH();
+  positions = new Map();
+
+  if (!oneColumn) {
+    const num = parseInt(c.key), letter = c.key.slice(-1);
+    for (let s = -5; s <= 6; s++) {
+      const x = colLeft(s), mid = x + colSpan(s) / 2, name = ((num - 1 + s + 24) % 12 + 1) + letter;
+      ctx.fillStyle = '#e6e6e6'; ctx.fillRect(x, PAD.top, 1, h);
+      text(name, mid, H - 22, {size:Math.abs(s) <= 2 ? 13 : 10, colour:'#222', bold:s === 0});
+      if (Math.abs(s) <= 2) text(moveName(s, 0), mid, H - 8);
+    }
+  }
+  if (S.set.up === 'tempo') {
+    if (c.bpm) {
+      const left = oneColumn ? PAD.left : colLeft(-1), right = oneColumn ? W - PAD.right : colLeft(2);
+      ctx.fillStyle = 'rgba(192,138,30,.09)'; ctx.fillRect(left, tempoY(3), right - left, tempoY(-3) - tempoY(3));
+    }
+    for (const p of [8, 3, 0, -3, -8]) text(p ? signed(p) : '0 %', PAD.left - 6, tempoY(p) + 4, {align:'right'});
+  } else {
+    for (let level = 5; level >= 1; level--) text(String(level), PAD.left - 10, PAD.top + h * ((5 - level) * 0.16 + 0.1));
+    text(t('ui.not_marked'), 4, PAD.top + h * 0.93, {align:'left', size:9});
+  }
+
+  const marked = [];
+  for (const dot of view.dots) {
+    const p = place(dot, oneColumn);
+    if (!p) continue;
+    positions.set(dot.id, p);
+    if (dot.place !== 'none') marked.push([dot, p]);
+    else circle(p.x, p.y, dot.fits ? 2.8 : 2, dot.fits ? '#888' : '#d5d5d5');
+  }
+  for (const [dot, p] of marked) {
+    if (dot.place === 'new') circle(p.x, p.y, 6, '#fff', '#c08a1e', 2.5); else circle(p.x, p.y, 7, '#c08a1e');
+  }
+  const cp = {x:oneColumn ? PAD.left + (W - PAD.left - PAD.right) / 2 : colLeft(0) + colSpan(0) / 2,
+              y:S.set.up === 'energy' ? energyY(centre()) : tempoY(0)};
+  positions.set(centre(), cp);
+  circle(cp.x, cp.y, 14, '#c08a1e');
+  text(t('ui.playing', {title:c.title}), cp.x, cp.y + 30, {size:12, colour:'#222', bold:true});
+  const s = positions.get(sel);
+  if (s && sel !== centre()) {
+    circle(s.x, s.y, 12, null, '#222', 2);
+    tag(`${tracks.get(sel).title} · ${tracks.get(sel).key || '?'}`, s.x, s.y);
+  }
+  const p = positions.get(hover);
+  if (p && hover !== sel) tag(tracks.get(hover).title, p.x, p.y);
+}
+function nearest(e, within) {
+  const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+  let best = null, dist = within * within;
+  for (const [id, p] of positions) {
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d < dist) { dist = d; best = id; }
+  }
+  return best;
+}
+let down = false;
+canvas.onpointerdown = e => { down = true; canvas.setPointerCapture(e.pointerId); const id = nearest(e, 14); if (id) select(id, 'click', 'field'); };
+canvas.onpointermove = e => {
+  if (down) { const id = nearest(e, 40); if (id && id !== sel) select(id, 'sweep', 'field'); }
+  else { const id = nearest(e, 10); if (id !== hover) { hover = id; drawField(); } }
+};
+canvas.onpointerup = canvas.onpointercancel = () => { down = false; };
+canvas.ondblclick = e => { const id = nearest(e, 14); if (id) add(id); };
+
+// ── List, card, strip ────────────────────────────────────────────────────────
+function row(x, right, onclick) {
+  return el('button', {class:'item', 'aria-pressed':String(sel === x.id), onclick},
+    el('span', {}, label(x)), el('span', {class:'soft'}, meta(x)), el('span', {}, right));
+}
+function moveText(id) {
+  const dot = view.byId.get(id);
+  if (!dot) return '';
+  const c = tracks.get(centre()), x = tracks.get(id);
+  const mode = c.key && x.key ? (x.key.endsWith('B') - c.key.endsWith('B')) : 0;
+  return [moveName(dot.steps, mode), dot.percent === null ? null : signed(dot.percent)].filter(Boolean).join(' · ');
+}
+function renderList() {
+  if (!view) return;
+  const make = e => row(tracks.get(e.id), moveText(e.id), () => select(e.id, 'click', 'list'));
+  const fresh = view.eight.filter(e => e.place === 'new');
+  $('list').replaceChildren(
+    ...view.eight.filter(e => e.place === 'best').map(make),
+    ...(fresh.length ? [el('div', {class:'soft'}, t('ui.not_played')), ...fresh.map(make)] : []),
+    ...(view.eight.length ? [] : [el('p', {class:'soft'}, t('ui.nothing'))]));
+}
+function renderCard() {
+  if (!view || !why) return;
+  const id = why.id, x = tracks.get(id), same = id === centre(), held = inSet(id), dot = view.byId.get(id);
+  const names = why.factors.map(f => t('factor.' + f));
+  const what = names.length > 1 ? t('ui.and', {first:names.slice(0, -1).join(', '), last:names.at(-1)}) : names[0];
+  const playing = audio.dataset.id === id && !audio.paused;
+  const anyway = !same && !held && dot && !dot.fits;
+  const addText = held ? (held.by === 'atlas' ? 'ui.keep' : 'ui.in_set') : anyway ? 'ui.add_anyway' : 'ui.add';
+  const bar = el('div', {id:'bar', onclick:e => { if (audio.duration && audio.dataset.id === id) audio.currentTime = audio.duration * e.offsetX / bar.clientWidth; }}, el('i'));
+  $('card').replaceChildren(...[
+    el('div', {class:'row spread'}, el('h2', {}, x.title), what ? el('span', {class:'soft'}, t('ui.judged', {what})) : null),
+    el('p', {class:'soft'}, [x.artist, meta(x), x.genre].filter(Boolean).join(' · ')),
+    ...(same ? [el('p', {}, t('ui.centre_card'))] : []),
+    ...why.stopped.map(s => el('p', {class:'gold'}, s)),
+    ...why.reasons.map(s => el('p', {}, s)),
+    ...why.missing.map(s => el('p', {class:'soft'}, s)),
+    el('p', {}, t('ui.leads_on', {times:why.leads_on})),
+    el('p', {class:'soft'}, t('ui.plays', {times:x.traktor_plays})),
+    el('div', {class:'row'}, el('span', {class:'soft'}, t('ui.energy')),
+      ...[1, 2, 3, 4, 5].map(n => el('button', {'aria-pressed':String(energy(id) === n), onclick:() => mark(energy(id) === n ? 0 : n)}, String(n))),
+      el('span', {class:'soft'}, t('ui.energy_scale'))),
+    bar,
+    why.file ? (hint ? el('p', {class:'gold'}, hint) : null) : el('p', {class:'gold'}, t('ui.no_file')),
+    el('div', {class:'row spread'},
+      el('button', {disabled:!why.file, onclick:toggleListen}, t(playing ? 'ui.pause' : 'ui.listen', {key:x.key || '?'})),
+      el('button', {class:'primary', disabled:!!held && held.by !== 'atlas', onclick:() => add(id)}, t(addText)))].filter(Boolean));
+  audio.ontimeupdate();
+}
+function toggleListen() {
+  const id = sel || centre();
+  if (!audio.paused && audio.dataset.id === id) { listen = false; audio.pause(); return; }
+  listen = true;
+  if (audio.dataset.id === id && audio.src) audio.play().catch(() => {}); else play(id);
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+function s(tag, attrs, textContent) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (textContent) node.textContent = textContent;
+  return node;
+}
+const minutesOf = x => Math.max((x.seconds || 360) / 60 - 1, 0.5);
+function drawStrip() {
+  const plan = S.set.plan, list = S.set.tracks.map(e => ({...e, x:tracks.get(e.id)}));
+  const total = list.reduce((a, e) => a + minutesOf(e.x), 0);
+  $('length').textContent = t('ui.set_length', {times:list.length, minutes:Math.round(total), plan:plan.minutes});
+  const suggested = list.filter(e => e.by === 'atlas').length;
+  $('keepall').hidden = !suggested; $('keepall').textContent = t('ui.keep_all', {count:suggested});
+
+  const svg = $('graph'), W = svg.clientWidth, H = 130, span = Math.max(plan.minutes, total, 1);
+  const px = m => 10 + (W - 20) * m / span;
+  const ey = v => H - 12 - (H - 28) * v;
+  const bpms = list.map(e => e.x.bpm).filter(Boolean), start = bpms[0];
+  const all = [...bpms, plan.end_bpm || start].filter(Boolean);
+  const low = Math.min(...all) - 3, high = Math.max(...all) + 3;
+  const ty = bpm => H - 12 - (H - 28) * (bpm - low) / (high - low);
+  const tempo = S.set.up === 'tempo', nodes = [];
+  if (tempo && start) {
+    const end = plan.end_bpm || start;
+    nodes.push(s('line', {x1:px(0), y1:ty(start), x2:px(plan.minutes), y2:ty(end), stroke:'#666', 'stroke-dasharray':'5 4'}),
+               s('text', {x:px(plan.minutes), y:ty(end) - 6, 'text-anchor':'end', fill:'#666', 'font-size':11}, t('ui.target', {bpm:Math.round(end)})));
+  }
+  const at = i => px(plan.minutes * i / (plan.curve.length - 1));
+  nodes.push(s('polyline', {points:plan.curve.map((v, i) => `${at(i)},${ey(v)}`).join(' '), fill:'none',
+    stroke:tempo ? '#ddc99a' : '#666', 'stroke-dasharray':'5 4', 'stroke-width':tempo ? 1 : 1.5}));
+  nodes.push(s('text', {x:12, y:10, fill:'#999', 'font-size':11}, t('ui.your_curve')));
+  plan.curve.forEach((v, i) => {
+    const handle = s('circle', {class:'handle', cx:at(i), cy:ey(v), r:6, fill:'#fff', stroke:'#666', tabindex:0, 'data-handle':i});
+    handle.append(s('title', {}, t('ui.handle', {n:i + 1})));
+    handle.onpointerdown = e => dragHandle(e, i);
+    handle.onkeydown = e => {
+      const by = e.key === '+' || e.key === '=' ? 0.05 : e.key === '-' || e.key === '−' ? -0.05 : 0;
+      if (!by) return;
+      remember(); setHandle(i, plan.curve[i] + by); save(); refresh();
+      requestAnimationFrame(() => svg.querySelector(`[data-handle="${i}"]`).focus());
+    };
+    nodes.push(handle);
+  });
+  let m = 0, last = null;
+  for (const e of list) {
+    const value = tempo ? e.x.bpm : energy(e.id);
+    const point = value ? [px(m), tempo ? ty(value) : ey((value - 1) / 4)] : null;
+    if (point) {
+      if (last) nodes.push(s('line', {x1:last[0], y1:last[1], x2:point[0], y2:point[1], stroke:'#c08a1e', 'stroke-width':2, 'stroke-dasharray':e.by === 'atlas' ? '4 3' : ''}));
+      nodes.push(s('circle', {cx:point[0], cy:point[1], r:4, fill:e.by === 'atlas' ? '#fff' : '#c08a1e', stroke:'#c08a1e', 'stroke-width':2}));
+      last = point;
+    }
+    m += minutesOf(e.x);
+  }
+  svg.replaceChildren(...nodes);
+
+  const joinMarks = {fits:'✓', breaks:'✕', unknown:'?'};
+  const cards = [];
+  list.forEach((e, i) => {
+    const join = i && view && view.joins[i - 1];
+    if (join) {
+      const why = join.reasons.join(' ') || t('join.' + (join.state === 'breaks' ? 'unknown' : join.state));
+      cards.push(el('button', {class:'join ' + (join.state === 'breaks' ? 'gold' : 'soft'), title:why, 'aria-label':why,
+        onclick:() => { fillNotes = [why]; renderNotes(); }}, joinMarks[join.state]));
+    }
+    cards.push(el('button', {class:`card ${e.by}${e.id === centre() ? ' centre' : ''}`, 'data-id':e.id, title:label(e.x),
+      onclick:() => { S.set.centre = e.id; S.set.direction = null; sel = e.id; via = 'field'; save(); if (listen) play(e.id); refresh(); }},
+      el('b', {}, e.x.title), el('span', {class:'soft'}, meta(e.x)),
+      el('span', {class:'gold'}, !tempo && !energy(e.id) ? t('ui.not_marked') : ' ')));
+  });
+  if (sel && !inSet(sel) && sel !== centre()) {
+    const x = tracks.get(sel);
+    cards.push(el('div', {class:'card ghost box'}, el('b', {}, x.title), el('span', {class:'soft'}, t('ui.if_added'))));
+  }
+  $('cards').replaceChildren(...cards);
+  $('cards').querySelector('.centre')?.scrollIntoView({block:'nearest', inline:'nearest'});
+}
+function setHandle(i, value) {
+  S.set.plan.curve[i] = Math.round(Math.min(Math.max(value, 0), 1) * 100) / 100;
+  S.set.plan.name = 'own';
+}
+function dragHandle(event, i) {
+  event.preventDefault();
+  remember();
+  const svg = $('graph'), box = svg.getBoundingClientRect();
+  const move = e => { setHandle(i, (130 - 12 - (e.clientY - box.top)) / (130 - 28)); drawStrip(); };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); save(); refresh(); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+}
+function renderNotes() { $('fillnotes').replaceChildren(...fillNotes.map(n => el('div', {class:'box'}, n))); }
+
+// ── Everything else ──────────────────────────────────────────────────────────
+function startFrom(id) {
+  if (!S.set.tracks.length) { remember(); S.set.centre = id; S.set.direction = null; save(); sel = id; via = 'field'; if (listen) play(id); refresh(); }
+  else select(id, 'click', 'search');
+}
+function renderStart() {
+  const played = [...tracks.values()].filter(x => x.last_played).sort((a, b) => b.last_played.localeCompare(a.last_played)).slice(0, 10);
+  $('start').replaceChildren(el('p', {}, t('ui.start')), ...played.map(x => row(x, x.last_played, () => startFrom(x.id))));
+}
+function render() {
+  $('start').hidden = !!centre(); $('work').hidden = !centre();
+  if (!centre()) { renderStart(); return; }
+  if (!view) return;
+  const c = tracks.get(centre());
+  for (const b of document.querySelectorAll('[data-way]')) b.setAttribute('aria-pressed', String(b.dataset.way === view.direction));
+  $('from').textContent = t(S.set.direction ? 'ui.from_you' : 'ui.from_curve', {way:t('way.' + view.direction)});
+  for (const b of document.querySelectorAll('[data-lock]')) {
+    const on = activeLocks().includes(b.dataset.lock);
+    b.setAttribute('aria-pressed', String(on)); b.textContent = t(`ui.lock_${b.dataset.lock}${on ? '' : '_off'}`);
+  }
+  $('up').value = S.set.up;
+
+  const noKey = c.key ? view.dots.filter(d => d.steps === null) : [];
+  $('nokey').hidden = !noKey.length;
+  $('nokey').textContent = t('ui.no_key', {times:noKey.length}) + (noKeyOpen ? ' ▾' : ' ▸');
+  $('nokeylist').hidden = !noKeyOpen || !noKey.length;
+  $('nokeylist').replaceChildren(...(noKeyOpen ? noKey.slice(0, 200).map(d => row(tracks.get(d.id), d.percent === null ? '' : signed(d.percent), () => select(d.id, 'click', 'list'))) : []));
+  const fast = view.dots.filter(d => d.percent > 8).length, slow = view.dots.filter(d => d.percent < -8).length;
+  $('edge').textContent = S.set.up === 'tempo' && fast + slow ? t('ui.edge', {fast, slow}) : '';
+
+  const notes = view.notes.map(n => el('div', {class:'box'}, t(n.code, n.values)));
+  if (S.set.once) notes.push(el('div', {class:'box'}, t('ui.once_on')));
+  else if (view.fit < 8) {
+    const box = el('div', {class:'box row spread'}, el('span', {}, t('ui.few', {fit:view.fit, total:view.total}) + (view.more_without_key ? ' ' + t('ui.more_without_key', {times:view.more_without_key}) : '')));
+    if (view.more_without_key) box.append(el('button', {onclick:() => { remember(); S.set.once = 'key'; save(); refresh(); }}, t('ui.once')));
+    notes.push(box);
+  }
+  $('notes').replaceChildren(...notes);
+
+  $('minutes').value = S.set.plan.minutes;
+  $('curve').value = S.set.plan.name;
+  $('endbpm').value = S.set.plan.end_bpm || '';
+  const first = S.set.tracks.map(x => tracks.get(x.id).bpm).find(Boolean) || c.bpm;
+  $('endbpm').placeholder = first ? Math.round(first) : '';
+  $('tally').textContent = t('ui.tally', S.tally);
+  drawField(); renderList(); renderCard(); drawStrip(); renderNotes();
+}
+
+function arrow(dx, dy) {
+  const from = positions.get(sel) || positions.get(centre());
+  let best = null, score = Infinity;
+  for (const e of [...view.eight, {id:centre()}]) {
+    const p = positions.get(e.id);
+    if (!p || e.id === sel) continue;
+    const along = (p.x - from.x) * dx + (p.y - from.y) * dy, across = Math.abs((p.x - from.x) * dy - (p.y - from.y) * dx);
+    if (along > 1 && along + 2 * across < score) { score = along + 2 * across; best = e.id; }
+  }
+  if (best) select(best, 'click', 'field');
+}
+addEventListener('keydown', e => {
+  if (!S) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(redo, undo) : step(undo, redo); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT)$/.test(e.target.tagName) || !view) return;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (key === 'l') chooseWay('lift');
+  else if (key === 'h') chooseWay('hold');
+  else if (key === 'b') chooseWay('breathe');
+  else if (key === ' ') toggleListen();
+  else if (/^[0-5]$/.test(key)) mark(Number(key));
+  else if (key === 'n') { const i = view.eight.findIndex(x => x.id === sel); if (view.eight.length) select(view.eight[(i + 1) % view.eight.length].id, 'click', 'list'); }
+  else if (key === 'Escape') select(centre(), 'click', 'field');
+  else if (key === 'ArrowLeft') arrow(-1, 0);
+  else if (key === 'ArrowRight') arrow(1, 0);
+  else if (key === 'ArrowUp') arrow(0, -1);
+  else if (key === 'ArrowDown') arrow(0, 1);
+  else if (key === 'Delete' || key === 'Backspace') { const id = e.target.dataset && e.target.dataset.id; if (id) removeFromSet(id); }
+  else if (key === 'Enter' && e.target.tagName !== 'BUTTON') add(sel || centre());
+  else return;
+  e.preventDefault();
+});
+addEventListener('resize', () => { if (view) { drawField(); drawStrip(); } });
+
+$('search').oninput = () => {
+  const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean), found = [];
+  for (const x of words.length ? tracks.values() : []) {
+    const hay = label(x).toLowerCase();
+    if (words.every(w => hay.includes(w)) && found.push(x) === 30) break;
+  }
+  $('results').hidden = !found.length;
+  $('results').replaceChildren(...found.map(x => row(x, '', () => { $('results').hidden = true; $('search').value = ''; $('search').blur(); startFrom(x.id); })));
+};
+$('search').onkeydown = e => {
+  if (e.key === 'Enter' && $('results').firstChild) $('results').firstChild.click();
+  if (e.key === 'Escape') { $('results').hidden = true; $('search').blur(); }
+};
+$('undo').onclick = () => step(undo, redo);
+$('redo').onclick = () => step(redo, undo);
+$('fill').onclick = fill;
+$('keepall').onclick = () => { remember(); S.set.tracks.forEach(x => x.by = 'you'); save(); refresh(); };
+$('nokey').onclick = () => { noKeyOpen = !noKeyOpen; render(); };
+$('up').onchange = () => { remember(); S.set.up = $('up').value; $('up').blur(); save(); refresh(); };
+$('minutes').onchange = () => { remember(); S.set.plan.minutes = Number($('minutes').value); $('minutes').blur(); save(); refresh(); };
+$('curve').onchange = () => { remember(); const name = $('curve').value; if (curves[name]) S.set.plan.curve = [...curves[name]]; S.set.plan.name = name; $('curve').blur(); save(); refresh(); };
+$('endbpm').onchange = () => { remember(); S.set.plan.end_bpm = Number($('endbpm').value) || null; $('endbpm').blur(); save(); refresh(); };
+for (const b of document.querySelectorAll('[data-way]')) { b.textContent = t('ui.' + b.dataset.way); b.onclick = () => chooseWay(b.dataset.way); }
+for (const b of document.querySelectorAll('[data-lock]')) b.onclick = () => toggleLock(b.dataset.lock);
+for (const n of document.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
+$('search').placeholder = t('ui.search');
+$('undo').textContent = t('ui.undo'); $('redo').textContent = t('ui.redo'); $('fill').textContent = t('ui.fill');
+for (const v of ['tempo', 'energy']) $('up').append(el('option', {value:v}, t('ui.up_' + v)));
+for (const v of [30, 45, 60, 90, 120, 180]) $('minutes').append(el('option', {value:v}, t('ui.minutes', {minutes:v})));
+for (const v of ['slow_burn', 'level', 'waves', 'own']) $('curve').append(el('option', {value:v}, t('curve.' + v)));
+
+(async () => {
+  const data = await (await fetch('/api/init')).json();
+  tracks = new Map(data.tracks.map(x => [x.id, x])); curves = data.curves;
+  const saved = data.state.set || {};
+  S = {marks:data.state.marks || {},
+       tally:{field:0, list:0, new:0, search:0, add_anyway:0, dir_changed:0, ...data.state.tally},
+       set:{tracks:[], centre:null, locks:['key', 'tempo'], once:null, direction:null, up:'tempo',
+            plan:{minutes:60, curve:[...curves.slow_burn], name:'slow_burn', end_bpm:null}, ...saved}};
+  // A rebuilt collection can have lost tracks the set still names.
+  S.set.tracks = S.set.tracks.filter(x => tracks.has(x.id));
+  if (!tracks.has(S.set.centre)) S.set.centre = (S.set.tracks.at(-1) || {}).id || null;
+  sel = S.set.centre;
+  refresh();
+})().catch(() => status(t('ui.failed')));
+</script>
+</body>
+</html>
