@@ -13,7 +13,7 @@ These are the **source of truth** for decisions that were expensive to make and 
 | [ui-stack.md](ui-stack.md) | en | draft 2026-11-26 | UI libraries (Preact, Vite, TanStack, canvas) and where Rust does and does not fit; #150 |
 | [play-history-traktor.md](play-history-traktor.md) | da | reference (adopted by the data model) | `playhistory.db` from Traktor sessions; #161, #158 |
 | [mixtape-render.md](mixtape-render.md) | en | draft, not approved | Set list with chosen transitions, automation lanes, offline render/bounce, master-bus VST chain; supersedes #175's scope; #164 |
-| [segue.md](segue.md) | en | draft, not approved | Segue as one product: the set, the track selector, loops and hardware, the audio engine, build order; would supersede parts of mixtape-render.md and ui-stack.md; #207, #160, #175, #182 |
+| [segue.md](segue.md) | en | approved 2026-12-26 (direction) | Segue as one product: the set, grids and time signatures, the track selector, loops and hardware, the audio engine, plugins, build order; supersedes parts of mixtape-render.md and ui-stack.md; #207, #160, #175, #182 |
 | [prototypes/auto-cues/](prototypes/auto-cues/README.md) | da | prototype, unapproved | Phrase-snapped mix in/out cues; to be scored in #137/#156 |
 | [archive/fable-brief-2026-11-17.md](archive/fable-brief-2026-11-17.md) | en | snapshot, may be stale | Status brief written for a design session |
 

@@ -1,10 +1,11 @@
 ---
-status: draft
+status: approved
+approved: 2026-12-26
 language: en
 issues: [207, 160, 175, 182, 164, 156, 166, 172, 174]
 ---
 
-> **Draft, not approved.** Design only: no app code, no issue opened or changed, no approved design edited. Written 2026-12-26. Track names in the drawings are invented. Index: [README.md](README.md).
+> **Direction approved 2026-12-26** by FasterMadman: the Rust engine, `sets.db`, AGPL, and folding in #207 and #175. Grids and time signatures, the plugin plan and "Older ideas, kept" were added from the same answer and have not been read by FasterMadman yet. Design only: no app code, no issue opened or changed, no other design edited. Track names in the drawings are invented. Index: [README.md](README.md).
 
 # Segue: one design for finding, mixing and playing
 
@@ -12,7 +13,7 @@ Segue helps a DJ find a transition they would not have thought of, trust it, sha
 
 ## The design in five decisions
 
-| Decision | Recommendation | Strongest argument against |
+| Decision | Approved | Strongest argument against |
 |---|---|---|
 | **1. The set** | A set stores *what follows what*, never clock times. The timeline and the live screen are two views of it | Freely placed clips, as in a DAW, feel more open. Here a free sound must be a layer |
 | **2. The selector** | You hear candidates **in the mix**, over a loop of the playing track, and search for **phrases**, not only tracks | It depends on good beat grids. Without one, a track can only be heard alone |
@@ -37,11 +38,15 @@ Segue helps a DJ find a transition they would not have thought of, trust it, sha
 ```text
 Set    { places[], joins[], layers[], tempo: own | fixed }
 Place  { track, parts[], ways_out[], note, pinned }
-Part   { from_bar, bars, times }                       a loop is times > 1
-Join   { a_bar, b_bar, bars, tempo, lanes{} }          a_bar and b_bar are places in the music
+Part   { from, length, times }                         a loop is times > 1
+Join   { a_at, b_at, length, match, tempo, lanes{} }   a_at and b_at are places in the music
 Layer  { sound, at, times }                            a pad sound laid over the set
 Take   { set version, every control move, every loop and jump }
+
+Grid   { markers: [{sound position, step}], metres: [{from step, groups}] }     one per track
 ```
+
+Every place and length is counted in the track's own steps (eighth notes), never in bars or seconds. Bars are how they are shown.
 
 **Times are calculated, never stored.** A join says "bar 1 of B meets bar 97 of A". Where that falls in the mix follows from everything before it. So when you repeat four bars, what comes after moves because there was never a position to correct. That is the loop wish, solved in the data instead of by a command.
 
@@ -50,11 +55,39 @@ Four rules make it predictable:
 1. **Each track pushes only itself and what is joined to it later.** Repeat a part of A before B enters, and B waits. Repeat a part after B has entered, and only A's tail grows.
 2. **If the loop contains the entry point, B enters on the last round.** That is why a DJ loops.
 3. **A pinned place does not move.** Loops before it fill the gap. If whole rounds do not fit, it says "2 bars short" and offers a shorter loop.
-4. **Lanes belong to the join** and count in bars from its start, so they move with it.
+4. **Lanes belong to the join** and count from its start, so they move with it.
 
 **Live is editing the set close to the playhead.** A loop pressed on stage is the same edit as one drawn on Wednesday, made while the music runs and applied on the next beat. Timeline and Play therefore never disagree. A gig runs on a working copy, so Friday's set is untouched and everything you did is kept as a take.
 
 **A prepared set** is a line of tracks with a few sure joins, plus *ways out*: other tracks waiting at a place, each with its own join. That is prepared and still free.
+
+### Grids: warp markers, changing tempo and other time signatures
+
+A grid is a list of **warp markers**. Each says "this point in the sound is this step". Between two markers the tempo is steady. One marker and a tempo is an ordinary techno track. Many markers follow a live drummer or a track that speeds up. It is the same kind of grid, so nothing needs a special case.
+
+- **Nudging moves the whole grid. Moving one marker bends only the two stretches beside it.** The rest of the track stays put.
+- **A track that changes tempo is not forced straight.** The set follows the leading track, so it plays untouched, and the next track follows it through the join.
+- **A corrected grid helps every set.** Joins and loops follow the music. Saved versions remember the grid they were made with, so an old version still sounds the same.
+
+**A time signature is a way to group steps:** 4/4 is 2+2+2+2, 3/4 is 2+2+2, 6/8 is 3+3 and 7/8 is 2+2+3. It can change inside a track. Regrouping never moves sound.
+
+**Mixing two time signatures** needs one choice per join, `match`:
+
+| Match | Example | What you hear |
+|---|---|---|
+| **Beat to beat** (default) | 3/4 over 4/4 | Kicks together. The two 1s meet every 12 beats |
+| | 6/8 over 4/4 | Beats together, 6/8 rolling in threes on top |
+| **Step to step** | 6/8 into 3/4 | The eighth notes run on evenly while the beat changes |
+
+The dial gives each ring its own bar lines and marks where the 1s meet. Repeat and Pin suggest loop lengths that end there. The mix is counted in the leading track's bars.
+
+| | First version | Later |
+|---|---|---|
+| Warp markers | Add, move, delete. Traktor's grid as the start | Suggested by analysis (H) |
+| Changing tempo | Plays, loops and joins | |
+| Time signature | You set it, also partway through a track. Both kinds of match | Dial shows where the 1s meet (F). Detected (H) |
+
+Grids stay in `segue.db`, in the `grids` table, with yours ranked highest. That table needs markers and metres added. Traktor 4 has [movable grid markers](https://www.digitaldjtips.com/reviews/traktor-pro-4-review/). How they are saved in the collection file, and whether it knows anything but 4/4, is part of check 2.
 
 ### What #207 asked
 
@@ -117,6 +150,9 @@ The map of the whole collection comes later, as "zoom out".
 | **Pin** a place | **P** | Shift and Sync | A pin. Loops before it fill up to it | P again |
 | **Slip** a track | Drag, or , and . by bar | Shift and turn browse encoder | Ring and waveform turn together | ⌘Z |
 | **Set the 1** | "This is 1" on a beat | Shift and Cue, tapped on the 1 | Grid jumps, every set using it is listed | ⌘Z |
+| **Nudge the grid** | Alt with , or . | Hold Cue, turn loop encoder | Lines slide over the kicks | ⌘Z |
+| **Warp marker** | **W**, then drag it | None | A handle on the beat. Tempo on each side | Delete, ⌘Z |
+| **Time signature** | Click "4/4" by the bar number | None | Bar lines regroup | ⌘Z |
 | **Marker** | **M** | Shift and hotcue | A named flag on a phrase | Delete, ⌘Z |
 | **Grab to pad** | **G**, or drag to a pad | Hold pad, press loop | Pad takes the colour of its sound | ⌘Z, old pad returns |
 | **Lay a pad in the set** | Drag from pad to timeline | Play it during a take | A layer under the tracks | ⌘Z |
@@ -129,9 +165,9 @@ No key collides with Atlas (L, H, B, N, 0 to 5, arrows, Enter, Delete, Space, Es
 
 **Markers.** Segue proposes them only on phrase borders: where drums start, where bass arrives, where chords begin, where it thins out. You can move or refuse each one. Traktor cues appear beside them.
 
-**Beat 1 is the foundation.** A grid that is 0.01 BPM wrong drifts 29 ms in six minutes, clearly audible in a blend. So every grid shows its state: *yours* (corrected in Traktor or here), *steady*, *drifting*, or *none*. A drifting track gets a beat-by-beat map. A track with no grid can be played, but not looped by bars or mixed on the beat.
+**Beat 1 is the foundation.** A grid that is 0.01 BPM wrong drifts 29 ms in six minutes, clearly audible in a blend. So every grid shows its state: *yours* (corrected in Traktor or here), *steady*, *changing*, or *none*. A track with no grid can be played, but not looped by bars or mixed on the beat.
 
-**Pads hold a reference** to track and bars, not a copied file. "Element" means low, mid or high at first, split by filters, so a grabbed bassline brings some kick along. True separation (#172) comes later. Colour runs from red (low) through amber and green to blue (high). A Launchpad that only has red, amber and green shows the same order with fewer steps. Words and position carry it too, so colour is never the only sign.
+**Pads hold a reference** to track and bars, not a copied file. "Element" means low, mid or high at first, split by filters, so a grabbed bassline brings some kick along. True separation (#172) comes later. Colour runs from red (low) through amber and green to blue (high), on the Launchpad too. Words and position carry it too, so colour is never the only sign.
 
 **Hands and plan.** Each control is in one of three states: it follows the plan, it is in your hand, or it waits to be picked up. Faders on a Z1 have no motors, so after a jump the screen says "turn up to pick up" and nothing leaps. Esc goes back to the plan over one bar.
 
@@ -145,7 +181,7 @@ The gear always drives the join you are looking at, at home and live. Stopped, a
 | X1 mk2 | Loop, slip, markers. Touch strip bends tempo | MIDI, messages editable in Controller Editor |
 | X1 mk3 | The same, with encoders for bending | [MIDI messages are fixed and Controller Editor is not used. Lights stay blue. No sound card](https://cdm.link/traktor-x1-mk3-hands-on/) |
 | Maschine mk3 | 16 pads, 8 knobs for effects | MIDI first. Its screens need direct USB, later |
-| Launchpad Mini | The next 64 phrases. Press one to jump, two to loop between | [Only mk3 has full colour. mk1 and mk2 have red to green](https://support.novationmusic.com/hc/de/articles/360000777685-Launchpad-Comparison) |
+| Launchpad Mini mk3 | The next 64 phrases. Press one to jump, two to loop between | [Full colour](https://support.novationmusic.com/hc/de/articles/360000777685-Launchpad-Comparison) |
 
 - **Every device has a [MIDI mode](https://support.native-instruments.com/support/solutions/articles/69000880031-native-instruments-switching-your-controller-to-midi-mode).** The devices [dropped from Controller Editor](https://support.native-instruments.com/support/solutions/articles/69000880035-my-native-instruments-controller-does-not-appear-in-controller-editor) are Audio Kontrol 1, Kore 1 and 2, and Rig Kontrol 3 and not yours.
 - **MIDI first** also because Native Instruments [was sold to inMusic](https://www.musicbusinessworldwide.com/native-instruments-acquired-by-inmusic-owner-of-akai-and-moog-three-months-after-entering-insolvency/) this year.
@@ -204,7 +240,20 @@ So **waiting a quarter of a second before letting go** may be all it takes. Real
 
 Yes to VST, in a helper process. Audio passes through shared memory. If the helper is late or crashes, that block plays without the effect, faded, and the music goes on: "Plugin stopped. Playing without it." Its window opens in the helper too.
 
-VST3 first, since [its SDK became MIT in October 2025](https://www.soundonsound.com/news/steinberg-adopt-mit-license-vst3). [vst3-host](https://docs.rs/crate/vst3-host/latest) (MIT) already runs plugins in a separate process on macOS. [Summoner](https://github.com/shiehn/summoner-plugin-host) (MIT) adds Audio Units. Both are young. Start with one chain on the master, then one per track. This replaces Pedalboard entirely.
+**Your plugins are the effects.** Segue builds only volume, EQ and filter, because the Z1 needs them. Gates, echoes, reverbs and special filters are plugins, and any plugin should work, not a fixed list.
+
+| Place | For | Example |
+|---|---|---|
+| On a track | Transitions. Any parameter can be drawn as a lane or put on a knob | Effect Rack, a gater |
+| Shared send | Tails that ring on after the track is gone | Raum, Supermassive |
+| Master | The whole mix | Limiter |
+| **Headphones only** | What you hear, **never in the bounce or on the speakers** | Headphone Lab |
+
+- **Plugins get the mix's tempo, position and time signature**, so a gater stays on the beat through a tempo change.
+- **Settings are saved with the set.** If a plugin is missing on another Mac, its place and settings stay, and the track plays without it.
+- [Headphone Lab](https://support.beyerdynamic.com/hc/en-us/articles/24729684986524-Which-plug-in-formats-are-supported) and [Supermassive](https://valhalladsp.com/?p=168069) come as VST3 and Audio Unit, and [Soundtoys](https://www.toolfarm.com/?p=87088) added VST3 in 5.3.8. Raum's formats were not checked.
+
+VST3 first, since [its SDK became MIT in October 2025](https://www.soundonsound.com/news/steinberg-adopt-mit-license-vst3). [vst3-host](https://docs.rs/crate/vst3-host/latest) (MIT) already runs plugins in a separate process on macOS. [Summoner](https://github.com/shiehn/summoner-plugin-host) (MIT) adds Audio Units. Both are young. Pedalboard is no longer needed.
 
 ### Build or borrow
 
@@ -212,14 +261,16 @@ VST3 first, since [its SDK became MIT in October 2025](https://www.soundonsound.
 
 ### Checks on your Mac
 
+A MacBook Air M4 with 16 GB.
+
 | # | Check | Pass | If it fails |
 |---|---|---|---|
 | 1 | **Key lock by ear.** Three tracks, three stretchers, blind | You pick the switch in at most 14 of 20 tries. 0 % is bit-exact | Next stretcher, or switch only between beats |
-| 2 | **Grids.** 20 tracks with Traktor grids against our decoding, MP3 and M4A included | Median under 5 ms, none over 10 | Correct per format (#137) |
-| 3 | **Gear.** Both pairs, Maschine and Launchpad at once | Every control arrives. Pad to sound under 15 ms. Cue works on 3-4 | Fewer devices, or a USB hub |
-| 4 | **Endurance.** Four tracks with key lock, eight pads, 60 minutes, during a beets import | No dropouts. Slowest buffer under half its deadline | Lighter stretcher, larger buffer |
+| 2 | **Grids.** 20 tracks with Traktor grids against our decoding, MP3 and M4A included | Median under 5 ms, none over 10. Markers in tempo-changing tracks come across | Correct per format (#137) |
+| 3 | **Gear.** Both pairs, Maschine and Launchpad at once. A MacBook Air has two USB ports, so on a powered hub | Every control arrives. Pad to sound under 15 ms. Cue works on 3-4 | Fewer devices |
+| 4 | **Endurance.** Four tracks with key lock, eight pads, 60 minutes, during a beets import, on battery. The Air has no fan, so the last half hour counts most | No dropouts. Under 2 GB of memory. Slowest buffer under half its deadline | Lighter stretcher, larger buffer |
 | 5 | **Phrases.** Your own past transitions against random ones | Yours rank higher in 70 % | Keep track-level ranking |
-| 6 | **Plugins.** Your three most used | They load, open, and survive being killed | Master chain only when bouncing |
+| 6 | **Plugins.** Your four, plus a gater | They load, open, stay in time, and the music survives when one is killed | Audio Unit version, or that plugin only when bouncing |
 
 ## 5. Visual direction
 
@@ -250,7 +301,7 @@ Drawings: [screens.html](segue/screens.html). Text needs room for words 40 % lon
 
 ## 6. Build order
 
-**First version: a real mixtape.** Pick tracks in the Atlas test page, or by search. Traktor's grids place them. Set joins, loops, volume, bass and filter lanes. Bounce to WAV or FLAC with a tracklist. It has no analysis, MIDI, pads or plugins. **Done when** you have made a 30-minute mixtape you would send to a friend.
+**First version: a real mixtape.** Pick tracks in the Atlas test page, or by search. Traktor's grids place them, and you can correct them with warp markers and time signatures. Set joins, loops, volume, EQ and filter lanes. Bounce to WAV or FLAC with a tracklist. It has no analysis, MIDI, pads or plugins. **Plugins are the next thing after it.** **Done when** you have made a 30-minute mixtape you would send to a friend.
 
 Proposed issues, none opened:
 
@@ -258,28 +309,28 @@ Proposed issues, none opened:
 |---|---|---|---|
 | A | Check 1: key lock by ear, with a small player | Opus, medium | |
 | B | Checks 2 and 3: grids and gear | Sonnet, medium | |
-| C | Engine core: play a set, one join, lanes, key lock, bounce | Opus, high, then medium | A, B |
-| D | Set model: parts, joins, ripple, pin, undo, versions, `sets.db` | Opus, medium | |
-| E | Timeline screen, with loops and lanes. **First version ends here** | Sonnet, medium | C, D |
+| C | Engine core: play a set with warp markers, joins, lanes, key lock, bounce | Opus, high, then medium | A, B |
+| D | Set model: parts, joins, grids and time signatures, ripple, pin, undo, versions, `sets.db` | Opus, medium | |
+| E | Timeline screen, with loops, lanes and the grid editor. **First version ends here** | Sonnet, medium | C, D |
+| K | Plugins: track, send, master and headphones (check 6) | Opus, medium | E |
 | F | Explore: hear candidates in the mix, the dial, keepers, new look | Sonnet, high | E |
 | G | Hands: MIDI, pick-up, takes, lights | Sonnet, medium | E |
-| H | Phrase analysis: markers, notes, spectrum, energy (check 5) | Opus, high | C |
+| H | Phrase analysis: markers, grids, time signature, notes, spectrum, energy (check 5) | Opus, high | C |
 | I | Phrase search and theory buttons | Sonnet, medium | F, H |
 | J | Pads: grab, play, lay in the set, colours | Sonnet, medium | G, H |
-| K | Plugins in a helper process (check 6) | Opus, medium | C |
 | L | Play: working copy, ways out, endurance (check 4) | Opus, medium | G |
 | Later | Maschine screens over USB, stems, whole-collection map, chord search | | |
 
-D has no sound in it and can start now. G comes early so the gear shapes the app.
+D has no sound in it and can start now. K, F and G form the second version, H to J the third, and L is live.
 
 ### What earlier plans become
 
-| Earlier | Recommendation |
+| Earlier | What happens |
 |---|---|
-| "No live VST host", "MIDI parked" (#164, #175) | **Change.** Close #175, covered by C and K |
+| "No live VST host", "MIDI parked" (#164, #175) | **Change.** #175 is absorbed by C and K, and closes when they are done |
 | `mixtape-render.md` | **Keep** bars not seconds, lanes, templates, loudness report and null tests. **Replace** the Python renderer, the 1 to 3 s wait and the browser draft sound. Mark as superseded |
 | Atlas (#203, #204) | **Keep** the approved rules. The strip becomes the set, and Listen gains "in the mix" |
-| #207 | **Fold in.** Its answers are above |
+| #207 | **Folded in.** It closes when D and E are done |
 | #160 | **Change:** `sg_set` becomes a searchable copy of a set's track list. Order and joins live in `sets.db` |
 | `ui-stack.md` | **Change** "no Rust now" to "Rust for the engine". Keep Preact for new screens |
 | #182 (Tauri, Svelte, FastAPI) | **Wait.** The engine works with either window. Rewriting a working backend gives the DJ nothing |
@@ -288,12 +339,33 @@ D has no sound in it and can start now. G comes early so the gear shapes the app
 | #165 | **Keep**, with phrases as a kind of segment |
 | #166, #167 | **Narrow:** notes per phrase first. Coloured key band and chord names wait |
 | #172 (stems) | **Stay parked** until J is in use. The licence of the usual model's weights is unclear |
-| #174 | **Decide AGPL.** Rubber Band's free licence then fits, and Pedalboard is no longer a question |
+| #174 | **Decided: AGPL.** Rubber Band's free licence fits |
 | #157 | **Change:** the length is now exact, not estimated |
 | #137, #158, #161, #169, #170, #171, #183 | **Keep.** #137 also gets check 2 |
+
+### Older ideas, kept
+
+Nothing is thrown away. Each idea has a place, or is parked with a reason.
+
+| From | Idea | Where it lands |
+|---|---|---|
+| #207 | Notes, copying a set, a gap on purpose, keeping a sequence together, "this one at midnight" | D and E |
+| #207 | Comparing two versions, ways out | L |
+| #175, `mixtape-render.md` | Bass swap, filter fade, long blend, cut on the one | E, as starting points you can edit |
+| | Echo out, reverb throw | K, with your own plugins |
+| | Match key, pitch lane, half and double time, meet in the middle, one tempo throughout | C and E |
+| | Loudness report, gain per track, tracklist | C |
+| | Plugin windows, saved plugin states | K |
+| Atlas and the vision | Compass, the eight, curves and curve templates, Fill the gaps, vinyl mode | F |
+| | Map of the whole collection, more like this | After H |
+| #164 | Set diagnosis, Camelot on covers | Their own issues, unchanged |
+| | Key band, chord sections, energy 1 to 10, stems | Parked until H shows what the sound can tell us |
+| #207, `SetBrief` | A page of questions before you start | Parked. Starting from one track is faster |
+| `mixtape-render.md` | Approximate draft sound in the browser | Parked. The engine plays the real thing at once |
 
 ## Not verified
 
 - Nothing was run on a Mac, with your gear, your music or real plugins. The numbers come from synthetic sound and random collections.
 - No donor app was built. What is said about them comes from the project's research notes.
+- Warp markers and mixed time signatures are designed on paper only. No sound was made with them.
 - Z1 mk2 in MIDI mode, NI screens and two pairs at once are untested. The OG Control page could not be opened.
