@@ -13,6 +13,7 @@ These are the **source of truth** for decisions that were expensive to make and 
 | [ui-stack.md](ui-stack.md) | en | draft 2026-11-26 | UI libraries (Preact, Vite, TanStack, canvas) and where Rust does and does not fit; #150 |
 | [play-history-traktor.md](play-history-traktor.md) | da | reference (adopted by the data model) | `playhistory.db` from Traktor sessions; #161, #158 |
 | [mixtape-render.md](mixtape-render.md) | en | draft, not approved | Set list with chosen transitions, automation lanes, offline render/bounce, master-bus VST chain; supersedes #175's scope; #164 |
+| [set-model.md](set-model.md) | en | draft, built in #211 | What a set is, the ripple rules, `sets.db`, undo and versions; #211, #212, #213, #160 |
 | [prototypes/auto-cues/](prototypes/auto-cues/README.md) | da | prototype, unapproved | Phrase-snapped mix in/out cues; to be scored in #137/#156 |
 | [archive/fable-brief-2026-11-17.md](archive/fable-brief-2026-11-17.md) | en | snapshot, may be stale | Status brief written for a design session |
 
@@ -25,4 +26,5 @@ Product vision, the Lexicon/MIXO comparison and the 19 UI mockup boards were cla
 ## When code lands
 
 - `segue.db` has numbered migrations (`seguedb.py`): a schema change needs a new number **and** an update to the data-model document. `scripts/check_repo.py` checks that the document names the current schema version.
+- `sets.db` has its own migrations in `engine/setmodel/src/store.rs`, in Rust. Run its tests with `cargo test --manifest-path engine/Cargo.toml`.
 - #140 PR 1 adds `test_ui_core.py`: add its step to `.github/workflows/test.yml` (the guard fails if you forget).
