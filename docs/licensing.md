@@ -4,7 +4,7 @@ Checked 2026-12-24. **Not legal advice.** Have a lawyer review this before any p
 
 **Today:** the repository's `LICENSE` is GNU AGPL v3, and the README says "AGPLv3". Nothing states "or later", so read it as v3.
 
-**Decision: not made yet.** It belongs to FasterMadman and is recorded here with its date.
+**Decision (FasterMadman, 2026-12-26): Segue stays AGPLv3.** VST plugin support is wanted. Pedalboard fits AGPLv3, but whether it ships inside the app or as an add-on (A or B below) has not been decided.
 
 ## Dependencies
 
