@@ -50,6 +50,9 @@ jobs:
       - name: Run test_libops.py
         run: python test_libops.py
 
+      - name: Run test_mixscore.py
+        run: python test_mixscore.py
+
       - name: Run test_config_path.py
         run: python test_config_path.py
 
