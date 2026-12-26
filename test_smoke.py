@@ -385,6 +385,31 @@ def main():
             assert update['last']['expect_missing'] == 9, update
             assert update['last']['pretend'] is False, update
 
+            # #129: every tooltip opens inside the window, narrow or wide. It is
+            # display:none until hover/focus, so no page-overflow check sees it.
+            # A fresh page: the steps above leave things open that block focus.
+            tips = browser.new_page()
+            tips.goto(BASE, wait_until='networkidle')
+            tips.wait_for_selector('#splash', state='hidden')
+            for width in (320, 660, 701, 1280):
+                tips.set_viewport_size({'width': width, 'height': 800})
+                off = tips.evaluate('''() => [...document.querySelectorAll('.tip-wrap')].flatMap(w => {
+                    const hidden = [];
+                    for (let e = w; e !== document.body; e = e.parentElement)
+                        if (getComputedStyle(e).display === 'none') {
+                            hidden.push([e, e.style.display]); e.style.display = 'block';
+                        }
+                    // Forced open: a tip inside a disabled button cannot take focus.
+                    const tip = w.querySelector('.tip-box');
+                    tip.style.display = 'block';
+                    const box = tip.getBoundingClientRect();
+                    tip.style.display = '';
+                    hidden.forEach(([e, d]) => e.style.display = d);
+                    return box.width && box.left >= 0 && box.right <= document.documentElement.clientWidth
+                        ? [] : [w.textContent.trim().slice(0, 60)];
+                })''')
+                assert not off, f'tooltips outside a {width}px window: {off}'
+
             browser.close()
 
         with urllib.request.urlopen(f'{BASE}/jobs/current', timeout=10) as r:
