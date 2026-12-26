@@ -2827,14 +2827,25 @@ function applyModify(){
 // previewModify()/applyModify() and as /library/remove's expect check.
 const MAINT_LABELS={update:{verb:'Update the library',noun:'change'},
                     write:{verb:'Write these tags to files',noun:'file'}};
-let pendingMaint=null;
+// New user-facing text goes here until #184 brings the shared catalogue.
+const MAINT_MESSAGES={
+  confirmMissing:n=>n+' tracks have missing files and will be removed from the library. '+
+    'If they are on a drive that is not connected, cancel and connect it. Continue?',
+};
+let pendingMaint=null,pendingMissing=null;
 function runMaint(kind,apply){
   const scope=apply&&pendingMaint?pendingMaint:scopeBody();
-  if(!apply)pendingMaint=scope;
+  if(!apply){pendingMaint=scope;pendingMissing=null;}
+  const expect={};
+  if(apply&&kind==='update'&&pendingMissing){
+    if(pendingMissing.confirm&&!confirm(MAINT_MESSAGES.confirmMissing(pendingMissing.count)))return;
+    expect.expect_missing=pendingMissing.count;
+  }
   renderResult('<div class="lib-empty">Working…</div>');
-  postJSON('/library/'+kind,{pretend:!apply,...scope})
+  postJSON('/library/'+kind,{pretend:!apply,...expect,...scope})
     .then(data=>{
       if(!data.ok){renderResult('<div class="lib-empty">'+escapeHtml(data.error||'Failed.')+'</div>');return;}
+      if(!apply&&kind==='update')pendingMissing={count:data.missing,confirm:data.needs_confirm};
       if(!data.output.length){
         renderResult('<div class="lib-empty">Nothing to do — nothing would change.</div>');return;
       }

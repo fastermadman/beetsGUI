@@ -15,12 +15,34 @@ Three things here are load-bearing enough to break silently:
    Checked through the real endpoints, because that pairing is a property of
    the two handlers, not of scope_query().
 
+4. Remove, update and write really call beets (#189). The library is a
+   throwaway BEETSDIR with real audio files, and an update must never empty it
+   because the music drive is unplugged.
+
 Run: ~/.local/pipx/venvs/beets/bin/python test_scope.py
+Needs ffmpeg to make the test audio.
 """
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+# Before anything imports beets: the real config and library are never touched.
+TMP = Path(tempfile.mkdtemp(prefix='beetsgui-scope-'))
+MUSIC = TMP / 'music'
+(TMP / 'beets').mkdir()
+(TMP / 'beets' / 'config.yaml').write_text(
+    f'directory: {MUSIC}\nlibrary: {TMP / "beets" / "library.db"}\n')
+os.environ['BEETSDIR'] = str(TMP / 'beets')
+
+from mediafile import MediaFile
+
 from beets.dbcore.queryparse import parse_sorted_query
 from beets.library import Item
 from beets.ui import UserError
 
+import importsession
 import libops
 import server
 
@@ -119,11 +141,178 @@ def test_bad_scope_is_a_400():
     assert client.post('/library/remove', json={'expect': 0}).status_code == 400
 
 
+def _library(count):
+    """A fresh library of `count` real files under the music folder."""
+    lib = importsession.get_library()
+    for item in lib.items():
+        item.remove()
+    shutil.rmtree(MUSIC, ignore_errors=True)
+    MUSIC.mkdir()
+    source = TMP / 'tone.mp3'
+    if not source.exists():
+        subprocess.run(
+            ['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=1',
+             str(source)], check=True)
+    ids, paths = [], []
+    for n in range(count):
+        path = MUSIC / f'track{n}.mp3'
+        shutil.copy(source, path)
+        tags = MediaFile(path)
+        tags.title = f'Track {n}'
+        tags.save()
+        ids.append(lib.add(Item.from_path(os.fsencode(path))))
+        paths.append(path)
+    return ids, paths
+
+
+def _titles():
+    return sorted(i.title for i in importsession.get_library().items())
+
+
+def _retag(path, title):
+    tags = MediaFile(path)
+    tags.title = title
+    tags.save()
+    # beets skips files whose mtime is not newer than the one it stored.
+    later = path.stat().st_mtime + 10
+    os.utime(path, (later, later))
+
+
+def test_remove_for_real():
+    client = _client()
+    for delete_files in (False, True):
+        for by in ('ids', 'query'):
+            ids, paths = _library(3)
+            scope = ({'ids': ids[:2]} if by == 'ids'
+                     else {'query': 'title::"Track [01]"'})
+            r = client.post('/library/remove', json={
+                'scope': scope, 'expect': 2, 'delete_files': delete_files})
+            assert r.status_code == 200, (r.status_code, r.get_data())
+            assert r.get_json()['removed'] == 2
+            assert _titles() == ['Track 2'], _titles()
+            assert [p.exists() for p in paths] == [
+                not delete_files, not delete_files, True]
+
+    ids, _ = _library(3)
+    r = client.post('/library/remove', json={'scope': {'ids': ids}, 'expect': 2})
+    assert r.status_code == 409 and len(_titles()) == 3
+
+
+def test_update_and_write_for_real():
+    client = _client()
+    ids, paths = _library(3)
+    _retag(paths[0], 'Edited outside')
+    _retag(paths[1], 'Out of scope')
+    scope = {'ids': [ids[0]]}
+
+    r = client.post('/library/update', json={'scope': scope})
+    assert r.status_code == 200, (r.status_code, r.get_data())
+    assert any('Edited outside' in line for line in r.get_json()['output'])
+    assert 'Track 0' in _titles(), 'a preview must not store'
+
+    r = client.post('/library/update', json={'scope': scope, 'pretend': False})
+    assert r.status_code == 200, (r.status_code, r.get_data())
+    assert _titles() == ['Edited outside', 'Track 1', 'Track 2'], _titles()
+
+    item = importsession.get_library().get_item(ids[2])
+    item.title = 'From the library'
+    item.store()
+    r = client.post('/library/write',
+                    json={'scope': {'ids': [ids[2]]}, 'pretend': False})
+    assert r.status_code == 200, (r.status_code, r.get_data())
+    assert MediaFile(paths[2]).title == 'From the library'
+
+
+def test_update_refuses_a_missing_music_folder():
+    """The unplugged drive: beets itself would drop every track."""
+    client = _client()
+    _library(3)
+    away = TMP / 'unplugged'
+    MUSIC.rename(away)
+    try:
+        for leftover in (None, [], ['.DS_Store']):
+            if leftover is not None:
+                MUSIC.mkdir(exist_ok=True)
+                for name in leftover:
+                    (MUSIC / name).touch()
+            for pretend in (True, False):
+                r = client.post('/library/update', json={'pretend': pretend})
+                assert r.status_code == 400, (r.status_code, r.get_data())
+                assert r.get_json()['code'] == 'update.folder_unavailable'
+                assert len(_titles()) == 3
+    finally:
+        shutil.rmtree(MUSIC, ignore_errors=True)
+        away.rename(MUSIC)
+
+
+def test_update_confirms_many_missing_files():
+    client = _client()
+    few = libops.MAX_UNCONFIRMED_MISSING
+    ids, paths = _library(few + 3)
+    for path in paths[:few + 1]:
+        path.unlink()
+
+    r = client.post('/library/update', json={})
+    assert r.get_json()['missing'] == few + 1
+    assert r.get_json()['needs_confirm'] is True
+    for body in ({}, {'expect_missing': few}, {'expect_missing': True}):
+        r = client.post('/library/update', json={'pretend': False, **body})
+        assert r.status_code == 409, (body, r.status_code, r.get_data())
+        assert r.get_json()['values'] == {'count': few + 1}
+        assert len(_titles()) == few + 3
+
+    r = client.post('/library/update',
+                    json={'pretend': False, 'expect_missing': few + 1})
+    assert r.status_code == 200, (r.status_code, r.get_data())
+    assert len(_titles()) == 2
+
+    # A few deleted files are ordinary housekeeping and need no number...
+    _, paths = _library(3)
+    paths[0].unlink()
+    r = client.post('/library/update', json={'pretend': False})
+    assert r.status_code == 200 and len(_titles()) == 2
+
+    # ...but a number that was sent has to still be true.
+    _, paths = _library(3)
+    paths[0].unlink()
+    r = client.post('/library/update',
+                    json={'pretend': False, 'expect_missing': 0})
+    assert r.status_code == 409 and len(_titles()) == 3
+
+
+def test_files_vanishing_mid_update_are_kept():
+    """A drive pulled between the count and beets' own walk."""
+    client = _client()
+    _, paths = _library(3)
+    real = libops._update_items
+
+    def unplug_then_update(*args):
+        for path in paths:
+            path.rename(path.with_suffix('.gone'))
+        real(*args)
+
+    libops._update_items = unplug_then_update
+    try:
+        r = client.post('/library/update', json={'pretend': False})
+    finally:
+        libops._update_items = real
+    assert r.status_code == 409, (r.status_code, r.get_data())
+    assert r.get_json()['code'] == 'update.files_vanished'
+    assert len(_titles()) == 3
+
+
 def main():
+    # These first: the scope test below replaces libops.remove with a stub.
+    test_remove_for_real()
+    test_update_and_write_for_real()
+    test_update_refuses_a_missing_music_folder()
+    test_update_confirms_many_missing_files()
+    test_files_vanishing_mid_update_are_kept()
     test_scope_query()
     test_ids_become_an_or_query()
     test_preview_and_apply_share_a_scope()
     test_bad_scope_is_a_400()
+    shutil.rmtree(TMP)
     print('ok')
 
 
