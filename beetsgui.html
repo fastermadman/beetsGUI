@@ -945,7 +945,6 @@
           <label class="check-item"><input type="checkbox" class="plugin" value="missing" onchange="buildConfig()"> missing</label>
           <label class="check-item"><input type="checkbox" class="plugin" value="mbsync" checked onchange="buildConfig()"> mbsync <span class="badge badge-rec">recommended</span></label>
           <label class="check-item"><input type="checkbox" class="plugin" value="importfeeds" checked onchange="buildConfig()"> importfeeds <span class="badge badge-rec">recommended</span></label>
-          <label class="check-item"><input type="checkbox" class="plugin" value="dirfields" onchange="buildConfig()"> dirfields</label>
         </div>
       </div>
       <div class="section">
@@ -3343,7 +3342,6 @@ function buildConfig(){
   if(plugins.includes('discogs')){y+='discogs:\n  data_source_mismatch_penalty: 0.5\n';if(discogsMethod==='token'&&discogsToken)y+='  user_token: "'+discogsToken+'"\n';y+='\n';}
   if(plugins.includes('beatport4')){y+='beatport4:\n';if(bp4Method==='userpass'&&bp4User){y+='  username: "'+bp4User+'"\n';if(bp4Pass)y+='  password: "'+bp4Pass+'"\n';}y+='  art: '+(bp4Art?'yes':'no')+'\n  data_source_mismatch_penalty: '+bp4Prio+'\n\n';}
   if(plugins.includes('importfeeds'))y+='importfeeds:\n  formats: m3u_multi\n  dir: ~/Playlister/\n  relative_to: '+dir+'\n\n';
-  if(plugins.includes('dirfields'))y+='dirfields:\n  field: original_folder\n\n';
   y+='autotagger:\n  # Lower value = stricter matching\n  strong_rec_thresh: 0.04\n  # Use --timid flag to confirm only uncertain matches\n';
   document.getElementById('config-out').textContent=y.trimEnd();
 }
