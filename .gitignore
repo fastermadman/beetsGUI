@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 .DS_Store
 *.bak
+
+grid-check.txt
+grid-dump.txt
+gear-check.txt
+gear-log.jsonl
