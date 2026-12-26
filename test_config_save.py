@@ -18,6 +18,7 @@ writes ~/.config/beets.
 Run: ~/.local/pipx/venvs/beets/bin/python test_config_save.py
 """
 import difflib
+import os
 import re
 import subprocess
 import tempfile
@@ -297,7 +298,11 @@ def test_awkward_shapes(tmp):
         ('musicbrainz:\n  user:\nother: 1\n', {'mb_user': 'me'},
          'musicbrainz:\n  user: me\nother: 1\n'),
         ('musicbrainz:\n  user: me\nother: 1\n', {'mb_user': ''},
-         'musicbrainz:\nother: 1\n'),
+         'musicbrainz: {}\nother: 1\n'),
+        ('musicbrainz:  # mine\n  # keep\n  user: me\n', {'mb_user': ''},
+         'musicbrainz: {}  # mine\n  # keep\n'),
+        ('musicbrainz: {user: me}\n', {'mb_user': ''}, 'musicbrainz: {}\n'),
+        ('musicbrainz: {}\n', {'mb_user': 'me'}, 'musicbrainz: {user: me}\n'),
         ('other: 1', {'mb_user': 'me'}, 'other: 1\nmusicbrainz:\n  user: me\n'),
         ('a: 1\r\n', {'mb_user': 'me'},
          'a: 1\r\nmusicbrainz:\r\n  user: me\r\n'),
@@ -307,6 +312,40 @@ def test_awkward_shapes(tmp):
     for old, changes, want in cases:
         new, _ = _save(tmp, old, changes)
         assert new == want, (old, changes, new)
+
+
+def test_compilations_follow_only_a_changed_track_part(tmp):
+    parts = {'artist': '$artist', 'album': '$album', 'track': '$title'}
+    for track, comp, want in [
+            ('$title', '$title', '$title'),                    # unchanged
+            ('$track - $title', '$title', '$title'),           # followed
+            ('$track - $title', '$track - $title', '$track - $title'),
+            ('$track. $title', '$title', '$title')]:           # didn't follow
+        old = (f'paths:\n  default: $albumartist/$album/{track}\n'
+               f'  comp: Compilations/$album/{comp}\n')
+        chosen = {**parts, 'track': '$title'}
+        new, _ = _save(tmp, old, {'paths': chosen})
+        followed = comp == track
+        assert yamlpatch.load(new)['paths']['comp'] == \
+            f"Compilations/$album/{'$title' if followed else want}", new
+    old = ('paths:\n  default: $albumartist/$album/$title\n'
+           '  comp: Compilations/$album/$track. $title\n')
+    new, _ = _save(tmp, old, {'paths': {**parts, 'track': '$title'}})
+    assert 'comp: Compilations/$album/$track. $title\n' in new, new
+
+
+def test_beets_starts_after_a_group_is_emptied(tmp):
+    """`musicbrainz:` with nothing under it stops beets from starting."""
+    (tmp / 'music').mkdir()
+    cfg = tmp / 'config.yaml'
+    old = (f'directory: {tmp}/music\nlibrary: {tmp}/library.db\n'
+           'plugins: [musicbrainz]\nmusicbrainz:\n  user: me\n')
+    new, _ = _save(tmp, old, {'mb_user': ''})
+    cfg.write_text(new)
+    r = subprocess.run([server.find_beet(), 'ls'], capture_output=True,
+                       text=True, timeout=60,
+                       env={**os.environ, 'BEETSDIR': str(tmp)})
+    assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_absent_plugins_keeps_beets_default(tmp):

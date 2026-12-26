@@ -1327,7 +1327,7 @@ function browsePath(fieldId,kind){
     if(!data.ok||!data.path)return;
     const el=document.getElementById(fieldId);
     el.value=data.path;
-    el.dispatchEvent(new Event('input'));
+    el.dispatchEvent(new Event('input',{bubbles:true}));
   });
 }
 function checkiCloud(path){

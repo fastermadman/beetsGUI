@@ -502,11 +502,13 @@ def _plan(data, effective, changes) -> tuple:
         pattern = f"{parts['artist']}/{parts['album']}/{parts['track']}"
         if pattern != paths.get('default'):
             ops.append(('set', ('paths', 'default'), pattern))
-        # Compilations follow the track part, but only if they already did.
-        comp = f"Compilations/$album/{parts['track']}"
-        if paths.get('comp') != comp and paths.get('comp') in [
-                f'Compilations/$album/{t}' for t in PATH_PARTS['track']]:
-            ops.append(('set', ('paths', 'comp'), comp))
+        # Compilations follow a changed track part, but only if they already
+        # used the old one.
+        old = _split_pattern(paths.get('default'))
+        if (old and old['track'] != parts['track']
+                and paths.get('comp') == f"Compilations/$album/{old['track']}"):
+            ops.append(('set', ('paths', 'comp'),
+                        f"Compilations/$album/{parts['track']}"))
 
     if 'exclusions' in changes:
         add, remove = _toggles('exclusions', changes['exclusions'])

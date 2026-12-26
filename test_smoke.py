@@ -377,6 +377,15 @@ def main():
             # An edit after the review takes the Confirm button away.
             page.fill('#mb-user', 'smoke-user-2')
             assert page.locator('#config-confirm-btn').count() == 0
+            # So does picking a path with Browse….
+            page.click('#config-review-btn')
+            page.wait_for_selector('#config-confirm-btn')
+            page.route('**/pick', lambda route: route.fulfill(
+                json={'ok': True, 'path': str(tmp / 'picked.db')}))
+            page.evaluate("() => browsePath('cfg-lib', 'save')")
+            page.wait_for_selector('#config-confirm-btn', state='detached')
+            page.unroute('**/pick')
+            page.fill('#cfg-lib', str(tmp / 'beets' / 'library.db'))
             page.click('#config-review-btn')
             page.click('#config-confirm-btn')
             page.wait_for_selector('#config-save-result >> text=Saved')

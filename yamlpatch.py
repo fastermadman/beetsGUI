@@ -104,9 +104,9 @@ def _expect(data, op):
     if kind == 'set':
         d[key] = _plain(op[2])
     elif kind == 'delete':
+        # A group left empty stays a group: beets won't start on `key:`
+        # with nothing under it where it expects settings.
         d.pop(key, None)
-        if not d and len(path) > 1:
-            parents[-2][path[-2]] = None
     else:
         items = _items(d.get(key), path)
         if kind == 'add_items':
@@ -196,7 +196,7 @@ def _splice(text, op):
     chain, found = _find(root, path) if root is not None else ([], False)
 
     if kind == 'delete':
-        return _delete(text, *chain[-1]) if found else text
+        return _delete(text, chain) if found else text
     if kind == 'set':
         if found:
             return _replace(text, chain[-1][1], chain[-1][2], op[2])
@@ -316,9 +316,22 @@ def _create(text, root, chain, path, value):
                          _block(new, node.value[0][0].start_mark.column))
 
 
-def _delete(text, parent, key, node):
+def _delete(text, chain):
+    """Remove the last key of `chain`, leaving `{}` if its group is emptied."""
+    parent, key, node = chain[-1]
+    refuse = PatchError(f'{key.value} is written in a way beetsGUI cannot '
+                        'remove safely')
     start = _line_start(text, key.start_mark.index)
-    if parent.flow_style or text[start:key.start_mark.index].strip():
-        raise PatchError(f'{key.value} is written in a way beetsGUI cannot '
-                         'remove safely')
-    return text[:start] + text[_line_end(text, _end(text, key, node)):]
+    last = len(parent.value) == 1 and len(chain) > 1
+    if parent.flow_style:
+        first, end = parent.start_mark.index, parent.end_mark.index
+        if not last or '#' in text[first:end]:
+            raise refuse
+        return text[:first] + '{}' + text[end:]
+    if text[start:key.start_mark.index].strip():
+        raise refuse
+    text = text[:start] + text[_line_end(text, _end(text, key, node)):]
+    if last:
+        colon = text.index(':', chain[-2][1].end_mark.index) + 1
+        text = text[:colon] + ' {}' + text[colon:]
+    return text
