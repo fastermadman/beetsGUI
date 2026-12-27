@@ -8,7 +8,21 @@ for the full reasoning, not this file.
 
 Local web app for [beets](https://beets.io) as a Safari Web App on macOS.
 `server.py` (Flask, port 1612) + `beetsgui.html` (single file, no build
-step, no npm). Never assume a build/bundle step exists — there isn't one.
+step, no npm).
+
+**The new app in `ui/` does have a build step** (Preact, signals, strict
+TypeScript, Vite; #237). It is served at `/next/` from `ui/dist`, which is not
+committed. `beetsgui.html` still has none. Start both with `scripts/start.sh`.
+Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
+
+- `npm --prefix ui run check`: tokens, types, shared definitions, texts. Each
+  fails with one line that says what to do. `test_parts.py` checks the Parts
+  page (contrast and overflow, both themes, longer words) on the built page.
+- Raw values live in `ui/src/tokens.css`, parts in `ui/src/parts/` (each one on
+  the Parts page), texts in `ui/src/texts/en.json`.
+- **After changing a Python `MESSAGES` list or a schema in `contracts/`, run
+  `npm --prefix ui run gen`** and commit the result.
+- `test_contracts.py` also needs `jsonschema` (`pipx inject beets jsonschema`).
 
 ## Design docs are the source of truth (`docs/design/`)
 
@@ -201,7 +215,7 @@ loader, on a fresh object (not the global `config`, which jobs mutate). No
 
 ## Testing
 
-12 suites, all `test_*.py` at repo root, each runnable standalone:
+The suites are all the `test_*.py` at repo root, each runnable standalone:
 `~/.local/pipx/venvs/beets/bin/python test_<name>.py`. Most need `ffmpeg`
 on PATH; check your beets/Python version matches CI's pin first (see
 above). `test_smoke.py` drives a real headless Chromium via Playwright —
@@ -210,9 +224,9 @@ than the HTTP API, and it has already caught a bug (a format preset
 referencing a field that doesn't exist) that every API-level test missed.
 If you touch UI behavior, extend this one, not just the API-level tests.
 
-All 12 run in CI (`.github/workflows/test.yml`, since #85/#86) — cheapest/
+All run in CI (`.github/workflows/test.yml`, since #85/#86) — cheapest/
 most self-contained first, `test_smoke.py` last (real browser + real
-import + real server, by far the slowest). If you add a 13th `test_*.py`,
+import + real server, by far the slowest). If you add a new `test_*.py`,
 add its step to that workflow too, or it silently won't gate merges.
 
 No `fd` or `xld` dependency — both were removed from what the app actually

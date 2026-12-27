@@ -1,0 +1,25 @@
+/* One class per Camelot key. The colours are tokens. */
+.key-1a { background: var(--key-1a); }
+.key-1b { background: var(--key-1b); }
+.key-2a { background: var(--key-2a); }
+.key-2b { background: var(--key-2b); }
+.key-3a { background: var(--key-3a); }
+.key-3b { background: var(--key-3b); }
+.key-4a { background: var(--key-4a); }
+.key-4b { background: var(--key-4b); }
+.key-5a { background: var(--key-5a); }
+.key-5b { background: var(--key-5b); }
+.key-6a { background: var(--key-6a); }
+.key-6b { background: var(--key-6b); }
+.key-7a { background: var(--key-7a); }
+.key-7b { background: var(--key-7b); }
+.key-8a { background: var(--key-8a); }
+.key-8b { background: var(--key-8b); }
+.key-9a { background: var(--key-9a); }
+.key-9b { background: var(--key-9b); }
+.key-10a { background: var(--key-10a); }
+.key-10b { background: var(--key-10b); }
+.key-11a { background: var(--key-11a); }
+.key-11b { background: var(--key-11b); }
+.key-12a { background: var(--key-12a); }
+.key-12b { background: var(--key-12b); }
