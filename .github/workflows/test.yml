@@ -95,6 +95,9 @@ jobs:
       - name: Run test_importsession.py
         run: python test_importsession.py
 
+      - name: Run test_parked.py
+        run: python test_parked.py
+
       - name: Run test_fingerprint.py
         run: python test_fingerprint.py
 
