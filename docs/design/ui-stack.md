@@ -4,6 +4,8 @@ language: en
 issues: [150, 139, 140]
 ---
 
+> **Changed 2026-12-27 by [build-plan.md](build-plan.md):** Preact, signals, TypeScript and Vite are chosen. No Tailwind and no wavesurfer.js. Rust is used for the engine and waveforms.
+
 > **Draft recommendation, not approved.** Written 2026-11-26. Versions were read from the npm registry that day; nothing below was run in a spike, so every "works via compat" claim is unverified until a PR proves it. Index: [README.md](README.md).
 
 # UI stack and Rust fit

@@ -1,10 +1,11 @@
 ---
-status: draft
+status: approved
+approved: 2026-12-27
 language: en
 issues: [233, 139, 140, 142, 144, 146, 147, 184, 153, 154, 168, 171, 213, 214, 215]
 ---
 
-> **Draft, waiting for FasterMadman.** Chosen by the user on 2026-12-27: direction "One line", key colours as a setting with track counts, sound bars for comparing candidates, word pads, icons for words instead of emoji. Everything else here is a proposal. Design only, no app code. Index: [README.md](README.md).
+> **Approved by FasterMadman on 2026-12-27,** including key colours as the one exception to "colour means sound" (a setting, off at first, built from the start), black as "what you decided" in the light theme, and Preferences as a screen. Where the build order or the changes to issues below differ from [build-plan.md](build-plan.md), the plan wins. Design only, no app code. Index: [README.md](README.md).
 
 # How Segue looks and feels
 
