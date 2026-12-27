@@ -52,7 +52,10 @@ export function PartsPage() {
       <Part name="KeyLabel">
         <KeyLabel code="8A" />
         <KeyLabel code={null} />
-        {KEYS.map((code) => <KeyLabel key={code} code={code} coloured />)}
+        {/* Relative keys share a number: minor (A) above its major (B). */}
+        <div class="pairs">
+          {KEYS.map((code) => <KeyLabel key={code} code={code} coloured />)}
+        </div>
       </Part>
     </main>
   )
