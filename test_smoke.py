@@ -420,6 +420,21 @@ def main():
                 'ifempty': True}
             config.write_text(saved)
 
+            # Excluded folders: an old `import: ignore:` is called out, one
+            # click ticks them, and the save writes the key beets reads.
+            saved = config.read_text()
+            config.write_text(saved + 'import:\n  ignore: [Stems]\n')
+            page.evaluate("() => loadConfigForm()")
+            page.click('#config-tick-unused')
+            page.click('#config-review-btn')
+            page.click('#config-confirm-btn')
+            page.wait_for_selector('#config-save-result >> text=Saved')
+            assert yaml.safe_load(config.read_text())['ignore'][-1] == 'Stems'
+            page.wait_for_function(
+                "() => document.getElementById('import-exclusions')"
+                ".textContent === 'Stems'")
+            config.write_text(saved)
+
             # Update from files (#189): the previewed number of missing files
             # goes back to the server, and many of them need a yes first.
             update = page.evaluate('''async () => {
