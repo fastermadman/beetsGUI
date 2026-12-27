@@ -54,11 +54,17 @@ jobs:
       - name: Run test_libops.py
         run: python test_libops.py
 
+      - name: Run test_mixscore.py
+        run: python test_mixscore.py
+
       - name: Run test_config_path.py
         run: python test_config_path.py
 
       - name: Run test_config_save.py
         run: python test_config_save.py
+
+      - name: Run test_checks.py
+        run: python test_checks.py
 
       - name: Run test_seguedb.py
         run: python test_seguedb.py
@@ -69,6 +75,9 @@ jobs:
       - name: Run test_filter.py
         run: python test_filter.py
 
+      - name: Run test_albums.py
+        run: python test_albums.py
+
       - name: Run test_queue.py
         run: python test_queue.py
 
@@ -77,6 +86,9 @@ jobs:
 
       - name: Run test_pick.py
         run: python test_pick.py
+
+      - name: Run test_atlas.py
+        run: python test_atlas.py
 
       - name: Run test_traktor.py
         run: python test_traktor.py
@@ -93,6 +105,9 @@ jobs:
       - name: Run test_importsession.py
         run: python test_importsession.py
 
+      - name: Run test_parked.py
+        run: python test_parked.py
+
       - name: Run test_fingerprint.py
         run: python test_fingerprint.py
 
@@ -104,6 +119,10 @@ jobs:
 
       - name: Run test_usb_mirror.py
         run: python test_usb_mirror.py
+
+      # Fetches and builds three stretchers from GitHub at fixed commits (#209).
+      - name: Run test_keylock.py
+        run: python test_keylock.py
 
       - name: Run test_smoke.py
         run: python test_smoke.py

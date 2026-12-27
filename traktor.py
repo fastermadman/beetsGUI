@@ -44,7 +44,9 @@ import xml.etree.ElementTree as ET
 
 import jobs
 
-STATE_VERSION = 1
+# Bump when track_key() changes: saved rows are filed under their keys, and
+# rows merged by an old rule cannot be split again, so only a new scan helps.
+STATE_VERSION = 2
 
 # Extensions worth opening. `.m3u8` is the same format, UTF-8 by definition.
 _SUFFIXES = ('.nml', '.m3u', '.m3u8')
@@ -72,16 +74,47 @@ _LABEL_RE = re.compile(r'\s*\[[^\]]*\]\s*$')
 # a track from itself. Every *other* parenthetical is kept — '(Satori Remix)'
 # is a different record and merging it would be a real error.
 _ORIGINAL_RE = re.compile(r'\s*\((?:original(?:\s+mix)?)\)\s*$', re.I)
-_NONALNUM_RE = re.compile(r'[^a-z0-9]+')
+
+# How letters fold, so that two ways of writing a name meet:
+#   accents    drop from Latin and Greek letters (Björk = Bjork, å = a), and
+#              ё = е. Elsewhere the mark makes a different letter: й, が, पा.
+#   æ œ ß      are written out: ae, oe, ss (ß by casefold).
+#   ø          stays ø in the key, because people type both 'o' and 'oe'. It
+#              matches either (see spellings), while 'Pot' and 'Poet' stay
+#              two tracks.
+_LIGATURES = str.maketrans({'æ': 'ae', 'œ': 'oe'})
 
 
 def _fold(s):
-    """Case/accent/punctuation-insensitive form. NFKD because the collection
-    is Danish and German — 'siebdrück', 'Brombär', 'luçïd' must match their
-    beets counterparts however either side happened to encode them."""
-    s = unicodedata.normalize('NFKD', s or '')
-    s = ''.join(c for c in s if not unicodedata.combining(c))
-    return s.lower().strip()
+    """Case- and accent-insensitive form, by the rules above. NFKD so that
+    both sides match however they happened to encode a letter."""
+    out, base, script = [], '', ''
+    for c in unicodedata.normalize('NFKD', s or ''):
+        if unicodedata.combining(c):
+            if script in ('LATIN', 'GREEK') or (c == '\u0308' and base in 'еЕ'):
+                continue
+        else:
+            base, script = c, unicodedata.name(c, '').split(' ')[0]
+        out.append(c)
+    s = unicodedata.normalize('NFC', ''.join(out))
+    return s.casefold().translate(_LIGATURES).strip()
+
+
+def _words(s):
+    """Letters and digits of every script, one space between words. Marks
+    (vowel signs) count only as part of a letter, so an emoji's invisible
+    variation selector is not a name."""
+    out, in_word = [], False
+    for c in s:
+        kind = unicodedata.category(c)[0]
+        in_word = kind in 'LN' or (kind == 'M' and in_word)
+        out.append(c if in_word else ' ')
+    return ' '.join(''.join(out).split())
+
+
+def spellings(s):
+    """The other ways a folded name or key containing 'ø' gets typed."""
+    return (s.replace('ø', 'o'), s.replace('ø', 'oe')) if 'ø' in s else ()
 
 
 def norm_title(title):
@@ -94,30 +127,41 @@ def norm_title(title):
         t = _ORIGINAL_RE.sub('', t)
         if t == before:
             break
-    return _NONALNUM_RE.sub(' ', t).strip()
+    return _words(t)
 
 
 def norm_artist(artist):
-    return _NONALNUM_RE.sub(' ', _fold(artist)).strip()
+    return _words(_fold(artist))
 
 
 def collapse(s):
     """Separator-free form, for linking a title-only row to a full one."""
-    return _NONALNUM_RE.sub('', _fold(s))
+    return _words(_fold(s)).replace(' ', '')
 
 
-def track_key(artist, title):
+def _joined(artist, title):
+    """collapse() of artist + title, or None without a usable title: the
+    artist alone must never stand in for a track."""
+    t = collapse(title)
+    return (collapse(artist) or _fold(artist)) + t if t else None
+
+
+def track_key(artist, title, filename=''):
     """Identity for a track. Returns (key, artist_known).
 
-    Two namespaces that can never collide: a row whose artist Traktor
+    Separate namespaces that can never collide: a row whose artist Traktor
     actually recorded is not the same claim as a row where we only have a
     title, and the UI has to be able to tell them apart.
     """
     nt = norm_title(title)
-    na = norm_artist(artist)
-    if na and nt:
+    # A name made of symbols only ('!!!') is still a name.
+    na = norm_artist(artist) or _fold(artist)
+    if not nt:
+        # Nothing left to compare, so only the very same file may match.
+        return f'F\x00{na}\x00{_fold(title)}\x00{filename}', bool(na)
+    if na:
         return f'A\x00{na}\x00{nt}', True
-    return f'T\x00{nt or collapse(title)}', False
+    return f'T\x00{nt}', False
 
 
 # ── iCloud ────────────────────────────────────────────────────────────────
@@ -204,7 +248,8 @@ def _entry_records(collection_el):
             continue
         info = e.find('INFO')
         loc = e.find('LOCATION')
-        key, known = track_key(artist, title)
+        basename = (loc.get('FILE') or '').lower() if loc is not None else ''
+        key, known = track_key(artist, title, basename)
         try:
             play = int((info.get('PLAYCOUNT') if info is not None else 0) or 0)
         except (TypeError, ValueError):
@@ -221,8 +266,7 @@ def _entry_records(collection_el):
             'play_count': play,
             'rating': rank,
             'last_played': (info.get('LAST_PLAYED') if info is not None else None),
-            'basename': ((loc.get('FILE') or '').lower()
-                         if loc is not None else ''),
+            'basename': basename,
         })
     return out
 
@@ -340,6 +384,17 @@ def _absorb_track(target, other):
         target[f] |= other[f]
 
 
+def link_spellings(tracks, index):
+    """Merge 'Rod' and 'Roed' rows into the 'Rød' row, when there is one."""
+    for key in [k for k in tracks if k[0] in 'AT' and 'ø' in k]:
+        for other in spellings(key):
+            if other in tracks:
+                _absorb_track(tracks[key], tracks.pop(other))
+                for name, owner in index.items():
+                    if owner == other:
+                        index[name] = key
+
+
 def link_title_only(tracks):
     """Merge each title-only row into a full row whose artist+title collapses
     to the same characters — `'Discoshaman - Making A Cyborg Edit'` is the
@@ -352,11 +407,15 @@ def link_title_only(tracks):
     """
     full = {}
     for key, t in tracks.items():
-        if t['artist_known']:
-            full.setdefault(collapse(t['artist'] + t['title']), key)
+        joined = _joined(t['artist'], t['title']) if t['artist_known'] else None
+        if joined:
+            for name in (joined, *spellings(joined)):
+                full.setdefault(name, key)
     merged = 0
     for key in [k for k, t in tracks.items() if not t['artist_known']]:
-        target = full.get(collapse(tracks[key]['title']))
+        name = collapse(tracks[key]['title'])
+        target = next((full[n] for n in (name, *spellings(name)) if n in full),
+                      None)
         if target and target != key:
             _absorb_track(tracks[target], tracks.pop(key))
             merged += 1
@@ -490,6 +549,7 @@ def scan(roots, state=None, job=None, reset=False):
             else:
                 unresolved += 1
 
+    link_spellings(tracks, index)
     linked = link_title_only(tracks)
     # Every figure here describes the whole list, not just this run — they are
     # shown to the owner as caveats on the data, and an incremental re-scan
@@ -528,6 +588,16 @@ def load_state(path):
     return state
 
 
+def is_outdated(path):
+    """True if the saved list was built with other keys (see STATE_VERSION)."""
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            version = json.load(f).get('version')
+    except (OSError, ValueError, AttributeError):
+        return False
+    return version != STATE_VERSION
+
+
 def save_state(state, path):
     out = dict(state)
     out['tracks'] = {
@@ -563,21 +633,28 @@ def annotate_library(tracks, db_path):
         for artist, title in con.execute(
                 'SELECT DISTINCT artist, title FROM items'):
             key, known = track_key(artist or '', title or '')
-            if known:
-                full.add(key)
-                full.add(collapse((artist or '') + (title or '')))
-            titles.add(norm_title(title or ''))
+            joined = _joined(artist or '', title or '')
+            if known and joined:
+                for name in (key, joined):
+                    full.update((name, *spellings(name)))
+            nt = norm_title(title or '')
+            if nt:
+                titles.update((nt, *spellings(nt)))
     finally:
         con.close()
+
+    def found(name, names):
+        return bool(name) and any(n in names
+                                  for n in (name, *spellings(name)))
 
     for track in tracks.values():
         if track['artist_known']:
             key, _ = track_key(track['artist'], track['title'])
-            hit = (key in full
-                   or collapse(track['artist'] + track['title']) in full)
+            hit = (found(key, full)
+                   or found(_joined(track['artist'], track['title']), full))
             track['library_match'] = 'exact' if hit else None
         else:
-            hit = norm_title(track['title']) in titles
+            hit = found(norm_title(track['title']), titles)
             track['library_match'] = 'title-only' if hit else None
 
 
@@ -661,6 +738,10 @@ def _run(job):
                  reset=bool(job.meta.get('reset')))
     if job.meta.get('db_path'):
         annotate_library(state['tracks'], job.meta['db_path'])
+    if is_outdated(path):
+        # The new scan may not reach every folder the old list was built
+        # from (an unplugged drive), so keep the old file beside it.
+        os.replace(path, path.replace('.json', '.v1.json'))
     save_state(state, path)
     job.result.update(state.get('stats', {}))
 

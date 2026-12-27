@@ -6,6 +6,8 @@ issues: [140, 141, 150, 142, 144, 153]
 source-artifact: https://claude.ai/artifact/LeWHJxFkXH9JLENe5akRZ8
 ---
 
+> **Changed 2026-12-27 by [build-plan.md](build-plan.md):** the new app is built beside today's page, which moves to `/old`. The split, the legacy bridge, the facades and the four PR slices no longer apply. Preact replaces the hand-written `dom.js`, `actions.js` and `bus.js`. The places, hash routes, views that stay alive, macOS 13 and the first launch on Add music stand.
+
 > **Source of truth** for the #140 app shell (router, view contract, legacy coexistence, native drop).
 > If code and this document disagree, fix one of them in the same PR. Index: [README.md](README.md).
 >
@@ -16,6 +18,7 @@ source-artifact: https://claude.ai/artifact/LeWHJxFkXH9JLENe5akRZ8
 >
 > **Also settled by the plan:** hash router with lazy `import()` per route; view contract `mount(el, ctx)` with cleanup via `ctx.signal`; legacy `.content` stays unmoved as the "legacy host"; `legacy-bridge.js` is the only file touching legacy globals; no store; `/ui/` sent with `Cache-Control: no-cache`; four PR slices.
 > **Open check:** on the Mac, a pywebview handler bound on a parent element must get `pywebviewFullPath` for drops on children (PR 4 of #140).
+> **Look:** [look.md](look.md) (draft, #233) proposes other fonts, tokens and sidebar content than this page. Once approved, it wins on looks.
 > **Assumes** #138 and #139 have landed. Nothing in this document is built yet.
 > **Figures:** the shell-layout figure exists only in the original document (see `source-artifact`).
 

@@ -558,6 +558,11 @@ def test_server_matches_the_library_at_startup():
 
     beet_import()
     config = (beetsdir / 'config.yaml').read_bytes()
+
+    def audio():     # the app's first start must not change a single audio file
+        return {p.name: p.read_bytes() for p in music.iterdir()}
+
+    files = audio()
     proc = start_server(beetsdir)
     try:
         for _ in range(100):
@@ -566,9 +571,10 @@ def test_server_matches_the_library_at_startup():
             time.sleep(.1)
     finally:
         stop_server(proc)
+    assert audio() == files, 'starting the server changed an audio file'
     before = uids()
     assert len(set(before.values())) == 2, before
-    assert (base / 'appdata' / 'segue.db').exists()
+    assert (beetsdir / 'support' / 'segue.db').exists()
     assert (beetsdir / 'config.yaml').read_bytes() == config
     # beets carries the id over to whatever is at the path now.
     shutil.copyfile(TMP / 'pool' / 'japanese.flac', music / 'radio.flac')

@@ -128,21 +128,51 @@ shared across every job type, not import-specific — the route names don't
 say "import" despite older docs (including README, before this session)
 sometimes calling them that.
 
-## `get_config_path()`/`get_library_db_path()`/`get_library_directory()` cache only on success (#12)
+Two additions from #141. A job with `short = True` (carrying out one parked
+answer) makes a newly started job wait behind it instead of being refused.
+`jobs.when_idle(hook)` runs a hook when the slot is free and nobody is in line;
+work that must not be refused is stored first and started from there.
 
-beets >= 2.13 can run a one-time schema migration as a side effect of *any*
-`beet` invocation against a library that hasn't been opened this way before
-— including a brand-new one, so this fires on every fresh beetsGUI install's
-first request. It prints `Created database backup at: ...` lines to
-**stdout**, ahead of the path `beet config --path` actually returns. These
-three functions are `@functools.lru_cache`d for the process's life (avoids
-a ~700ms `beet` subprocess per request) — if you ever touch them, the
-non-negotiable invariant is that a *failed* resolution must never be
-cached, only a genuinely successful one, or one noisy first call
-permanently misdirects every `/library`-family read to `~/.config/beets` —
-the user's real library — for the rest of the server's life, silently
-(`ok: true`, empty results, no error). See `test_config_path.py` for the
-mocked reproduction; it doesn't depend on real migration timing.
+## The import ledger (`parked.py`, #141)
+
+Every import, in every mode, writes down each audio file it finds *before* beets
+reads it, and gives it exactly one outcome: imported, parked, skipped or failed.
+The summary at the end is a check, not a tally. Things that break it silently:
+
+- **Order.** Store the parked album first, then return beets' "skip". Never the
+  other way round.
+- **A new way for an album to leave the pipeline** needs a `settle(...)` call, or
+  it ends as `import.failed.unaccounted`.
+- **Reasons are codes with values**, never sentences. The English is in
+  `parked.MESSAGES`; `test_parked.py` fails on a code without a text.
+- **Import options** are set inside `_import_options()`, which takes all of them
+  back. Assigning `config['import'][...]` outside it leaks into the next import.
+- **"Remove" and "merge" on a duplicate:** beets searches for the duplicates
+  again and acts on every hit. `_real_duplicates()` limits it to the ones shown.
+- **Tests must set `BEETSGUI_SUPPORT_DIR`** when they start a server (the
+  `start_server()` harness does), or they write to the user's real app data.
+
+Resolving a parked album uses the stored files and the stored candidate. It never
+walks the folder again and never looks the candidate up again.
+
+## The library is asked of beets in-process, with no fallback (#12, #193)
+
+`beetspaths.py` reads config, `library:` and `directory:` with beets' own
+loader, on a fresh object (not the global `config`, which jobs mutate). No
+`beet` subprocess: a packaged app has none. Invariants:
+
+- **Never answer with a guessed library.** If it can't be read, raise
+  `beetspaths.ConfigError` (500 with `code`/`values` for translation;
+  `/status` carries it as `config_error`). Showing another library without
+  an error is the worst way to fail.
+- **Only a successful answer is cached** (`lru_cache` skips exceptions).
+  `/config/save` clears the cache.
+- **Stricter than beets on `include:`** — beets warns about an unreadable
+  include and carries on with its default library. Here it's an error, and
+  `importsession.get_library()` opens the library from the same strict read,
+  not from the global `config`.
+- `get_config_path()` is always `config.yaml` (which need not exist yet),
+  never an included file, and works when the YAML is broken.
 
 ## Traps that already bit once here
 
@@ -158,16 +188,10 @@ mocked reproduction; it doesn't depend on real migration timing.
   bug to `master` for about 20 minutes before CI caught it.
 - `find_beet()` in `server.py` checks hardcoded macOS/Homebrew/pipx paths
   first, falling back to a `which beet` subprocess call only if none of
-  them exist. That fallback is dead weight on a dev Mac (one of the
-  hardcoded paths always exists) but is exactly what runs on a bare Ubuntu
-  CI box. If you mock `subprocess.run` broadly in a test that goes through
-  `find_beet()` (directly or via `get_config_path()`), that fallback call
-  silently consumes one of your staged mock responses on CI while never
-  running at all locally — a test can pass on every dev machine and still
-  fail in CI for a reason that has nothing to do with the thing being
-  tested (`test_config_path.py`'s own history). Patch `server.find_beet`
-  directly in tests that mock `subprocess.run` near it, don't rely on
-  local PATH/candidate-file layout to keep the mock call count predictable.
+  them exist. That fallback is dead weight on a dev Mac but is exactly what
+  runs on a bare Ubuntu CI box. If you mock `subprocess.run` broadly in a
+  test that goes through `find_beet()`, that call silently consumes one of
+  your staged mock responses on CI only. Patch `server.find_beet` directly.
 - A CI failure's traceback and your own `print(..., flush=True)` debug
   lines can appear **out of chronological order** in `gh run view --log` —
   stdout and stderr are two different streams that the log collector

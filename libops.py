@@ -9,6 +9,7 @@ was needed. `remove_items` doesn't have a pretend mode (only an interactive
 confirm), so remove gets its own preview step here instead; same for
 modify, which beets only exposes via its interactive `modify_items`.
 """
+import inspect
 import io
 import os
 import re
@@ -18,15 +19,15 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from platform import python_version
+from types import SimpleNamespace
 
-import beets
 from beets import library, plugins
 from beets.dbcore.query import OrQuery, PathQuery
 from beets.ui import UserError
 from beets.ui.commands.remove import remove_items as _remove_items
 from beets.ui.commands.update import update_items as _update_items
 from beets.ui.commands.write import write_items as _write_items
-from beets.util import displayable_path
+from beets.util import displayable_path, syspath
 from beets.util.deprecation import maybe_replace_legacy_field
 from beets.util.units import human_bytes, human_seconds
 
@@ -81,6 +82,28 @@ _ANSI = re.compile(r'\x1b\[[0-9;]*m')
 # modify` allows all three, but there the user typed the field name; here it
 # arrives in a JSON body behind a free-text input.
 PROTECTED_FIELDS = {'path', 'id', 'album_id'}
+
+# English text per message code; #184 gathers these into one catalogue.
+MESSAGES = {
+    'update.folder_unavailable': (
+        'The music folder {path} is missing or empty. Connect the drive and '
+        'try again. Nothing was changed.'),
+    'update.confirm_missing': (
+        '{count} tracks have missing files and would be removed from the '
+        'library. Preview again and confirm that number to go ahead.'),
+    'update.files_vanished': (
+        'Files disappeared during the update, so it stopped before removing '
+        'them. Check that the drive is connected and preview again.'),
+}
+
+
+class MessageError(UserError):
+    """A refusal the interface can translate: a message code plus values."""
+
+    def __init__(self, code, **values):
+        super().__init__(MESSAGES[code].format(**values))
+        self.code = code
+        self.values = values
 
 
 def split_query(query):
@@ -211,13 +234,56 @@ def apply_modify(field, value, query):
 # ── update / write ──────────────────────────────────────────────────────
 # Both beets internals already take a `pretend` flag — reused directly.
 
-def update(query, pretend):
+# How many tracks an update may drop for having no file before the caller has
+# to say the number back. A half-available drive looks like mass deletion.
+MAX_UNCONFIRMED_MISSING = 5
+
+
+def _require_music_folder(lib):
+    """beets drops every track whose file is gone, and the check that stops an
+    unplugged drive emptying the library lives in its CLI wrapper, not in
+    update_items(). Hidden files don't count: a leftover .DS_Store is empty."""
+    try:
+        with os.scandir(syspath(lib.directory)) as entries:
+            if any(not os.fsdecode(e.name).startswith('.') for e in entries):
+                return
+    except OSError:
+        pass
+    raise MessageError('update.folder_unavailable',
+                       path=displayable_path(lib.directory))
+
+
+def _refuse_removal(*args, **kwargs):
+    raise MessageError('update.files_vanished')
+
+
+def update(query, pretend, expect_missing=None):
     """Resync the library from what's actually on disk: catches files
     edited or moved outside this app (Traktor, Swinsian, Finder). Returns
-    the printed diff lines (deleted files, changed fields)."""
+    the printed diff lines (deleted files, changed fields) and the number of
+    tracks whose file is missing.
+
+    `expect_missing` is that number as the caller previewed it, required to
+    drop more than MAX_UNCONFIRMED_MISSING tracks and, when sent, to match."""
     lib = get_library()
-    return _capture(_update_items, lib, split_query(query), False, False,
-                     pretend, None)
+    _require_music_folder(lib)
+    items = list(lib.items(split_query(query)))
+    # The same test update_items() uses to decide a file was deleted.
+    missing = {i.id for i in items
+               if not i.path or not os.path.exists(syspath(i.path))}
+    if not pretend:
+        count = len(missing)
+        if count != expect_missing and (
+                expect_missing is not None or count > MAX_UNCONFIRMED_MISSING):
+            raise MessageError('update.confirm_missing', count=count)
+        # update_items() looks at the disk again as it goes, so a drive pulled
+        # mid-run would get past the count above. Only the tracks counted
+        # there may be removed.
+        for item in items:
+            if item.id not in missing:
+                object.__setattr__(item, 'remove', _refuse_removal)
+    output = _capture(_update_items, lib, items, False, pretend, None)
+    return output, len(missing)
 
 
 def write(query, pretend):
@@ -225,7 +291,8 @@ def write(query, pretend):
     update(). Returns the printed diff lines (tags that would be/were
     written)."""
     lib = get_library()
-    return _capture(_write_items, lib, split_query(query), pretend, False)
+    return _capture(_write_items, lib, split_query(query), pretend, False,
+                    *limit_arg(_write_items))
 
 
 # ── info ─────────────────────────────────────────────────────────────────
@@ -380,7 +447,7 @@ def playlist_item_ids(playlist_dir, names):
     absolute as-is, otherwise relative to the library directory.
     """
     lib = get_library()
-    library_dir = beets.config['directory'].as_filename()
+    library_dir = os.fsdecode(lib.directory)
     ids = set()
     for name in names:
         m3u = Path(os.path.expanduser(playlist_dir)) / f'{name}.m3u'
@@ -406,6 +473,12 @@ def preview_remove(query):
     return [{'id': i.id, 'label': str(i), 'path': displayable_path(i.path)} for i in items]
 
 
+def limit_arg(func):
+    """beets 2.15 gave some of its functions a required trailing `limit`
+    argument; older ones refuse it. No limit is what we want either way."""
+    return (None,) if 'limit' in inspect.signature(func).parameters else ()
+
+
 def remove(query, delete_files):
     """Remove matching items. force=True: the web UI's preview step already
     is the confirmation, so beets' own interactive re-confirmation is
@@ -415,4 +488,5 @@ def remove(query, delete_files):
     query=f'length:..{seconds}' — no separate endpoint needed, beets'
     query language already expresses it exactly."""
     lib = get_library()
-    _remove_items(lib, split_query(query), False, delete_files, True)
+    _remove_items(lib, split_query(query), SimpleNamespace(
+        album=False, delete=delete_files, force=True, limit=None))

@@ -3,3 +3,10 @@ __pycache__/
 .DS_Store
 *.bak
 engine/target/
+
+grid-check.txt
+grid-dump.txt
+gear-check.txt
+gear-log.jsonl
+
+tools/keylock-test/.work/
