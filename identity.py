@@ -35,10 +35,11 @@ import unicodedata
 import uuid
 from collections import Counter, namedtuple
 
-from beets import config, library
+from beets import library
 from beets.dbcore import types
 
 import audiosig
+import beetspaths
 import jobs
 import seguedb
 from importsession import get_library
@@ -615,8 +616,7 @@ def start(before=lambda: None):
     """Start the background thread and ask for the first run.
 
     `before` runs first, on the thread. The server passes the function that
-    starts its first `beet` process: beets may migrate the library then, and
-    two processes should not do that at once.
+    says where the library is, so an unreadable config stops the run.
     """
     def work():
         while True:
@@ -626,7 +626,7 @@ def start(before=lambda: None):
                 before()
                 # The library get_library() would open. Not there yet on a
                 # first start, and it isn't for us to create it.
-                if not os.path.exists(config['library'].as_filename()):
+                if not os.path.exists(beetspaths.read_key('library')):
                     continue
                 _wait_for_jobs()
                 lib = get_library()
