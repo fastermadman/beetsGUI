@@ -5,6 +5,8 @@ language: en
 issues: [207, 160, 175, 182, 164, 156, 166, 172, 174]
 ---
 
+> **Changed 2026-12-27 by [build-plan.md](build-plan.md):** the build order (section 6) is replaced. Signalsmith is the first stretcher. JUCE is tried before vst3-host for plugins. The X1 mk3 may not send SHIFT, so REV is held instead. Key colours may be shown as a setting.
+
 > **Direction approved 2026-12-26** by FasterMadman: the Rust engine, `sets.db`, AGPL, and folding in #207 and #175. Grids and time signatures, the plugin plan and "Older ideas, kept" were added from the same answer and have not been read by FasterMadman yet. Design only: no app code, no issue opened or changed, no other design edited. Track names in the drawings are invented. Index: [README.md](README.md).
 
 # Segue: one design for finding, mixing and playing
@@ -301,7 +303,7 @@ A MacBook Air M4 with 16 GB.
 - **The dial is the signature.** It sits in Explore and Play, and is what your encoder turns.
 - **Few frames, large type, one filled button per group.** Readable at arm's length in the dark.
 
-Drawings: [screens.html](segue/screens.html). Text needs room for words 40 % longer (#184).
+Worked out for every screen in [look.md](look.md) (draft, #233), which adds a light theme and one exception for key colours. Drawings: [screens.html](segue/screens.html). Text needs room for words 40 % longer (#184).
 
 ## What Altitude, Depth and Range changed
 

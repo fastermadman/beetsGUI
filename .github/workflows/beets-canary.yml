@@ -12,7 +12,9 @@ on:
   workflow_dispatch:        # manual "run it now" from the Actions tab
 
 jobs:
-  test_importsession_latest_beets:
+  # Every suite: the 2.15 breakage was in Remove and Write, which a three-suite
+  # canary never ran.
+  tests_latest_beets:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,17 +23,25 @@ jobs:
         with:
           python-version: '3.12'
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Install dependencies (latest beets, unpinned)
-        run: pip install beets flask
+        run: pip install beets flask playwright pyacoustid
 
-      - name: Run test_importsession.py
-        run: python test_importsession.py
+      - name: Install Playwright's Chromium
+        run: playwright install --with-deps chromium
 
-      - name: Run test_transcode.py
-        run: python test_transcode.py
-
-      - name: Run test_jobs.py
-        run: python test_jobs.py
+      - name: Run every test_*.py
+        run: |
+          failed=
+          for t in test_*.py; do
+            echo "::group::$t"
+            python "$t" || failed="$failed $t"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "Failed:$failed"; exit 1; fi

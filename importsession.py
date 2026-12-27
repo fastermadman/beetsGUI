@@ -14,9 +14,17 @@ Only one import runs at a time — the beets `config` object and the resume
 state in `~/.config/beets/state.pickle` are process-global. That limit is
 enforced in `jobs.py`, and it is shared with the other background jobs
 (cover art, convert), which mutate those same globals.
+
+In `auto` mode nobody is asked while the import runs (#141). What is certain
+goes through, the rest is parked in the ledger (parked.py) and answered later,
+one album at a time, by `ResolveSession`. Every mode keeps the ledger, so
+every import ends with the same summary: what was found and what became of it.
 """
+import contextlib
+import fnmatch
 import os
 import queue
+import shutil
 import threading
 import uuid
 
@@ -31,7 +39,9 @@ try:
 except ImportError:
     DuplicateAction = None                        # beets < 2.13
 from beets.importer import Action, ImportAbortError, ImportSession
-from beets.util import displayable_path, get_most_common_tags
+from beets.dbcore.query import PathQuery
+from beets.library import Item, ReadError
+from beets.util import MoveOperation, displayable_path, get_most_common_tags
 
 # Local-only fingerprint comparison (#90) — acoustid.compare_fingerprints()
 # never touches the network, unlike the AcoustID *lookup* the chroma
@@ -46,6 +56,7 @@ except ImportError:
     chroma = None
 
 import jobs
+import parked
 import settings
 
 _dedup_log = beets_logging.getLogger('beetsgui.dedup')
@@ -54,8 +65,9 @@ _dedup_log = beets_logging.getLogger('beetsgui.dedup')
 # cannot pin an importer thread forever.
 DECISION_TIMEOUT = int(os.environ.get('BEETSGUI_DECISION_TIMEOUT', 900))
 
-# Import modes, mirroring the radio buttons in the Import tab.
-MODES = ('interactive', 'fast', 'quiet', 'timid')
+# Import modes, mirroring the radio buttons in the Import tab. `auto` is the
+# one that never blocks: strong matches go through, the rest is parked.
+MODES = ('interactive', 'fast', 'quiet', 'timid', 'auto')
 
 # File-handling choices, mirroring the Import tab's radio group.
 HANDLING = ('copy', 'move', 'keep')
@@ -215,12 +227,20 @@ def _fingerprint_match(incoming_fps, dup_items, threshold):
     existing_fps = [i.acoustid_fingerprint for i in dup_items if i.acoustid_fingerprint]
     if not existing_fps:
         return None
+    compared = False
     for fp in incoming_fps:
         for efp in existing_fps:
-            score = acoustid.compare_fingerprints((0, fp.encode()), (0, efp.encode()))
+            try:
+                score = acoustid.compare_fingerprints((0, fp.encode()), (0, efp.encode()))
+            except ZeroDivisionError:
+                # pyacoustid divides by the fingerprint's length, which is 0
+                # for a track of a second or two (an intro, a DJ tool). That
+                # is "cannot tell", not a reason to end the whole import.
+                continue
+            compared = True
             if score >= threshold:
                 return True
-    return False
+    return False if compared else None
 
 
 def _summarize(obj, is_album):
@@ -262,6 +282,7 @@ class ImportJob(jobs.Job):
         self.incremental = incremental
         self.singleton = singleton
         self.log_path = log_path
+        self.run_id = None        # this import's page in the ledger
         self.result['decided'] = 0
         self._lock = threading.Lock()
         self._pending = None
@@ -364,14 +385,280 @@ class ImportJob(jobs.Job):
 
 # ── The session ───────────────────────────────────────────────────────────────
 
+# What counts as an audio file when a folder is written into the ledger. Wider
+# than what beets can read on purpose: a file beets gives up on is exactly the
+# one that must not disappear quietly.
+AUDIO_SUFFIXES = {'.mp3', '.aiff', '.aif', '.aifc', '.wav', '.flac', '.m4a', '.m4b',
+                  '.aac', '.ogg', '.oga', '.opus', '.wma', '.ape', '.wv', '.mpc', '.dsf'}
+
+
+def _audio_files(paths, recursive=False):
+    """Audio files directly in the given folders (or the files themselves)."""
+    ignore = config['ignore'].as_str_seq()
+    out = []
+    for path in map(os.fsdecode, paths):
+        if not os.path.isdir(path):
+            found = [path]
+        elif recursive:
+            found = [os.path.join(d, f) for d, _, files in os.walk(path) for f in files]
+        else:
+            found = [e.path for e in os.scandir(path) if not e.is_dir()]
+        out += [f for f in found
+                if os.path.splitext(f)[1].lower() in AUDIO_SUFFIXES
+                and not any(fnmatch.fnmatch(os.path.basename(f), i) for i in ignore)]
+    return sorted(out)
+
+
+def _snapshot(match):
+    """A candidate as plain data, complete enough to apply later without
+    looking it up again. beets' Info classes are dicts that take their own
+    contents as constructor arguments, so this survives the round trip."""
+    info = {k: v for k, v in match.info.items() if k != 'tracks'}
+    out = {'info': info}
+    if isinstance(match, AlbumMatch):
+        out['tracks'] = [dict(t) for t in match.info.tracks]
+    return out
+
+
+def _restore(snapshot, task):
+    """The candidate the user chose, matched against the files as they are."""
+    from beets.autotag.distance import distance, track_distance
+    from beets.autotag.hooks import AlbumInfo, TrackInfo
+    from beets.autotag.match import TrackMatch, assign_items
+    if not task.is_album:
+        info = TrackInfo(**snapshot['info'])
+        return TrackMatch(track_distance(task.item, info, incl_artist=True), info, task.item)
+    info = AlbumInfo(tracks=[TrackInfo(**t) for t in snapshot['tracks']], **snapshot['info'])
+    pairs, extra_items, extra_tracks = assign_items(task.items, info.tracks)
+    return AlbumMatch(distance(task.source.data, info, pairs, len(extra_items)),
+                      info, dict(pairs), extra_items, extra_tracks)
+
+
+def _folder(paths):
+    first = os.fsdecode(paths[0])
+    return first if len(paths) == 1 else os.path.commonpath(list(map(os.fsdecode, paths)))
+
+
+class _Hooks(plugins.BeetsPlugin):
+    """Tells a session what beets does with its tasks. These moments have
+    no method on ImportSession to override; plugin events are the official way
+    to see them."""
+
+    def __init__(self):
+        super().__init__('beetsgui')
+        self.register_listener('import_task_created', self.created)
+        self.register_listener('import_task_files', self.files)
+        self.register_listener('before_item_moved', self.moving)
+        self.register_listener('item_copied', self.moving)
+
+    def created(self, session, task):
+        if isinstance(session, WebImportSession):
+            session.remember(task)
+
+    def files(self, session, task):
+        if isinstance(session, WebImportSession):
+            session.imported(task)
+
+    def moving(self, item, source, destination):
+        run_id = getattr(jobs.current(), 'run_id', None)
+        if run_id:
+            parked.store().moving(run_id, source, destination)
+
+
 class WebImportSession(ImportSession):
-    """An import session that asks the browser instead of the terminal."""
+    """An import session that asks the browser instead of the terminal, and
+    writes down what becomes of every file it finds."""
 
     def __init__(self, job, lib, loghandler, paths, query):
         super().__init__(lib, loghandler, paths, query)
         self.job = job
+        self.ledger = parked.store()
+        self.current = None       # the task last touched, to name a culprit
+        self._reading = None      # the path the user gave that is being read
+        self._aliases = {}        # where an archive was unpacked: the archive
+
+    # -- the ledger --
+
+    def ask_resume(self, toppath):
+        self._reading = toppath
+        super().ask_resume(toppath)
+
+    def _name(self, path):
+        """A path as the user knows it: inside the archive they gave, not in
+        the temporary folder beets unpacked it to (new on every run, and
+        deleted when the import ends)."""
+        path = os.fsdecode(path)
+        for unpacked, archive in self._aliases.items():
+            if path == unpacked or path.startswith(unpacked + os.sep):
+                return archive + path[len(unpacked):]
+        return path
+
+    def _values(self, task):
+        if task.is_album:
+            likely = get_most_common_tags(task.items)
+            artist, album = likely['artist'], likely['album']
+        else:
+            artist, album = task.item.artist, task.item.title
+        folder = self._name(_folder(task.paths))
+        return {'artist': artist or '', 'album': album or os.path.basename(folder),
+                'folder': folder}
+
+    def already_imported(self, toppath, paths):
+        """beets asks this once for everything it finds, before reading any
+        tags, which makes it the moment to write down what is there."""
+        if self.job.aborted.is_set():
+            raise ImportAbortError()
+        if toppath != self._reading:
+            self._aliases[os.fsdecode(toppath)] = os.fsdecode(self._reading)
+        self.current = None
+        names = [self._name(p) for p in paths]
+        known = self.ledger.find(self.job.run_id, names)
+        if known and known['state'] not in ('seen', 'found'):
+            return True           # settled in an earlier pass of this run
+        done = super().already_imported(toppath, paths)
+        files = {self._name(f): f
+                 for f in _audio_files(paths, config['import']['flat'].get(bool))}
+        if not files:
+            return done
+        folder = _folder(names)
+        values = {'artist': '', 'album': os.path.basename(folder), 'folder': folder}
+        entry_id = self.ledger.see(
+            self.job.run_id, 'item' if self.job.singleton else 'album', names,
+            self._name(toppath), files, values)
+        self.current = entry_id
+        code = self._passed_over(names, files, done)
+        if code:
+            earlier = self.ledger.earlier(self.job.run_id, names)
+            self.ledger.settle(entry_id, code, earlier['vals'] if earlier else values)
+        return bool(code)
+
+    def _passed_over(self, names, files, done):
+        """Why an album found again needs no new look, or None if it does."""
+        auto = self.job.mode == 'auto'
+        earlier = self.ledger.earlier(self.job.run_id, names) if done or auto else None
+        same = earlier and (
+            {f['path']: (f['size'], f['mtime_ns']) for f in earlier['files']}
+            == {name: parked.signature(real) for name, real in files.items()})
+        if auto and earlier and earlier['answer']:
+            return 'import.skipped.already_waiting'
+        # Without "incremental", dropping a folder again means "look again".
+        if done or (auto and self.job.incremental):
+            if same and earlier['state'] == 'parked':
+                return 'import.skipped.already_waiting'
+            if same and earlier['state'] == 'skipped':
+                return 'import.skipped.skipped_before'
+        return 'import.skipped.already_done' if done else None
+
+    def remember(self, task):
+        """Tie a beets task to its ledger entry, once per task."""
+        if getattr(task, 'ledger_id', None):
+            self.current = task
+            return task.ledger_id
+        # Item.path changes when the file is copied; the ledger needs the
+        # path it was found under.
+        task.found_as = {id(i): self._name(i.path) for i in task.items}
+        paths = [self._name(p) for p in task.paths]
+        files, values = set(task.found_as.values()), self._values(task)
+        entry = self.ledger.find(self.job.run_id, paths)
+        if entry:
+            task.ledger_id = entry['id']
+            self.ledger.update(entry['id'], 'found', values)
+            self._unread(task, entry, files)
+        else:
+            task.ledger_id = self._branch(task, paths, files, values)
+        self.current = task
+        return task.ledger_id
+
+    def _unread(self, task, entry, files):
+        """beets drops a file it cannot read without a word and imports the
+        rest of the album. Give those files an entry of their own."""
+        expected = {f['path'] for f in entry['files']}
+        new, lost = files - expected, expected - files
+        for path in sorted(new):
+            stem = os.path.splitext(path)[0]
+            old = next((o for o in lost if os.path.splitext(o)[0] == stem), None)
+            if old:
+                self.ledger.rename_file(entry['id'], old, path)
+                lost.discard(old)
+            else:
+                self.ledger.add_files(entry['id'], {path: path})
+        if lost:
+            values = self._values(task)
+            split = self.ledger.split(entry['id'], 'item', sorted(lost), lost, values)
+            self.settle(split, 'import.failed.unreadable', values)
+
+    def _branch(self, task, paths, files, values):
+        """A task beets made out of another one: a single track, an album
+        grouped by its tags, or a merge with an album from the library."""
+        mine = self.ledger.owners(self.job.run_id, files)
+        kind = 'album' if task.is_album else 'item'
+        if not mine:
+            return self.ledger.see(self.job.run_id, kind, paths, None,
+                                   {f: f for f in files}, values)
+        entry_id, shared = max(mine.items(), key=lambda m: len(m[1]))
+        return self.ledger.split(entry_id, kind, paths, shared, values)
+
+    def settle(self, entry_id, code, values, **extra):
+        """Write an outcome down and tell whoever is watching."""
+        entry = self.ledger.settle(entry_id, code, values, **extra)
+        event = {'code': code, 'values': values, 'message': parked.message(code, values)}
+        if entry['state'] == 'parked':
+            self.job.emit('parked', **event, entry=parked.public(entry))
+        if self.job.mode == 'auto' or entry['state'] == 'failed':
+            self.job.emit('status', **event)
+        return entry
+
+    def imported(self, task):
+        """The files are in place and stored in the library."""
+        entry_id = self.remember(task)
+        entry = self.ledger.get(entry_id)
+        done = {task.found_as[id(i)] for i in task.imported_items() if id(i) in task.found_as}
+        left = {f['path'] for f in entry['files']} - done
+        values = dict(entry['vals'])
+        if left:
+            # A release with fewer tracks than the folder: beets imports the
+            # ones it could place and never mentions the others.
+            split = self.ledger.split(entry_id, 'item', sorted(left), left, values)
+            self.settle(split, 'import.skipped.not_in_release', values)
+        if task.apply and task.match:
+            values.update(artist=task.match.info.artist or '', album=task.match.info.name)
+            self.settle(entry_id, 'import.imported.matched', values)
+        else:
+            self.settle(entry_id, 'import.imported.as_is', values)
+
+    # -- decisions --
+
+    def park(self, task, code, values=None, question=None, private=None):
+        """Leave the question for later. The order matters: the ledger first,
+        beets' "skip" after (see parked.py)."""
+        entry_id = self.remember(task)
+        self._hold(task, entry_id)
+        self.settle(entry_id, code, {**self._values(task), **(values or {})},
+                    question=question, private=private)
+
+    def _hold(self, task, entry_id):
+        """Files out of an archive live in a temporary folder that beets
+        deletes when the import ends, so keep a copy. A copy, not a move:
+        beets deletes the *archive* when it finds the folder empty."""
+        copies = {}
+        for item in task.items:
+            real, name = os.fsdecode(item.path), task.found_as[id(item)]
+            if real == name or real.startswith(self.ledger.held_dir('')):
+                continue
+            target = os.path.join(self.ledger.held_dir(entry_id),
+                                  str(len(copies)), os.path.basename(real))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copy2(real, target)
+            copies[name] = target
+        if copies:
+            self.ledger.hold(entry_id, copies)
 
     def should_resume(self, path):
+        if self.job.mode == 'auto':
+            # Asking would hold back the whole folder. Yes is safe: the albums
+            # it passes over are listed as skipped, and the parked ones among
+            # them are still in the ledger.
+            return True
         reply = self.job.ask({
             'kind': 'resume',
             'path': displayable_path(path),
@@ -403,7 +690,55 @@ class WebImportSession(ImportSession):
         return action
 
     def choose_match(self, task):
+        if self.job.aborted.is_set():
+            raise ImportAbortError()
+        self.remember(task)
+        if self.job.mode == 'auto':
+            return self._choose_or_park(task)
+        choice = self._ask_match(task)
+        if choice is Action.SKIP:
+            code = ('import.skipped.by_you' if self._asked else
+                    'import.skipped.no_confident_match' if config['import']['quiet'] else
+                    'import.skipped.by_config')
+            self.settle(task.ledger_id, code, self._values(task))
+        return choice
+
+    # Singletons take the same payload shape; serialize_task handles both.
+    choose_item = choose_match
+
+    def _choose_or_park(self, task):
+        """Accept what beets is sure of, park everything else."""
+        candidates = task.candidates or []
+        rec = task.rec.name if task.rec is not None else 'none'
+        if candidates and rec == 'strong':
+            return candidates[0]
+        if rec == 'none':
+            # The user's own beets setting for hopeless matches. Default: ask.
+            action = config['import']['none_rec_action'].as_choice(
+                {'skip': Action.SKIP, 'asis': Action.ASIS, 'ask': None})
+            if action is Action.SKIP:
+                self.settle(task.ledger_id, 'import.skipped.by_config', self._values(task))
+            if action is not None:
+                return action
+        self._park_match(task)
+        return Action.SKIP
+
+    def _park_match(self, task, code=None, values=None):
+        candidates = task.candidates or []
+        similarity = round((1 - candidates[0].distance.distance) * 100, 1) if candidates else 0
+        if code is None:
+            # beets says "none" when it has candidates but no front-runner.
+            code = ('import.parked.no_match' if not candidates else
+                    'import.parked.several_matches'
+                    if len(candidates) > 1 and task.rec.name == 'none' else
+                    'import.parked.weak_match')
+        self.park(task, code, {'similarity': similarity, **(values or {})},
+                  question=serialize_task(task),
+                  private={'candidates': [_snapshot(c) for c in candidates]})
+
+    def _ask_match(self, task):
         auto = self._auto(task)
+        self._asked = auto is None
         if auto is not None:
             return auto
         reply = self.job.ask(serialize_task(task))
@@ -421,16 +756,10 @@ class WebImportSession(ImportSession):
             'albums': Action.ALBUMS,
         }[choice]
 
-    # Singletons take the same payload shape; serialize_task handles both.
-    choose_item = choose_match
-
-    def _decide_duplicate(self, task, found_duplicates):
-        """Shared logic behind both beets duplicate-resolution APIs below.
-
-        Returns 'skip', 'keep', 'remove' or 'merge'.
-        """
+    def _real_duplicates(self, task, found_duplicates):
+        """The found duplicates that hold the same recording as the incoming
+        files. Returns (duplicates, why each one counts, message if none)."""
         items = task.imported_items()
-        chosen = task.chosen_info()
 
         # beets' own find_duplicates() matches candidates on (albumartist,
         # album) alone — never track title (see ImportTask.find_duplicates
@@ -472,14 +801,31 @@ class WebImportSession(ImportSession):
                 return False
             match_reason[id(dup)] = 'title'
             return _titles_overlap(dup)
-        found_duplicates = [d for d in found_duplicates if _is_duplicate(d)]
+        real = [d for d in found_duplicates if _is_duplicate(d)]
+        # From here on beets may only see these. For "remove" and "merge" it
+        # does not use the list it asked about: it searches again, by artist
+        # and album name alone, and deletes or merges every hit, including
+        # the ones just ruled out above and never shown to anyone.
+        task.find_duplicates = lambda lib: list(real)
+        message = None if real else (
+            'Auto-keep: title matches but audio fingerprint differs — not a duplicate'
+            if fingerprint_excluded else
+            'Auto-keep: same album name, different track — not a duplicate')
+        return real, match_reason, message
+
+    def _decide_duplicate(self, task, found_duplicates):
+        """Shared logic behind both beets duplicate-resolution APIs below.
+
+        Returns 'skip', 'keep', 'remove' or 'merge'.
+        """
+        found_duplicates, match_reason, message = self._real_duplicates(
+            task, found_duplicates)
         if not found_duplicates:
-            message = ('Auto-keep: title matches but audio fingerprint differs — '
-                       'not a duplicate') if fingerprint_excluded else (
-                'Auto-keep: same album name, different track — not a duplicate')
             self.job.emit('status', message=message)
             return 'keep'
 
+        items = task.imported_items()
+        chosen = task.chosen_info()
         new_rank = quality_rank(items)
         existing_ranks = [
             quality_rank(d.items() if task.is_album else [d])
@@ -494,6 +840,7 @@ class WebImportSession(ImportSession):
         if new_rank < existing_rank:
             self.job.emit('status', message=(
                 'Auto-skip: an existing copy is higher quality'))
+            self.settle(task.ledger_id, 'import.skipped.lower_quality', self._values(task))
             return 'skip'
 
         # Quiet mode must never block. Title overlap is already confirmed
@@ -508,6 +855,8 @@ class WebImportSession(ImportSession):
             if new_rank == existing_rank:
                 self.job.emit('status', message=(
                     'Auto-skip: identical duplicate already in library'))
+                self.settle(task.ledger_id, 'import.skipped.identical_copy',
+                            self._values(task))
                 return 'skip'
             self.job.emit('status', message=(
                 'Auto-keep: new copy is better quality, quiet mode'))
@@ -530,8 +879,30 @@ class WebImportSession(ImportSession):
         }
         if new_rank > existing_rank:
             payload['recommendation'] = 'remove'
+        if self.job.mode == 'auto':
+            if self._came_in_before(task):
+                self.settle(task.ledger_id, 'import.skipped.already_done', self._values(task))
+                return 'skip'
+            # An equal copy could be a wanted second version, and a better one
+            # should replace the old, but deleting is not ours to decide.
+            self.park(task, 'import.parked.duplicate', question=payload, private={
+                'match': _snapshot(task.match) if task.match else None,
+                'existing': [d.id for d in found_duplicates]})
+            return 'skip'
         reply = self.job.ask(payload)
+        if reply['choice'] == 'skip':
+            self.settle(task.ledger_id, 'import.skipped.by_you', self._values(task))
         return reply['choice']
+
+    def _came_in_before(self, task):
+        """True if the library's copy is there because these very files were
+        imported earlier. Dropping a finished folder again is not a question,
+        and would otherwise be one per album."""
+        def files(e):
+            return {(f['path'], f['size'], f['mtime_ns']) for f in e['files']}
+        entry = self.ledger.get(task.ledger_id)
+        return any(e['state'] == 'imported' and files(entry) <= files(e)
+                   for e in self.ledger.history(self.job.run_id, entry['paths']))
 
     if DuplicateAction is not None:
         # beets >= 2.13: ImportSession.resolve_duplicate was replaced by
@@ -559,6 +930,125 @@ class WebImportSession(ImportSession):
             # 'keep': leave the choice intact.
 
 
+class ResolveJob(jobs.Job):
+    """Carries out one stored answer. Never asks and never waits."""
+
+    short = True
+    mode = 'auto'            # whatever the answer leaves open is parked again
+
+    def __init__(self, entry=None, options=None):
+        super().__init__('resolve', entry_id=entry and entry['id'])
+        self.entry_id = entry and entry['id']
+        self.run_id = entry and entry['run_id']
+        self.incremental = (options or {}).get('incremental', False)
+        self.singleton = False
+
+
+class ResolveSession(WebImportSession):
+    """Imports the files of one ledger entry the way the user answered.
+
+    beets is handed exactly the files that were asked about. Pointing it at
+    the folder again would also import whatever sits in its sub-folders, and
+    could group the files differently than the question did.
+    """
+
+    def __init__(self, job, lib, entry, answer, recheck=False):
+        super().__init__(job, lib, None, [], None)
+        self.entry = entry
+        self.answer = answer
+        self.recheck = recheck    # the files changed: ask again, import nothing
+        self.main = None
+
+    def run(self):
+        """ImportSession.run() with one ready-made task in place of the folder
+        walk. beets offers no way to swap that first stage."""
+        from beets.importer import stages
+        from beets.util import pipeline
+        self.set_config(config['import'])
+        line = [self._tasks(), stages.lookup_candidates(self), stages.user_query(self)]
+        line += [stages.plugin_stage(self, f) for f in plugins.early_import_stages()]
+        line += [stages.plugin_stage(self, f) for f in plugins.import_stages()]
+        line += [stages.manipulate_files(self)]
+        plugins.send('import_begin', session=self)
+        try:
+            pipeline.Pipeline(line).run_sequential()
+        except ImportAbortError:
+            pass
+
+    def _tasks(self):
+        from beets.importer import ImportTask, SingletonImportTask
+        entry, items, found_as = self.entry, [], {}
+        for f in entry['files']:
+            try:
+                item = Item.from_path(os.fsencode(f['held'] or f['path']))
+            except ReadError:
+                continue
+            items.append(item)
+            found_as[id(item)] = f['path']
+        if not items:
+            raise ValueError('no readable audio files')
+        toppath = os.fsencode(entry['toppath'] or entry['paths'][0])
+        if entry['kind'] == 'item' and len(items) == 1:
+            task = SingletonImportTask(toppath, items[0])
+        else:
+            task = ImportTask(toppath, [os.fsencode(p) for p in entry['paths']], items)
+        task.ledger_id, task.found_as = entry['id'], found_as
+        self.main = self.current = task
+        if len(items) < len(entry['files']):
+            self._unread(task, entry, set(found_as.values()))
+        if self._answered() and not self.recheck:
+            # Nothing to look up: the user chose from what was found then.
+            task.lookup_candidates = lambda search_ids: None
+        yield from task.handle_created(self)
+
+    def _answered(self):
+        return self.answer['choice'] not in ('retry', 'id')
+
+    def _is_main(self, task):
+        # A merge replaces the task with one that also holds the library's
+        # copy. The answer covers that one too.
+        return task is self.main or (self.answer['choice'] == 'merge' and task.is_album)
+
+    def choose_match(self, task):
+        self.remember(task)
+        if not self._is_main(task):
+            return self._choose_or_park(task)     # a track or album split off
+        if self.recheck:
+            self._park_match(task, 'import.parked.files_changed')
+            return Action.SKIP
+        choice, private = self.answer['choice'], self.entry['private'] or {}
+        if choice == 'id':
+            if task.candidates:
+                return task.candidates[0]
+            self.park(task, 'import.parked.id_not_found', {'id': self.answer['id']})
+            return Action.SKIP
+        if choice == 'retry':
+            return self._choose_or_park(task)
+        if choice == 'apply':
+            return _restore(private['candidates'][self.answer['candidate']], task)
+        if choice in ('keep', 'remove', 'merge') and private.get('match'):
+            return _restore(private['match'], task)
+        return {'tracks': Action.TRACKS, 'albums': Action.ALBUMS}.get(choice, Action.ASIS)
+
+    choose_item = choose_match
+
+    def _decide_duplicate(self, task, found_duplicates):
+        choice = self.answer['choice']
+        if not self._is_main(task) or choice not in ('keep', 'remove', 'merge'):
+            return super()._decide_duplicate(task, found_duplicates)
+        real, _, _ = self._real_duplicates(task, found_duplicates)
+        if not real or choice == 'keep' or task is not self.main:
+            return 'keep'
+        shown = set((self.entry['private'] or {}).get('existing') or [])
+        worse = quality_rank(task.imported_items()) < max(
+            quality_rank(d.items() if task.is_album else [d]) for d in real)
+        if worse or not {d.id for d in real} <= shown:
+            # The library changed since the question. The answer was not about
+            # these copies, so nothing is deleted on the strength of it.
+            return super()._decide_duplicate(task, real)
+        return choice
+
+
 # ── Library and config ────────────────────────────────────────────────────────
 
 _lib = None
@@ -582,9 +1072,35 @@ def get_library():
         if _lib is None:
             plugins.load_plugins()
             _lib = ui._open_library(config)
+            _Hooks()
             plugins.send('library_opened', lib=_lib)
     context.set_music_dir(_lib.directory)
     return _lib
+
+
+@contextlib.contextmanager
+def _import_options():
+    """Let an import change beets' config, and take every change back after.
+
+    beets' config is a stack of sources, and each assignment puts a new one on
+    top, where it stays for the life of the process. Both this module and
+    beets' own ImportSession.set_config() assign, so one import's choices used
+    to decide the next one's: "keep" turned tag writing off for good, and
+    "incremental" turned off the question about resuming (#141). Dropping
+    whatever was added covers options nobody has thought of yet.
+    """
+    before = list(config.sources)
+    try:
+        yield
+    finally:
+        config.sources = [s for s in config.sources if any(s is b for b in before)]
+
+
+def _set_file_handling(handling):
+    config['import']['move'] = handling == 'move'
+    config['import']['copy'] = handling == 'copy'
+    if handling == 'keep':
+        config['import']['write'] = False
 
 
 def _apply_options(job):
@@ -597,12 +1113,13 @@ def _apply_options(job):
     config['import']['autotag'] = job.mode != 'fast'
     config['import']['quiet']   = job.mode == 'quiet'
     config['import']['timid']   = job.mode == 'timid'
-    config['import']['move']    = job.handling == 'move'
-    config['import']['copy']    = job.handling == 'copy'
-    if job.handling == 'keep':
-        config['import']['write'] = False
+    _set_file_handling(job.handling)
     config['import']['incremental'] = bool(job.incremental)
     config['import']['singletons']  = bool(job.singleton)
+    if job.mode == 'auto':
+        # beets notes a skipped album as done unless told otherwise, which
+        # would hide a parked one from every later incremental import.
+        config['import']['incremental_skip_later'] = True
     if job.log_path:
         config['import']['log'] = job.log_path
 
@@ -611,13 +1128,78 @@ def _run(job):
     """The import itself. jobs.start() owns the thread, the error handling
     and the final 'done' event."""
     lib = get_library()
-    _apply_options(job)
     paths = [os.fsencode(p) for p in job.paths]
     label = job.paths[0] if len(job.paths) == 1 else f'{len(job.paths)} folders'
     job.emit('status', message=f'Importing {label} ({job.mode})')
-    session = WebImportSession(job, lib, None, paths, None)
-    session.run()
+    ledger = parked.store()
+    job.run_id = ledger.begin_run({
+        'mode': job.mode, 'paths': job.paths, 'handling': job.handling,
+        'incremental': job.incremental, 'singleton': job.singleton})
+    status, error = 'failed', None
+    try:
+        with _import_options():
+            _apply_options(job)
+            if job.mode == 'auto':
+                _run_past_errors(job, lib, paths)
+            else:
+                WebImportSession(job, lib, None, paths, None).run()
+        status = 'stopped' if job.aborted.is_set() else 'finished'
+    except Exception as e:
+        error = _error_text(e)
+        raise
+    finally:
+        job.result['summary'] = ledger.end_run(job.run_id, status, error)
     plugins.send('import', lib=lib, paths=paths)
+
+
+def _error_text(e):
+    return str(e) or type(e).__name__
+
+
+def _run_past_errors(job, lib, paths):
+    """Import everything that can be imported, even if one album cannot.
+
+    An exception anywhere in beets' pipeline ends the whole import. The ledger
+    knows which albums have their outcome, so another pass over the same
+    folders picks up where it broke. Albums are normally handled in parallel,
+    and then it is unclear whose error it was, so after the first one the rest
+    goes one at a time and the culprit is the album in hand.
+    """
+    one_at_a_time = False
+    while True:
+        settled = parked.store().settled_in(job.run_id)
+        session = WebImportSession(job, lib, None, paths, None)
+        try:
+            return session.run()
+        except Exception as e:
+            if one_at_a_time:
+                _blame(session, e)
+                if parked.store().settled_in(job.run_id) == settled:
+                    raise         # nothing got further: another pass would not either
+            one_at_a_time = True
+            config['threaded'] = False
+
+
+def _blame(session, error):
+    """Settle the album that broke the import. False if there is none, or it
+    already had its outcome (it broke while beets was cleaning up)."""
+    task = session.current
+    entry_id = task if isinstance(task, str) else getattr(task, 'ledger_id', None)
+    entry = session.ledger.get(entry_id) if entry_id else None
+    if not entry or entry['state'] not in ('seen', 'found', *parked.OPEN):
+        return False
+    code = 'import.failed.error'
+    if not isinstance(task, str):
+        stored = [i for i in task.imported_items() if i.id] if task.choice_flag else []
+        for item in stored:
+            # Some files may have been moved before it broke. Save where each
+            # one is now, so the library does not point at an empty place.
+            item.store()
+            code = 'import.failed.incomplete'
+    if code == 'import.failed.error' and isinstance(session, ResolveSession):
+        code = 'import.parked.error'      # the question still stands
+    session.settle(entry_id, code, {**entry['vals'], 'error': _error_text(error)})
+    return True
 
 
 def _resolve_path(path):
@@ -657,3 +1239,226 @@ def start(path=None, mode='interactive', paths=None, handling='copy',
 
     job = ImportJob(resolved, mode, handling, incremental, singleton, log_path)
     return jobs.start(job, _run)
+
+
+# ── Answering parked albums ───────────────────────────────────────────────────
+
+class AnswerError(ValueError):
+    """An answer that cannot be accepted. `code` is a key in parked.MESSAGES."""
+
+    def __init__(self, code, status=400):
+        super().__init__(parked.message(code))
+        self.code, self.status = code, status
+
+
+def answer_parked(entry_id, reply):
+    """Store an answer and carry it out as soon as the job slot is free.
+
+    Storing comes first: starting a job is refused while another one runs, and
+    an answer must not depend on when it is given. Giving the same answer
+    again, or answering something already settled, changes nothing.
+
+    Returns (entry, id of the job carrying it out now or None).
+    """
+    store = parked.store()
+    entry = store.get(entry_id)
+    if not entry:
+        raise AnswerError('import.answer.unknown', 404)
+    if entry['state'] not in parked.OPEN:
+        return entry, None
+    answer = _checked_answer(entry, reply)
+    running = jobs.current()
+    if isinstance(running, ResolveJob) and running.entry_id == entry_id:
+        if entry['answer'] == answer:
+            return entry, running.id
+        raise AnswerError('import.answer.in_progress', 409)
+    if answer['choice'] == 'skip':
+        # Needs nothing from beets, so it need not wait for the slot either.
+        return store.settle(entry_id, 'import.skipped.by_you', entry['vals']), None
+    store.put_answer(entry_id, answer)
+    job = carry_out_answers()
+    return store.get(entry_id), job.id if job and job.entry_id == entry_id else None
+
+
+def _checked_answer(entry, reply):
+    choice = reply.get('choice')
+    if choice not in parked.choices(entry):
+        raise AnswerError('import.answer.not_allowed')
+    if choice == 'apply':
+        index = reply.get('candidate', 0)
+        if type(index) is not int or not 0 <= index < len(entry['private']['candidates']):
+            raise AnswerError('import.answer.bad_candidate')
+        return {'choice': choice, 'candidate': index}
+    if choice == 'id':
+        wanted = str(reply.get('id') or '').strip()
+        if not wanted:
+            raise AnswerError('import.answer.id_required')
+        return {'choice': choice, 'id': wanted}
+    return {'choice': choice}
+
+
+def carry_out_answers():
+    """Start a job for the oldest stored answer, if there is one and the slot
+    is free. If it is not, the end of the running job calls this again."""
+    store = parked.store()
+    entry = store.next_answered()
+    if not entry:
+        return None
+    options = store.run(entry['run_id'])['options']
+    try:
+        return jobs.start(ResolveJob(entry, options), _run_resolve)
+    except RuntimeError:
+        return None
+
+
+jobs.when_idle(carry_out_answers)
+_woken = threading.Event()
+
+
+def wake():
+    """Once per process: finish what a previous one did not get to."""
+    if _woken.is_set():
+        return
+    _woken.set()
+    if parked.store().half_placed():
+        try:
+            jobs.start(ResolveJob(), _roll_forward)      # answers follow when it ends
+            return
+        except RuntimeError:
+            pass
+    carry_out_answers()
+
+
+def _roll_forward(job):
+    """Complete albums whose files were on their way into the library when the
+    app was closed.
+
+    Such an album is split between two places, and for the file in hand the
+    library may still point at the old one. Left like that, importing the
+    folder again meets its own half-finished copy and asks about a duplicate.
+    The ledger knows where each file was going, so do what databases do after
+    a crash and roll forward: the album ends up as it was going to.
+    """
+    lib, store = get_library(), parked.store()
+
+    def in_library(path):
+        return path and lib.items(PathQuery('path', os.fsencode(path))).get()
+
+    for entry in store.half_placed():
+        found = []
+        for f in entry['files']:
+            source = f['held'] or f['path']
+            item = in_library(f['dest']) or in_library(source)
+            if not item:
+                break
+            if f['dest'] and os.path.exists(f['dest']):
+                item.path = os.fsencode(f['dest'])
+            elif not os.path.exists(source):
+                break
+            found.append(item)
+        if len(found) < len(entry['files']):
+            continue              # not that story; it stays listed as failed
+        held = any(f['held'] for f in entry['files'])
+        handling = store.run(entry['run_id'])['options'].get('handling')
+        with _import_options():
+            _set_file_handling('move' if held else handling)
+            for item in found:
+                item.store()
+            for item in found:    # a file already in place stays there
+                item.move(MoveOperation.MOVE if held or handling == 'move'
+                          else MoveOperation.COPY)
+                if config['import']['write'].get(bool):
+                    item.try_write()
+                item.store()
+        store.settle(entry['id'], 'import.imported.matched', {
+            **entry['vals'], 'artist': found[0].albumartist or found[0].artist,
+            'album': found[0].album or entry['vals']['album']})
+
+
+def _run_resolve(job):
+    store = parked.store()
+    entry = store.get(job.entry_id)
+    if not entry or entry['state'] not in parked.OPEN or not entry['answer']:
+        return
+    answer, options = entry['answer'], store.run(entry['run_id'])['options']
+    error = None
+    try:
+        if not store.start_attempt(entry['id']):
+            raise RuntimeError('the app closed each time this was tried')
+        problem = _check_files(store, entry, answer)
+        if problem in ('import.parked.files_missing', 'import.parked.drive_missing'):
+            return store.settle(entry['id'], problem, entry['vals'])
+        entry = store.get(entry['id'])
+        lib = get_library()
+        with _import_options():
+            _apply_resolve_options(entry, answer, options)
+            session = ResolveSession(job, lib, entry, answer, recheck=bool(problem))
+            try:
+                session.run()
+            except Exception as e:
+                if not _blame(session, e):
+                    raise
+        plugins.send('import', lib=lib, paths=[os.fsencode(p) for p in entry['paths']])
+    except Exception as e:
+        error = e
+        job.emit('error', message=_error_text(e))
+    finally:
+        # An answer is used up by the attempt, whatever came of it. One left
+        # behind would start the next job, and the next, without end.
+        store.sweep(entry['run_id'])
+        after = store.get(entry['id'])
+        if after['answer']:
+            after = store.settle(entry['id'], 'import.parked.error', {
+                **after['vals'], 'error': _error_text(error) if error else '?'})
+        job.result.update(entry=parked.public(after),
+                          summary=store.summary(entry['run_id']))
+
+
+def _apply_resolve_options(entry, answer, options):
+    held = any(f['held'] for f in entry['files'])
+    # Our own copy from an archive is moved into the library, not copied again.
+    _set_file_handling('move' if held else options.get('handling', 'copy'))
+    config['import']['autotag'] = True
+    config['import']['quiet'] = False
+    config['import']['timid'] = False
+    config['import']['singletons'] = False
+    config['import']['incremental'] = bool(options.get('incremental'))
+    config['import']['incremental_skip_later'] = True
+    # beets would note progress for the folder and offer to resume it later.
+    config['import']['resume'] = False
+    if answer['choice'] == 'id':
+        config['import']['search_ids'] = [answer['id']]
+
+
+def _check_files(store, entry, answer):
+    """Compare the files with how they were when the question was asked.
+    Returns the code of the problem, or None."""
+    values = entry['vals']
+    seen = {f['path']: parked.signature(f['held'] or f['path']) for f in entry['files']}
+    gone = {p for p, sig in seen.items() if sig == (None, None)}
+    if gone:
+        parts = min(gone).split(os.sep)
+        if parts[:2] == ['', 'Volumes'] and not os.path.exists(os.sep.join(parts[:3])):
+            values['drive'] = parts[2]
+            return 'import.parked.drive_missing'
+        if gone == set(seen) or answer['choice'] != 'retry':
+            return 'import.parked.files_missing'
+        # "Try again" after being told: go on with the files that are left.
+        split = store.split(entry['id'], 'item', sorted(gone), gone, values)
+        store.settle(split, 'import.failed.files_gone', values)
+    changed = any(seen[f['path']] != (f['size'], f['mtime_ns'])
+                  for f in entry['files'] if f['path'] not in gone)
+    if not any(f['held'] for f in entry['files']) and entry['kind'] == 'album':
+        folders = [p for p in entry['paths'] if os.path.isdir(p)]
+        new = set(_audio_files(folders)) - set(seen) - store.known(entry['run_id'])
+        if new:
+            store.add_files(entry['id'], {p: p for p in new})
+            changed = True
+    if not changed:
+        return None
+    store.refresh_signatures(entry['id'])
+    # The user judged a suggestion against other files than these. The other
+    # answers hold for whatever is in the folder.
+    if answer['choice'] in ('apply', 'keep', 'remove', 'merge'):
+        return 'import.parked.files_changed'
+    return None

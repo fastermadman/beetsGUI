@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" role="img" aria-label="Fill the gaps: kept tracks, suggested tracks and a curve the crate cannot follow" font-family="Helvetica,Arial,sans-serif">
+<rect width="1200" height="330" fill="#fff"/>
+<text x="24" y="32" font-size="14" fill="#222" text-anchor="start" font-weight="700">Your set</text>
+<text x="94" y="32" font-size="12" fill="#666" text-anchor="start">3 tracks kept, 7 suggested, 58 of 60 minutes</text>
+<rect x="1060" y="14" width="116" height="28" rx="6" fill="#c08a1e" stroke="#c08a1e" stroke-width="1.2"/>
+<text x="1118" y="32" font-size="12" fill="#fff" text-anchor="middle" font-weight="700">Keep all seven</text>
+<text x="24" y="62" font-size="12" fill="#222" text-anchor="start">Up means: more energy ▾</text>
+<polyline points="40.0,176.0 51.2,175.9 62.4,175.8 73.6,175.6 84.8,175.4 96.0,175.1 107.2,174.8 118.4,174.5 129.6,174.2 140.8,173.8 152.0,173.4 163.2,172.9 174.4,172.5 185.6,172.0 196.8,171.5 208.0,171.0 219.2,170.4 230.4,169.8 241.6,169.2 252.8,168.6 264.0,168.0 275.2,167.4 286.4,166.7 297.6,166.0 308.8,165.3 320.0,164.6 331.2,163.8 342.4,163.1 353.6,162.3 364.8,161.5 376.0,160.7 387.2,159.9 398.4,159.0 409.6,158.2 420.8,157.3 432.0,156.4 443.2,155.5 454.4,154.6 465.6,153.7 476.8,152.7 488.0,151.8 499.2,150.8 510.4,149.8 521.6,148.8 532.8,147.8 544.0,146.7 555.2,145.7 566.4,144.6 577.6,143.6 588.8,142.5 600.0,141.4 611.2,140.2 622.4,139.1 633.6,138.0 644.8,136.8 656.0,135.7 667.2,134.5 678.4,133.3 689.6,132.1 700.8,130.9 712.0,129.6 723.2,128.4 734.4,127.1 745.6,125.9 756.8,124.6 768.0,123.3 779.2,122.0 790.4,120.7 801.6,119.3 812.8,118.0 824.0,116.7 835.2,115.3 846.4,113.9 857.6,112.5 868.8,111.1 880.0,109.7 891.2,108.3 902.4,106.9 913.6,105.4 924.8,104.0 936.0,102.5 947.2,101.1 958.4,99.6 969.6,98.1 980.8,96.6 992.0,95.0 1003.2,93.5 1014.4,92.0 1025.6,90.4 1036.8,88.9 1048.0,87.3 1059.2,85.7 1070.4,84.1 1081.6,82.5 1092.8,80.9 1104.0,79.3 1115.2,77.6 1126.4,76.0 1137.6,74.3 1148.8,72.7 1160.0,71.0" fill="none" stroke="#666" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1176" y="66" font-size="11" fill="#666" text-anchor="end">your curve</text>
+<polyline points="90.0,174 203.5,174 317.0,174" fill="none" stroke="#c08a1e" stroke-width="2.4"/>
+<polyline points="317.0,174 544.0,148 771.0,122 884.5,122 998.0,122 1111.5,122" fill="none" stroke="#c08a1e" stroke-width="1.6" stroke-dasharray="4 4"/>
+<circle cx="90.0" cy="174" r="5" fill="#c08a1e" stroke="#c08a1e" stroke-width="2"/>
+<rect x="40.0" y="216" width="104" height="50" rx="6" fill="#fff" stroke="#bbb" stroke-width="1.2"/>
+<text x="48.0" y="236" font-size="12" fill="#222" text-anchor="start" font-weight="700">Track X</text>
+<text x="48.0" y="254" font-size="11" fill="#666" text-anchor="start">122 · 7A</text>
+<circle cx="203.5" cy="174" r="5" fill="#c08a1e" stroke="#c08a1e" stroke-width="2"/>
+<rect x="153.5" y="216" width="104" height="50" rx="6" fill="#fff" stroke="#bbb" stroke-width="1.2"/>
+<text x="161.5" y="236" font-size="12" fill="#222" text-anchor="start" font-weight="700">Track Y</text>
+<text x="161.5" y="254" font-size="11" fill="#666" text-anchor="start">123 · 8A</text>
+<circle cx="317.0" cy="174" r="5" fill="#c08a1e" stroke="#c08a1e" stroke-width="2"/>
+<rect x="267.0" y="216" width="104" height="50" rx="6" fill="#f4f1ea" stroke="#bbb" stroke-width="1.2"/>
+<text x="275.0" y="236" font-size="12" fill="#222" text-anchor="start" font-weight="700">Track A</text>
+<text x="275.0" y="254" font-size="11" fill="#666" text-anchor="start">124 · 8A</text>
+<text x="430.5" y="208" font-size="11" fill="#c08a1e" text-anchor="middle">not marked</text>
+<rect x="380.5" y="216" width="104" height="50" rx="6" fill="#fff" stroke="#c08a1e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="388.5" y="236" font-size="12" fill="#666" text-anchor="start">Track B</text>
+<text x="388.5" y="254" font-size="11" fill="#666" text-anchor="start">124 · 9A</text>
+<circle cx="544.0" cy="148" r="5" fill="#fff" stroke="#c08a1e" stroke-width="2"/>
+<rect x="494.0" y="216" width="104" height="50" rx="6" fill="#fff" stroke="#c08a1e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="502.0" y="236" font-size="12" fill="#666" text-anchor="start">Track C</text>
+<text x="502.0" y="254" font-size="11" fill="#666" text-anchor="start">125 · 9A</text>
+<text x="657.5" y="208" font-size="11" fill="#c08a1e" text-anchor="middle">not marked</text>
+<rect x="607.5" y="216" width="104" height="50" rx="6" fill="#fff" stroke="#c08a1e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="615.5" y="236" font-size="12" fill="#666" text-anchor="start">Track D</text>
+<text x="615.5" y="254" font-size="11" fill="#666" text-anchor="start">125 · 9B</text>
+<circle cx="771.0" cy="122" r="5" fill="#fff" stroke="#c08a1e" stroke-width="2"/>
+<rect x="721.0" y="216" width="104" height="50" rx="6" fill="#fff" stroke="#c08a1e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="729.0" y="236" font-size="12" fill="#666" text-anchor="start">Track E</text>
+<text x="729.0" y="254" font-size="11" fill="#666" text-anchor="start">126 · 9B</text>
+<circle cx="884.5" cy="122" r="5" fill="#fff" stroke="#c08a1e" stroke-width="2"/>
+<rect x="834.5" y="216" width="104" height="50" rx="6" fill="#fff" stroke="#c08a1e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="842.5" y="236" font-size="12" fill="#666" text-anchor="start">Track F</text>
+<text x="842.5" y="254" font-size="11" fill="#666" text-anchor="start">126 · 10B</text>
+<circle cx="998.0" cy="122" r="5" fill="#fff" stroke="#c08a1e" stroke-width="2"/>
+<rect x="948.0" y="216" width="104" height="50" rx="6" fill="#fff" stroke="#c08a1e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="956.0" y="236" font-size="12" fill="#666" text-anchor="start">Track G</text>
+<text x="956.0" y="254" font-size="11" fill="#666" text-anchor="start">126 · 10B</text>
+<circle cx="1111.5" cy="122" r="5" fill="#fff" stroke="#c08a1e" stroke-width="2"/>
+<rect x="1061.5" y="216" width="104" height="50" rx="6" fill="#fff" stroke="#c08a1e" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="1069.5" y="236" font-size="12" fill="#666" text-anchor="start">Track H</text>
+<text x="1069.5" y="254" font-size="11" fill="#666" text-anchor="start">126 · 11B</text>
+<text x="24" y="292" font-size="13" fill="#222" text-anchor="start">The set stays below your curve from 38 minutes: only 1 track here is marked at energy 5.</text>
+<text x="24" y="312" font-size="12" fill="#666" text-anchor="start">Two suggestions have no energy mark, so they are not on the line.</text>
+</svg>
