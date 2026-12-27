@@ -9,6 +9,7 @@ was needed. `remove_items` doesn't have a pretend mode (only an interactive
 confirm), so remove gets its own preview step here instead; same for
 modify, which beets only exposes via its interactive `modify_items`.
 """
+import inspect
 import io
 import os
 import re
@@ -291,7 +292,8 @@ def write(query, pretend):
     update(). Returns the printed diff lines (tags that would be/were
     written)."""
     lib = get_library()
-    return _capture(_write_items, lib, split_query(query), pretend, False)
+    return _capture(_write_items, lib, split_query(query), pretend, False,
+                    *limit_arg(_write_items))
 
 
 # ── info ─────────────────────────────────────────────────────────────────
@@ -472,6 +474,12 @@ def preview_remove(query):
     return [{'id': i.id, 'label': str(i), 'path': displayable_path(i.path)} for i in items]
 
 
+def limit_arg(func):
+    """beets 2.15 gave some of its functions a required trailing `limit`
+    argument; older ones refuse it. No limit is what we want either way."""
+    return (None,) if 'limit' in inspect.signature(func).parameters else ()
+
+
 def remove(query, delete_files):
     """Remove matching items. force=True: the web UI's preview step already
     is the confirmation, so beets' own interactive re-confirmation is
@@ -482,4 +490,4 @@ def remove(query, delete_files):
     query language already expresses it exactly."""
     lib = get_library()
     _remove_items(lib, split_query(query), SimpleNamespace(
-        album=False, delete=delete_files, force=True))
+        album=False, delete=delete_files, force=True, limit=None))
