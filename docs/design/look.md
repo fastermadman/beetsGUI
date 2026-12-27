@@ -42,6 +42,8 @@ The ruler fits the set, with at least 8 BPM from bottom to top. A set from 118 t
 
 ### Key colours, a setting
 
+**Notation is a setting too** (2026-12-27): Open Key as in Traktor (`1m` moll, `1d` dur), which is the default, or Camelot (`8A`, `8B`). Only the label changes: the hue follows the key, so `1m` and `8A` look the same.
+
 Off at first, in Preferences and as a switch above the key wheel. When on, key labels, the key wheel and the dots in Explore take one hue per Camelot number. A is stronger, B is paler. **Waves, rings and pads keep their sound colours**, so a hue never has two meanings in the same drawing. Text on a key colour is always `#171614`.
 
 Counts are always there, colour or not: the wheel fills each key by how many tracks you have, follows the rest of your focus, and shows "no key" in the middle. The columns in Explore do the same. "Key on every cover" (#171) is its own switch. A record with several keys says "3 keys".

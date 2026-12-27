@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact'
+import { keyName, notation } from '../keys'
 import { longer, t } from '../texts'
 import { theme } from '../theme'
 import { Button } from './Button'
@@ -21,6 +22,8 @@ function Part({ name, children }: { name: string; children: ComponentChildren })
 
 export function PartsPage() {
   const nothing = () => {}
+  // Columns run 1 to 12 in whichever notation is shown.
+  const keys = [...KEYS].sort((a, b) => parseInt(keyName(a, notation.value), 10) - parseInt(keyName(b, notation.value), 10))
   return (
     <main>
       <h1>{t('parts.title')}</h1>
@@ -29,6 +32,9 @@ export function PartsPage() {
           {t('parts.light')}
         </Button>
         <Button on={longer.value} onClick={() => (longer.value = !longer.value)}>{t('parts.longer')}</Button>
+        <Button on={notation.value === 'camelot'} onClick={() => (notation.value = notation.value === 'camelot' ? 'openkey' : 'camelot')}>
+          {t('parts.camelot')}
+        </Button>
       </div>
       <Part name="Button">
         <Button kind="primary" keycap="↵">{t('parts.sample.primary')}</Button>
@@ -54,7 +60,7 @@ export function PartsPage() {
         <KeyLabel code={null} />
         {/* Relative keys share a number: minor (A) above its major (B). */}
         <div class="pairs">
-          {KEYS.map((code) => <KeyLabel key={code} code={code} coloured />)}
+          {keys.map((code) => <KeyLabel key={code} code={code} coloured />)}
         </div>
       </Part>
     </main>
