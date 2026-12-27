@@ -4,21 +4,21 @@ language: en
 issues: [235, 150, 151, 164, 221, 139, 140, 182]
 ---
 
-> **Draft, waiting for FasterMadman.** Written 2026-12-27 for #235. Planning only: no app code, and no issue, milestone or other design has been changed. It says what to build on and in what order. *What* Segue is stands in [segue.md](segue.md), how it looks in `look.md` (PR #234). Index: [README.md](README.md).
+> **Draft, waiting for FasterMadman's OK.** Written 2026-12-27 for #235, updated the same day with the five answers. Planning only: no app code, and no issue, milestone or other design has been changed. It says what to build on and in what order. *What* Segue is stands in [segue.md](segue.md), how it looks in `look.md` (PR #234). Index: [README.md](README.md).
 
 # Segue build plan
 
-Segue is built in three milestones, split into thirteen smaller ones. Each ends with something you can use or hear. The new app grows beside today's page, so nothing you use now stops working on the way.
+Segue is built in three milestones, split into thirteen smaller ones. Each ends with something you can use or hear. A last one, Share it, waits until Segue is stable. The new app grows beside today's page, so nothing you use now stops working on the way.
 
-## Five questions only you can answer
+## Your answers, 27 December
 
-| # | Question | Recommendation |
+| Question | Your answer | What it means here |
 |---|---|---|
-| 1 | Is the look in PR #234 approved? | **Yes.** Nothing visible can start before this |
-| 2 | May the new app be built *beside* today's page, instead of first splitting that page up (#139)? This changes the approved plan for #140 | **Yes.** Every screen is being replaced anyway. It saves a risky move of 3,500 lines, and today's page stays untouched as "Old tools" until it is empty |
-| 3 | Use the window from PR #136 now, and move to a Tauri window before others install Segue? | **Yes.** #136 is finished and only needs your test. Tauri has the parts for shipping an app |
-| 4 | In milestone 2: recording your hands before Explore? | **Yes.** You put recording right after the basics. The Atlas test page helps you find tracks meanwhile. The two can swap |
-| 5 | Should other people be able to install Segue at the end of milestone 1? It needs a paid Apple developer account | **Yes, as the last step,** so nothing waits for it. If no, 1e gets shorter |
+| Is the look approved? | Yes, direction A | Screens can start. The smaller design choices in PR #234 still need your word |
+| Build beside today's page? | Yes, and keep the old one for reference | Nothing is deleted until the new app does everything and you say so. It stays in git after that |
+| Which window? | The existing one, if it makes the build faster | It does: it is written. Tauri waits |
+| Explore or recording hands first? | Explore | Explore is 2c, and hands with the X1 are 2d |
+| Should others install it? | Not until it is stable | Signing, Tauri and the guide for new users move to **Share it**, last and without a date |
 
 ## The whole order on one screen
 
@@ -29,19 +29,22 @@ Segue is built in three milestones, split into thirteen smaller ones. Each ends 
 | 1b | Add music | Drop a folder in and answer only what Segue is unsure of | One real import, on copies | 4 and 6, on a two-deck test page you can play with |
 | 1c | Tag it | Mark words and energy with one key, and play the tagging game | An evening of twenty cards | |
 | 1d | Fix and find | Fix, convert, clean up and undo. Save collections | One fix, one undo | |
-| 1e | Only Segue | Close the old page for good, and give the app to a friend | One person who isn't technical tries it | 8 signing |
+| 1e | Only Segue | Do everything in the new app | Two weeks without opening Old tools | |
 | **2** | **Mixtape maker** | | | |
 | 2a | Hear a set | Put tracks in a line and hear them mixed, on the beat | A 5-track set | 7 plugins |
 | 2b | First mixtape | Loop, jump, slip, draw volume and EQ, correct grids, save the mix as a file | **A 30-minute mixtape you would send to a friend** | |
-| 2c | Hands | Mix with two decks on the X1 and Z1, and record what your hands do | Record a join, then fix it | |
-| 2d | Explore | Hear candidates inside the mix | One join you would not have thought of | |
+| 2c | Explore | Hear candidates inside the mix | One join you would not have thought of | |
+| 2d | Hands | Mix with two decks on the X1 and Z1, and record what your hands do | Record a join, then fix it | |
 | 2e | Plugins and phrases | Use your own plugins, and search by phrase | Your four plugins and a gater | |
 | **3** | **Live** | | | |
 | 3a | Play a gig | Play a prepared set, leave it and come back | 60 minutes on battery | |
 | 3b | Pads and looper deck | Take bars from a track and play or place them as a loop | A set with layers | |
 | 3c | Stems | Separate drums, bass and voice | | |
+| **Later** | **Share it** | Give the app to a friend | One person who isn't technical tries it | 8 signing |
 
 **What moves.** [segue.md](segue.md) and #221 made the 30-minute mixtape the *first* version. It is now 2b, after the library. The cost: you wait longer before Segue makes a mix. The tests alongside milestone 1 pay for that, because the engine's hard questions are answered before its code is written.
+
+**How you pick tracks before Explore:** from the Library, by search, or by giving must-plays and letting Segue order them (2a). Explore then adds hearing each candidate over the track that is playing. The X1 comes a step later as the price.
 
 **What milestone 1 must not close off for live:** the engine is its own program from its first line, controls go through one list of actions, and a set never stores clock times.
 
@@ -54,12 +57,37 @@ Not everything besides beets becomes Rust.
 | Library, import, tags, Traktor, `segue.db` | Python | beets is Python. The code works and has 23 test suites |
 | Everything you see | TypeScript | It runs in the Mac's own web view |
 | Sound, sets, controllers, waveforms | Rust | No pauses while music plays |
-| Window (from 1e) | Rust, a small amount | Tauri |
+| Window | Python, already written | PR #136. Tauri, in Rust, can replace it when Segue is shared |
 | Plugin helper | C++, or Rust if test 7 allows | Plugins are made for C++ |
+
+### Keeping three languages in step
+
+Each kind of data is defined in one place, and the others are made from it or tested against it.
+
+| What crosses | Defined in | The others |
+|---|---|---|
+| Sets, edits, engine messages | The Rust code | TypeScript types are generated |
+| Tracks, grids, cues, waveform files, jobs | One folder of JSON Schemas, `contracts/` | TypeScript types are generated. Python and Rust must both read the same example files in the tests |
+
+- **A test fails** if a generated file is out of date, or if one language reads an example differently.
+- **The engine never opens beets' database.** When a track is loaded, Python hands over one card: file, sound signature, grid and cues.
+- **Python never handles sound as it plays.** It starts the waveform program, which writes finished files.
+- Each format carries a version number, so an old file is recognised and made again.
+
+### How Python runs
+
+Python is **its own local process**, started and stopped by the window. It is not only an indexer, because importing and tagging happen while you use the app.
+
+| | Python comes from | Rust parts |
+|---|---|---|
+| Now, on your Mac | Your pipx install of beets | Built by the start script |
+| Share it | A complete Python inside the app, about 220 MB installed in the spike (PR #187) | Inside the app, signed |
+
+Today, in PR #136, server and window are still one process. #194 separates them in 1e, because a force quit can otherwise leave a conversion running, and two copies of the app can change the same library.
 
 ## Choice 1: how the new app grows
 
-**Beside, not inside.** The new app lives at `/`. Today's page moves to `/old` unchanged and opens from the sidebar as "Old tools". When a new screen covers an old one, that part is no longer needed. In 1e the page is deleted.
+**Beside, not inside.** The new app lives at `/`. Today's page moves to `/old` unchanged and opens from the sidebar as "Old tools". When a new screen covers an old one, that part is no longer needed. In 1e the page is deleted, once you say so.
 
 | | Split the page first (#139, #140 today) | New app beside it (proposed) |
 |---|---|---|
@@ -99,9 +127,9 @@ One script will fetch, build and start the app, so you still paste one command. 
 | Signing, disk image, updates | To be built | Tools exist |
 | Force quit during a conversion | Leaves `ffmpeg` running (PR #187) | Stops within 5 s, because the server was its own process |
 
-**Pick: merge #136 now, and freeze it.** In 1e the Tauri window replaces it, together with running the server as its own process (#194), so that work is done once. The page talks to either window through one small file with four functions: choose a path, drop files, notify, and "am I in the app?".
+**Pick: the window from #136, for as long as only you use Segue.** Tauri is looked at again in Share it, where its tools for signing and updates matter. The page talks to the window through one small file with four functions: choose a path, drop files, notify, and "am I in the app?". So a later switch touches that file and the window, not your screens.
 
-**Strongest argument against:** two windows get built, and about 380 lines are thrown away. They are already written, and they give you a Mac app from day one.
+**Strongest argument against:** if you share Segue later, about 380 lines of window code are replaced. They are already written, and waiting for Tauri would give you nothing now.
 
 ## Choice 4: open source for sound and pictures
 
@@ -150,7 +178,9 @@ It is alive (8.1.7 came on 26 December), BSD-licensed, and can colour by frequen
 
 **Jumps with key lock.** A stretcher needs to hear a little music before it sounds right. At a jump that music has not been played, but it is in memory. So a second stretcher is made ready at the landing place and takes over with a 5 ms fade. I measured getting Signalsmith ready at 200 places: usually 1.2 ms, at worst 2.4 ms, on this machine. The limit for a 256-sample buffer is 5.8 ms. The next loop round is always known, so it can be prepared off the sound thread. A sudden jump can wait for the beat, or start with pitch following for a moment. How it *sounds* is test 4.
 
-**The screen guesses between messages,** as online games do. The engine sends "at this moment I was here, at this speed" only when something changes, and the page works out every frame itself. Nothing depends on 60 messages a second.
+**The screen guesses between messages,** as online games do. The engine sends "at this moment I was here, at this speed" when something changes, and once a second as a check. The page works out every frame itself. Level meters can't be guessed, so they are sent about 30 times a second.
+
+**What moves is drawn on its own.** Playheads, waveforms, meters and the dial each have their own canvas, drawn once per frame straight from the engine's last message. They never go through the state of the screen, so the table and panels are not redrawn while music plays. Test 5 counts that.
 
 **The engine has its own door.** Page and engine talk over a local socket with the same Host and Origin checks as the server, plus a secret made at start. Otherwise any website you visit could press play.
 
@@ -166,10 +196,10 @@ They run beside milestone 1. If one fails, the plan changes before the engine is
 | 2 | **Grids** (#210): 20 of your tracks, all formats | Median under 5 ms, none over 10, after the corrections above | A correction per format | 1a |
 | 3 | **Gear** (#210) | Every control arrives. Pad to sound under 15 ms. Cue on outputs 3-4 | Fewer devices, or direct USB later | 1a |
 | 4 | **Loops and jumps** with key lock on, from 1/8 beat to 32 bars | At 0 % each round is the file bit for bit, outside 5 ms at the seam. Ready within half a buffer (2.9 ms) in 999 of 1,000. You hear no click | Jumps only on the beat, or pitch follows for a moment | 1b |
-| 5 | **Drawing** in the Mac's web view: two moving waveforms and the long table | Under 1 % of frames later than 20 ms over 5 minutes. Picture and sound within 17 ms | Simpler waves, then WebGL | 1a, on a small page |
+| 5 | **Drawing** in the Mac's web view: two moving waveforms and the long table | Under 1 % of frames later than 20 ms over 5 minutes. Picture and sound within 17 ms. Table and panels redrawn 0 times while playing | Simpler waves, then WebGL | 1a, on a small page |
 | 6 | **No dropouts:** two decks with key lock, 30 minutes, during an import | None. Slowest buffer under 2.9 ms | Larger buffer | 1b |
 | 7 | **Plugins:** your four and a gater, in JUCE and vst3-host | They load, open and stay in time. Killing the helper does not stop the music | Audio Unit version, or only when saving the mix | 2a |
-| 8 | **Signing:** Python, `ffmpeg` and the Rust parts, sent to Apple | Opens on another Mac without a blocking warning | Stop and rethink the package | start of 1e |
+| 8 | **Signing:** Python, `ffmpeg` and the Rust parts, sent to Apple | Opens on another Mac without a blocking warning | Stop and rethink the package | start of Share it |
 
 Tests 4 and 6 share one small two-deck page with play, cue, loop, jump and nudge. You can play with it already in 1b, and its sound code becomes the engine's start.
 
@@ -230,9 +260,10 @@ The set stores what follows what. A deck is only *where a track is playing right
 
 | Wish | Milestone |
 |---|---|
-| Loop, loop jump, nudge, cue, hotcues | 1b on a test page, 2b with mouse and keys, 2c on hardware |
+| Loop, loop jump, nudge, cue, hotcues | 1b on a test page, 2b with mouse and keys, 2d on hardware |
 | Drawing volume, EQ and filter | 2b |
-| X1, Z1 and other controllers, headphone cue, recording automation from hands | 2c |
+| Explore: hearing candidates in the mix | 2c |
+| X1, Z1 and other controllers, headphone cue, recording automation from hands | 2d |
 | Plugins, and drawing or recording their knobs | 2e |
 | The tagging game | 1c, designed in its own thread first |
 | Looper deck | 3b |
@@ -252,7 +283,7 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 | Milestone | Issue | Model, effort | After | Goal metrics |
 |---|---|---|---|---|
 | 1a | **New:** land what is waiting (#202, #186, #187, #226) | Sonnet, medium, auto | #136 | All suites green. On a copy of a library, no audio file changes |
-| 1a | #140 New app beside the old: look, sidebar, find, texts in one place (#184), `/old` | Sonnet, medium | Questions 1 and 2 | Every old feature reachable. Old browser test passes with only its address changed. Contrast as in `look.md` |
+| 1a | #140 New app beside the old: look, sidebar, find, texts in one place (#184), `/old` | Sonnet, medium | #136 | Shared definitions are in place and tested in all three languages. Every old feature reachable. Old browser test passes with only its address changed. Contrast as in `look.md` |
 | 1a | #144 Library: covers, tracks, artists, record, focus | Sonnet, medium | #140 | Opens under 300 ms with 10,000 tracks. Counts equal the old page's for the same filter |
 | 1a | **New:** waveforms and the player bar | Sonnet, medium | #186, #140 | Start of sound within 1 ms of `ffmpeg` in six formats. Under 50 MB for 10,000 tracks. Test 5 |
 | 1a | #181 Music drive isn't connected | Sonnet, low, auto | #202 | Message within 2 s. Nothing hangs |
@@ -269,19 +300,17 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 | 1d | **New:** Health and History, with #192 | Sonnet, medium | #145 | Replaces Duplicates and Recover. Every count opens its tracks |
 | 1e | #80 Export and convert, with #127 | Sonnet, medium | #145 | Every old export and format is reachable |
 | 1e | #196 Preferences and sign-ins | Sonnet, medium | #140 | Every setting is reachable. No login in logs |
-| 1e | #148 First run | Sonnet, medium | #142 | Under 60 s and 6 clicks. An existing setup is unchanged, byte for byte |
-| 1e | #194 Tauri window, server as its own process | Sonnet, medium | #136 | Nothing runs 10 s after quit, force quit or crash. One copy per library |
-| 1e | #195 Signed app to download | Sonnet, medium | #194, question 5 | Test 8. Under 300 MB. The build fails if a plugin of beets is missing |
-| 1e | #149 A real person, and `/old` deleted | Sonnet, low, auto | all of 1 | First record within 5 minutes, unaided |
+| 1e | #194 Server as its own process, in the window from #136 | Sonnet, medium | #136 | Nothing runs 10 s after quit, force quit or crash. One copy per library |
+| 1e | **New:** the old page goes | Sonnet, low, auto | all of 1 | A list of every old function and where it is now. Deleted only on your word |
 | 2a | #211 Set model, second round: the five gaps | Opus, medium | #223 | Old test sets still open. 1,000 random edits undo to the start |
 | 2a | #212 Engine core | Opus, high, then medium | #211, tests 1 to 6 | Playback and saved file are identical. 0 % is the file, bit for bit. 30 minutes with no dropout |
 | 2a | **New:** the line and Shape, must-play first (#226) | Sonnet, high | #211, #152 | A set of 20 from 5 must-plays. The line is right with unmarked energy. Exact length (#157) |
 | 2b | #213 Timeline: joins, loops, jump, slip, pin, swap | Sonnet, medium | #212 | Every drag has a key. ⌘Z undoes each |
 | 2b | **New:** grid editor | Sonnet, medium | #212 | A bent grid stays in every set that uses the track. Undo goes to the right place |
 | 2b | **New:** draw lanes, save the mix | Sonnet, medium | #213 | The 30-minute mixtape. A drawn bass swap sounds the same in the file |
-| 2c | **New:** two decks and the action list | Opus, medium | #212 | Keyboard, mouse and MIDI give the same edit. Nothing jumps on pick-up |
-| 2c | #215 Controllers, learn, takes, lights | Sonnet, medium | above | A take plays back as heard. A new device is learned in under 5 minutes |
-| 2d | #214 Explore and Compare | Sonnet, high | #213 | A candidate is heard within one bar |
+| 2c | #214 Explore and Compare | Sonnet, high | #213 | A candidate is heard within one bar |
+| 2d | **New:** two decks and the action list | Opus, medium | #212 | Keyboard, mouse and MIDI give the same edit. Nothing jumps on pick-up |
+| 2d | #215 Controllers, learn, takes, lights | Sonnet, medium | above | A take plays back as heard. A new device is learned in under 5 minutes |
 | 2e | #219 Plugins | Opus, medium | test 7, #213 | Killing the helper does not stop the music. The headphone plugin is never in the file |
 | 2e | #216 Phrases, energy and keys from sound | Opus, high | #212 | Your own past joins beat random ones in 70 % |
 | 2e | #217 Search by phrase | Sonnet, medium | #214, #216 | Under 100 ms for the whole collection |
@@ -289,6 +318,9 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 | 3b | #218 Pads | Sonnet, medium | #215 | Pad to sound under 15 ms |
 | 3b | **New:** looper deck | Sonnet, medium | #218 | Four bars from a track to a placed loop in under 5 s |
 | 3c | #172 Stems | Opus, medium | #220 | Licence of the model settled first |
+| Share | #148 First run | Sonnet, medium | #142 | Under 60 s and 6 clicks. An existing setup is unchanged, byte for byte |
+| Share | #195 Signed app to download, and Tauri or not | Sonnet, medium | #194 | Test 8. Under 300 MB. The build fails if a plugin of beets is missing |
+| Share | #149 A real person tries it | Sonnet, low, auto | both above | First record within 5 minutes, unaided |
 
 **Settle in #152 first:** `track-facts-data-model.md` holds one answer per question, such as one energy. Your words are many per track, and that has no table yet.
 
@@ -296,7 +328,7 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 
 | PR | What to do |
 |---|---|
-| #136 Mac app | **You test, then merge.** No new features after that |
+| #136 Mac app | **You test, then merge.** After that only #194 changes it |
 | #202 Find the library | **Rebase, merge** first. It stops the app opening the wrong library |
 | #186 `segue.db` and identity | **Rebase onto #185, merge.** You read its marked rules first. Copy `library.db` before the first start, because it reads every audio file once and gives every item an id |
 | #187 Packaging spike | **Merge without its workflow file** |
@@ -314,9 +346,10 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 | #76 | **Close** in 1a, when the app says Segue |
 | #159, #193 | **Close** when PR #186 and PR #202 are merged |
 | #184 | **Do as part of #140** in 1a, so no new screen has a sentence in its code |
-| #39, #80, #140, #142, #144, #145, #146, #148, #149, #152, #153, #154, #160, #181, #191, #192, #194, #195, #196 | **Keep, change to the table above.** Milestone 1 |
+| #39, #80, #140, #142, #144, #145, #146, #152, #153, #154, #160, #181, #191, #192, #194, #196 | **Keep, change to the table above.** Milestone 1 |
 | #211 to #217, #219 | **Keep, change.** Milestone 2 |
 | #172, #218, #220 | **Keep.** Milestone 3 |
+| #148, #149, #195 | **Keep, park** until Share it |
 | #59 | **Move to #212.** The engine sets each track's level |
 | #168 | **Split.** Energy from file tags to #152, the curve to #216 |
 | #171 | **Move to #144,** as two switches |
@@ -324,11 +357,11 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 | #156, #165, #173 | **Merge into #216** |
 | #207 | **Close** when 2b is done. Its ideas are listed in `segue.md` |
 | #175 | **Close** when #219 is done |
-| #169, #137 | **Park until 2d and 2e.** #169 waits for you to mark the 33 pairs |
-| #161, #158, #170, #155 | **Park until after 2d.** Play history then feeds Explore |
+| #169, #137 | **Park until 2c and 2e.** #169 waits for you to mark the 33 pairs |
+| #161, #158, #170, #155 | **Park until after 2c.** Play history then feeds Explore |
 | #166, #167 | **Park** until #216 shows what the sound can tell |
 | #25, #26 | **Park until 2b.** Then: which parts of a set can Traktor and Rekordbox take? |
-| #139 | **Close,** if question 2 is a yes |
+| #139 | **Close.** You chose to build beside |
 | #119, #120, #122, #124, #125, #126, #127, #89 | **Close.** They repair a page that gets deleted. What they ask for is written into #144, #145, #80 and Health first |
 | #147, #233 | **Close** with PR #234 |
 | #178 | **Close,** and delete `ui-prototype/` |
@@ -338,7 +371,7 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 
 ## Ready to create after your yes
 
-**Twelve GitHub milestones:** 1a See and hear · 1b Add music · 1c Tag it · 1d Fix and find · 1e Only Segue · 2a Hear a set · 2b First mixtape · 2c Hands · 2d Explore · 2e Plugins and phrases · 3a Play a gig · 3b Pads and looper deck. Stems get one when 3b is near.
+**Thirteen GitHub milestones:** 1a See and hear · 1b Add music · 1c Tag it · 1d Fix and find · 1e Only Segue · 2a Hear a set · 2b First mixtape · 2c Explore · 2d Hands · 2e Plugins and phrases · 3a Play a gig · 3b Pads and looper deck · Share it. Stems get one when 3b is near.
 
 **One tracking issue:**
 
@@ -352,14 +385,15 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 > - [ ] **1b** Drop a folder in, answer only what is unsure
 > - [ ] **1c** Words, energy and the tagging game
 > - [ ] **1d** Fix, clean up, undo, collections
-> - [ ] **1e** The old page is gone, and a friend can install Segue
+> - [ ] **1e** Everything happens in the new app
 > - [ ] **2a** Hear a set, mixed on the beat
 > - [ ] **2b** A 30-minute mixtape worth sending
-> - [ ] **2c** Two decks on X1 and Z1, hands recorded
-> - [ ] **2d** Hear candidates in the mix
+> - [ ] **2c** Hear candidates in the mix
+> - [ ] **2d** Two decks on X1 and Z1, hands recorded
 > - [ ] **2e** Plugins, and search by phrase
 > - [ ] **3a** A 60-minute gig
 > - [ ] **3b** Pads and the looper deck
+> - [ ] **Share it** Others can install it. Not before it is stable
 >
 > **Engine tests:** 1 key lock · 2 grids · 3 gear · 4 loops · 5 drawing · 6 dropouts · 7 plugins · 8 signing
 >
