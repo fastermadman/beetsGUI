@@ -283,7 +283,7 @@ A MacBook Air M4 with 16 GB.
 - **The dial is the signature.** It sits in Explore and Play, and is what your encoder turns.
 - **Few frames, large type, one filled button per group.** Readable at arm's length in the dark.
 
-Drawings: [screens.html](segue/screens.html). Text needs room for words 40 % longer (#184).
+Worked out for every screen in [look.md](look.md) (draft, #233), which adds a light theme and one exception for key colours. Drawings: [screens.html](segue/screens.html). Text needs room for words 40 % longer (#184).
 
 ## What Altitude, Depth and Range changed
 

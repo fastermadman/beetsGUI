@@ -18,6 +18,7 @@ source-artifact: https://claude.ai/artifact/LeWHJxFkXH9JLENe5akRZ8
 >
 > **Also settled by the plan:** hash router with lazy `import()` per route; view contract `mount(el, ctx)` with cleanup via `ctx.signal`; legacy `.content` stays unmoved as the "legacy host"; `legacy-bridge.js` is the only file touching legacy globals; no store; `/ui/` sent with `Cache-Control: no-cache`; four PR slices.
 > **Open check:** on the Mac, a pywebview handler bound on a parent element must get `pywebviewFullPath` for drops on children (PR 4 of #140).
+> **Look:** [look.md](look.md) (draft, #233) proposes other fonts, tokens and sidebar content than this page. Once approved, it wins on looks.
 > **Assumes** #138 and #139 have landed. Nothing in this document is built yet.
 > **Figures:** the shell-layout figure exists only in the original document (see `source-artifact`).
 

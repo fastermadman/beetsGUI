@@ -5,7 +5,7 @@ language: en
 issues: [235, 150, 151, 164, 221, 139, 140, 182]
 ---
 
-> **Approved 2026-12-27** by FasterMadman. Written for #235. How it is built: [docs/building.md](../building.md). It says what to build on and in what order. *What* Segue is stands in [segue.md](segue.md), how it looks in `look.md` (PR #234). Index: [README.md](README.md).
+> **Approved 2026-12-27** by FasterMadman. Written for #235. How it is built: [docs/building.md](../building.md). It says what to build on and in what order. *What* Segue is stands in [segue.md](segue.md), how it looks in [look.md](look.md). Index: [README.md](README.md).
 
 # Segue build plan
 
