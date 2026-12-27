@@ -9,3 +9,5 @@ gear-check.txt
 gear-log.jsonl
 
 tools/keylock-test/.work/
+ui/node_modules/
+ui/dist/

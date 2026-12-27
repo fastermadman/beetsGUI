@@ -1,0 +1,18 @@
+{
+  "app.name": "Segue",
+  "app.empty": "The new app is being built here.",
+  "chip.remove": "Remove {label}",
+  "energy.level": "Energy {level} of 5",
+  "energy.none": "Energy not marked",
+  "key.none": "set",
+  "parts.title": "Parts",
+  "parts.light": "Light theme",
+  "parts.longer": "Longer words",
+  "parts.camelot": "Camelot names",
+  "parts.sample.primary": "Add music",
+  "parts.sample.plain": "Show in Finder",
+  "parts.sample.on": "Key colours",
+  "parts.sample.quiet": "Not now",
+  "parts.sample.disabled": "Nothing to undo",
+  "parts.sample.word": "Warm up"
+}
