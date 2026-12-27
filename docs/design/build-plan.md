@@ -286,11 +286,11 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 
 | Milestone | Issue | Model, effort | After | Goal metrics |
 |---|---|---|---|---|
-| 1a | **New:** land what is waiting (#202, #186, #187, #226) | Sonnet, medium, auto | #136 | All suites green. On a copy of a library, no audio file changes |
-| 1a | **New:** the foundation: tokens, shared definitions, texts, and the checks | Sonnet, medium, auto | #234 | Each check fails on a planted mistake. An empty page builds, tests and starts with one command |
+| 1a | #238 land what is waiting (#202, #186, #187, #226) | Sonnet, medium, auto | #136 | All suites green. On a copy of a library, no audio file changes |
+| 1a | #237 the foundation: tokens, shared definitions, texts, and the checks | Sonnet, medium, auto | #234 | Each check fails on a planted mistake. An empty page builds, tests and starts with one command |
 | 1a | #140 New app beside the old: look, sidebar, find, texts in one place (#184), `/old` | Sonnet, medium | the foundation | Every old feature reachable. Old browser test passes with only its address changed. Contrast as in `look.md` |
 | 1a | #144 Library: covers, tracks, artists, record, focus | Sonnet, medium | #140 | Opens under 300 ms with 10,000 tracks. Counts equal the old page's for the same filter |
-| 1a | **New:** waveforms and the player bar | Sonnet, medium | #186, #140 | Start of sound within 1 ms of `ffmpeg` in six formats. Under 50 MB for 10,000 tracks. Test 5 |
+| 1a | #239 waveforms and the player bar | Sonnet, medium | #186, #140 | Start of sound within 1 ms of `ffmpeg` in six formats. Under 50 MB for 10,000 tracks. Test 5 |
 | 1a | #181 Music drive isn't connected | Sonnet, low, auto | #202 | Message within 2 s. Nothing hangs |
 | 1b | #142 Add music and Needs you | Sonnet, medium | #140 | A sure record needs 0 clicks, a question 1 key. Every file is accounted for |
 | 1b | #191 One answer for several alike | Sonnet, medium | #142 | A changed count is refused. Nothing is deleted |
@@ -378,7 +378,7 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 
 **Thirteen GitHub milestones:** 1a See and hear · 1b Add music · 1c Tag it · 1d Fix and find · 1e Only Segue · 2a Hear a set · 2b First mixtape · 2c Explore · 2d Hands · 2e Plugins and phrases · 3a Play a gig · 3b Pads and looper deck · Share it. Stems get one when 3b is near.
 
-**One tracking issue:**
+**One tracking issue, created 2026-12-27 as #240. It is the live version, the text here is the first one:**
 
 > **Segue: build order (tracking)**
 >

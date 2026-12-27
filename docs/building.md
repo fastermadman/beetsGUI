@@ -1,6 +1,6 @@
 # How Segue is built
 
-Rules for the new app (`ui/`, `engine/`, `contracts/`). The aim is to build each thing once, right the first time. General working rules are in [LEAN.md](https://github.com/fastermadman/dev-workflow/blob/main/LEAN.md) and are not repeated here.
+Rules for the new app (`ui/`, `engine/`, `contracts/`). The aim is to build each thing once, right the first time. Solid and lasting, without ceremony. General working rules are in [LEAN.md](https://github.com/fastermadman/dev-workflow/blob/main/LEAN.md) and are not repeated here.
 
 ## Right from the first line
 
@@ -14,6 +14,10 @@ These are expensive to change later, so they come before any screen:
 | Data that crosses between languages | `contracts/`, or the Rust set types | Types written by hand in two places |
 | Every action and its key | One action list | A key handler inside a screen |
 | Changes to tracks and sets | The change log, or `sets.db` | A write that cannot be undone |
+
+## Cost is counted over the app's whole life
+
+What is quick to build can be expensive to live with. When two ways differ, compare what each costs to change, test, debug and keep up to date over the years, not only to write. Take the one that is cheapest over time, also when it takes longer now, and say so in the PR. That is no reason to build for needs nobody has yet: extra code costs something every year too.
 
 ## Reuse only when it is worth it
 
