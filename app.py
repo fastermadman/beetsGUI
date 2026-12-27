@@ -172,6 +172,10 @@ def start_backend(preferred: int = None):
     # first request just waits in the backlog — no readiness poll needed.
     srv = ServerThread(server.app, port)
     srv.start()
+    # What server.py's __main__ does at startup, which importing it skips:
+    # carry out "Needs you" answers given before the last shutdown (#141).
+    import importsession
+    threading.Thread(target=importsession.wake, daemon=True).start()
     return url, srv
 
 

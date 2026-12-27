@@ -24,6 +24,8 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+import yaml
+
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -356,10 +358,92 @@ def main():
             hd_tips = page.evaluate(
                 "() => document.querySelectorAll('#prefs-dialog .auth-card-hd .tip-box').length")
             assert hd_tips == 0, f'{hd_tips} tooltip(s) inside a card header onclick'
-            assert page.evaluate(
-                "() => document.getElementById('config-out').textContent.includes('directory:')"), \
-                'Generate did not produce a config'
-            page.evaluate("() => document.getElementById('prefs-dialog').close()")
+            # #128: Preferences shows this file's settings, not the app's
+            # defaults, and a save changes only what was touched.
+            config = tmp / 'beets' / 'config.yaml'
+            before = config.read_text()
+            page.evaluate("() => openPrefs()")
+            page.wait_for_selector('#config-review-btn:enabled')
+            assert page.input_value('#cfg-dir') == str(tmp / 'library')
+            assert page.input_value('#cfg-lib') == str(tmp / 'beets' / 'library.db')
+            assert page.eval_on_selector_all('.plugin:checked', 'e => e.length') == 0
+            page.click('#config-review-btn')
+            page.wait_for_selector('#config-save-result >> text=Nothing to change')
+            page.fill('#bp4-user', 'smoke-user')
+            page.click('#config-review-btn')
+            page.wait_for_selector('#config-confirm-btn')
+            diff = page.inner_text('#config-diff').splitlines()
+            assert [d for d in diff if d[:1] in '+-'] == [
+                '+beatport4:', '+  username: smoke-user'], diff
+            assert config.read_text() == before, 'the review wrote the file'
+            # An edit after the review takes the Confirm button away.
+            page.fill('#bp4-user', 'smoke-user-2')
+            assert page.locator('#config-confirm-btn').count() == 0
+            # So does picking a path with Browse….
+            page.click('#config-review-btn')
+            page.wait_for_selector('#config-confirm-btn')
+            page.route('**/pick', lambda route: route.fulfill(
+                json={'ok': True, 'path': str(tmp / 'picked.db')}))
+            page.evaluate("() => browsePath('cfg-lib', 'save')")
+            page.wait_for_selector('#config-confirm-btn', state='detached')
+            page.unroute('**/pick')
+            page.fill('#cfg-lib', str(tmp / 'beets' / 'library.db'))
+            page.click('#config-review-btn')
+            page.click('#config-confirm-btn')
+            page.wait_for_selector('#config-save-result >> text=Saved')
+            assert config.read_text() == \
+                before + 'beatport4:\n  username: smoke-user-2\n'
+            assert page.input_value('#bp4-user') == 'smoke-user-2'
+
+            # Excluded folders: an old `import: ignore:` is called out, one
+            # click ticks them, and the save writes the key beets reads.
+            saved = config.read_text()
+            config.write_text(saved + 'import:\n  ignore: [Stems]\n')
+            page.evaluate("() => loadConfigForm()")
+            page.click('#config-tick-unused')
+            page.click('#config-review-btn')
+            page.click('#config-confirm-btn')
+            page.wait_for_selector('#config-save-result >> text=Saved')
+            assert yaml.safe_load(config.read_text())['ignore'][-1] == 'Stems'
+            page.wait_for_function(
+                "() => document.getElementById('import-exclusions')"
+                ".textContent === 'Stems'")
+            config.write_text(saved)
+
+            # Settings beets never reads: said, and fixed through the review.
+            config.write_text(saved + 'embedart:\n  if_empty: yes\n')
+            page.evaluate("() => loadConfigForm()")
+            page.click('#config-cleanup')
+            page.click('#config-confirm-btn')
+            page.wait_for_selector('#config-save-result >> text=Saved')
+            assert yaml.safe_load(config.read_text())['embedart'] == {
+                'ifempty': True}
+            config.write_text(saved)
+
+            # Update from files (#189): the previewed number of missing files
+            # goes back to the server, and many of them need a yes first.
+            update = page.evaluate('''async () => {
+                const realFetch = window.fetch, realConfirm = window.confirm;
+                const sent = [], asked = [];
+                window.fetch = (url, opts) => {
+                    sent.push(JSON.parse(opts.body));
+                    return Promise.resolve({json:()=>Promise.resolve(
+                        {ok:true, output:['gone','  deleted'], missing:9, needs_confirm:true})});
+                };
+                const tick = () => new Promise(r => setTimeout(r, 20));
+                runUpdate(); await tick();
+                window.confirm = msg => { asked.push(msg); return false; };
+                runMaint('update', true); await tick();
+                const afterNo = sent.length;
+                window.confirm = () => true;
+                runMaint('update', true); await tick();
+                window.fetch = realFetch; window.confirm = realConfirm;
+                return {afterNo, asked, last: sent[sent.length - 1]};
+            }''')
+            assert update['afterNo'] == 1, f'Cancel still sent the update: {update}'
+            assert '9 tracks' in update['asked'][0], update
+            assert update['last']['expect_missing'] == 9, update
+            assert update['last']['pretend'] is False, update
 
             # Desktop app (app.py): with the pywebview bridge present,
             # Browse… must use its picker sheet, not /pick's osascript
@@ -392,6 +476,31 @@ def main():
             assert desktop['icloud'], 'a dropped iCloud path must warn like a typed one'
             assert not picks, f'desktop Browse… still hit /pick: {picks}'
             assert not errors, f'console errors in the desktop bridge path: {errors}'
+
+            # #129: every tooltip opens inside the window, narrow or wide. It is
+            # display:none until hover/focus, so no page-overflow check sees it.
+            # A fresh page: the steps above leave things open that block focus.
+            tips = browser.new_page()
+            tips.goto(BASE, wait_until='networkidle')
+            tips.wait_for_selector('#splash', state='hidden')
+            for width in (320, 660, 701, 1280):
+                tips.set_viewport_size({'width': width, 'height': 800})
+                off = tips.evaluate('''() => [...document.querySelectorAll('.tip-wrap')].flatMap(w => {
+                    const hidden = [];
+                    for (let e = w; e !== document.body; e = e.parentElement)
+                        if (getComputedStyle(e).display === 'none') {
+                            hidden.push([e, e.style.display]); e.style.display = 'block';
+                        }
+                    // Forced open: a tip inside a disabled button cannot take focus.
+                    const tip = w.querySelector('.tip-box');
+                    tip.style.display = 'block';
+                    const box = tip.getBoundingClientRect();
+                    tip.style.display = '';
+                    hidden.forEach(([e, d]) => e.style.display = d);
+                    return box.width && box.left >= 0 && box.right <= document.documentElement.clientWidth
+                        ? [] : [w.textContent.trim().slice(0, 60)];
+                })''')
+                assert not off, f'tooltips outside a {width}px window: {off}'
 
             browser.close()
 

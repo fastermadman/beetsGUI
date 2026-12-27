@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Segue: three key screens</title>
+<!-- Static drawings for docs/design/segue.md. Invented tracks, no app code. -->
+<style>
+body{margin:0;background:#000}canvas{display:block;width:1440px;height:900px;margin-bottom:24px}
+</style>
+<canvas id="explore"></canvas><canvas id="timeline"></canvas><canvas id="play"></canvas>
+<script>
+const BG='#131211',INK='#EFEAE0',DIM='#A39C8F',LINE='#34312D',PLAN='#6F695F',HAND='#FFFFFF'
+// One colour rule: hue is where the sound sits, low to high. Nothing else has colour.
+const HUE=[[0,[226,74,51]],[.25,[238,146,48]],[.5,[150,190,84]],[.75,[66,160,214]],[1,[150,128,232]]]
+function hue(x,a=1){x=Math.max(0,Math.min(1,x));let i=0;while(i<HUE.length-2&&x>HUE[i+1][0])i++
+ const [p,c]=HUE[i],[q,d]=HUE[i+1],t=(x-p)/(q-p);return `rgba(${c.map((v,k)=>Math.round(v+(d[k]-v)*t)).join()},${a})`}
+function rng(s){return()=>{s=(s*16807)%2147483647;return s/2147483647}}
+let c,W=1440,H=900
+function screen(id){const e=document.getElementById(id),d=window.devicePixelRatio||1;e.width=W*d;e.height=H*d;c=e.getContext('2d');c.scale(d,d);c.fillStyle=BG;c.fillRect(0,0,W,H)}
+function T(s,x,y,o={}){c.font=`${o.b?600:400} ${o.z||15}px "Jost Variable",Jost,Futura,Helvetica,sans-serif`;c.fillStyle=o.c||INK;c.textAlign=o.a||'left';c.textBaseline='alphabetic';c.fillText(s,x,y)}
+function L(x,y,X,Y,k=LINE,w=1,d=[]){c.strokeStyle=k;c.lineWidth=w;c.setLineDash(d);c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke();c.setLineDash([])}
+function R(x,y,w,h,r,f,s,lw=1,d=[]){c.beginPath();c.roundRect(x,y,w,h,r);if(f){c.fillStyle=f;c.fill()}if(s){c.strokeStyle=s;c.lineWidth=lw;c.setLineDash(d);c.stroke();c.setLineDash([])}}
+function C(x,y,r,f,s,lw=1){c.beginPath();c.arc(x,y,r,0,7);if(f){c.fillStyle=f;c.fill()}if(s){c.strokeStyle=s;c.lineWidth=lw;c.stroke()}}
+function button(s,x,y,w,on,key){R(x,y,w,34,17,on?INK:null,on?null:'#57524A');T(s,x+(key?16:w/2),y+22,{c:on?BG:INK,a:key?'left':'center'});if(key)T(key,x+w-14,y+22,{c:on?'#5a554c':DIM,a:'right',z:13})}
+// kinds of bars: [level, where the sound sits]
+const K={kick:[.62,.05],drums:[.72,.2],full:[.95,.34],chords:[.62,.56],air:[.4,.84],thin:[.32,.66]}
+function wave(x,y,w,h,kinds,seed,a=1){const r=rng(seed),n=Math.floor(w/3)
+ for(let i=0;i<n;i++){const f=i/n*kinds.length,k=K[kinds[Math.floor(f)]],beat=(f*4)%1,hit=Math.exp(-beat*4),low=k[1]<.4
+  const v=k[0]*(low?.42+.58*hit:.7+.3*r())*(.8+.2*r()),q=k[1]+(low?(1-hit)*.34:0)+(r()-.5)*.14
+  c.fillStyle=hue(q,a);const hh=Math.max(2,v*h);c.fillRect(x+i*3,y+(h-hh)/2,2,hh)}}
+function ring(x,y,r0,r1,kinds,seed,a=1){const r=rng(seed),n=kinds.length*24
+ for(let i=0;i<n;i++){const f=i/n*kinds.length,k=K[kinds[Math.floor(f)]],beat=(f*4)%1,hit=Math.exp(-beat*4),low=k[1]<.4
+  const v=k[0]*(low?.4+.6*hit:.7+.3*r()),q=k[1]+(low?(1-hit)*.34:0)+(r()-.5)*.14,t=-Math.PI/2+i/n*2*Math.PI
+  c.strokeStyle=hue(q,a);c.lineWidth=2;c.beginPath();c.moveTo(x+Math.cos(t)*r0,y+Math.sin(t)*r0);const e=r0+(r1-r0)*Math.max(.08,v);c.lineTo(x+Math.cos(t)*e,y+Math.sin(t)*e);c.stroke()}}
+const rep=(k,n)=>Array(n).fill(k)
+function dial(x,y,s,inner,outer,at){
+ ring(x,y,78*s,140*s,inner,7);ring(x,y,152*s,214*s,outer,31)
+ for(let i=0;i<16;i++){const t=-Math.PI/2+i/16*2*Math.PI,b=i%4==0;L(x+Math.cos(t)*143*s,y+Math.sin(t)*143*s,x+Math.cos(t)*(b?151:148)*s,y+Math.sin(t)*(b?151:148)*s,b?INK:PLAN,b?2:1)}
+ const t=-Math.PI/2+at*2*Math.PI;L(x+Math.cos(t)*72*s,y+Math.sin(t)*72*s,x+Math.cos(t)*220*s,y+Math.sin(t)*220*s,HAND,3)
+ T('1',x,y-222*s,{a:'center',z:16})}
+function head(name,right){T('Segue',32,42,{z:20});T(name,120,42,{z:20,c:DIM});T(right,W-32,42,{a:'right',c:DIM})}
+
+// 1. Explore ---------------------------------------------------------------
+screen('explore');head('Friday tape','Undo  ⌘Z')
+T('After Low Tide',32,92,{z:30});T('Bars 129 to 144 are looping. Rest on a track to hear it come in.',32,118,{c:DIM})
+button('Lift',W-600+20,72,86,true,'L');button('Hold',W-600+114,72,90,false,'H');button('Breathe',W-600+212,72,112,false,'B')
+const fx=32,fy=146,fw=800,fh=612,cx=fx+fw*.5,cy=fy+fh*.56
+const cols=[['4 steps down',.07],['2 down',.18],['1 down',.31],['same key',.5],['1 up',.69],['2 up',.82],['4 up',.93]]
+for(const [n,p] of cols){L(fx+fw*p,fy+6,fx+fw*p,fy+fh-26,'#24221f');T(n,fx+fw*p,fy+fh-6,{a:'center',c:DIM,z:13})}
+T('faster',fx,fy+20,{c:DIM,z:13});T('slower',fx,fy+fh-34,{c:DIM,z:13});L(fx,cy,fx+fw,cy,'#24221f')
+const g=rng(42);for(let i=0;i<150;i++){const p=cols[Math.floor(g()*7)][1]+(g()-.5)*.1,yy=fy+20+g()*(fh-70),near=Math.abs(p-.5)<.26&&Math.abs(yy-cy)<170,X=fx+fw*p
+ if((X>cx+130&&X<cx+350&&yy>cy-125&&yy<cy-65)||(X>cx-45&&X<cx+50&&yy>cy+8&&yy<cy+50)||(X>cx-90&&X<cx-10&&yy>cy-175&&yy<cy-135))continue
+ C(fx+fw*p,yy,near?5.5:3.5,hue(.05+g()*.9,near?.95:.32))}
+const pick=[cx+148,cy-92];const trail=[[cx-210,cy+108],[cx-150,cy+60],[cx,cy]]
+for(let i=0;i<2;i++)L(...trail[i],...trail[i+1],PLAN,2);C(...trail[0],6,PLAN);C(...trail[1],6,PLAN)
+L(cx,cy,...pick,HAND,2.5);C(cx,cy,13,BG,INK,2);C(cx,cy,7,hue(.2));C(...pick,15,BG,HAND,3);C(...pick,8,hue(.58))
+T('Low Tide',cx+2,cy+38,{a:'center'});T('Paper Lanterns',pick[0]+24,pick[1]-6,{b:1,z:17});T('one key step up, 0.8 % faster',pick[0]+24,pick[1]+14,{c:DIM,z:13})
+const gem=[cx-28,cy-148];L(cx,cy,...gem,PLAN,2);C(...gem,7,hue(.8),INK,2);T('Keeper',gem[0]-14,gem[1]-10,{a:'right',c:INK,z:13})
+const dx=1140,dy=366;dial(dx,dy,.98,[...rep('drums',8),...rep('kick',8)],[...rep('thin',4),...rep('chords',8),...rep('full',4)],.34)
+T('Bar 6 of 16',dx,dy-6,{a:'center',z:17});T('turn to slip',dx,dy+16,{a:'center',c:DIM,z:13})
+T('inside: Low Tide',dx-214,dy+238,{c:DIM,z:13});T('outside: Paper Lanterns',dx+214,dy+238,{c:DIM,z:13,a:'right'})
+const why=[['Notes','Low Tide plays drums only here, so no key can clash.',''],['Low end','Two basslines from bar 13.','Swap bass at 13'],['Energy','Up one step, as the curve asks.','']]
+why.forEach((w,i)=>{const y=646+i*32;T(w[0],888,y,{c:DIM});T(w[1],960,y);if(w[2]){R(1262,y-20,146,28,14,null,'#57524A');T(w[2],1335,y-1,{a:'center',z:14})}})
+button('Add to set',888,734,124,true);button('Keep this join',1024,734,148,false,'K');button('Next best',1184,734,122,false,'N')
+L(32,786,W-32,786)
+let sx=32;for(const [n,w,k,s] of [['Harbour',230,[...rep('thin',2),...rep('drums',6),...rep('full',6),...rep('kick',2)],3],['Slow Glass',260,[...rep('kick',3),...rep('full',9),...rep('chords',3),...rep('drums',3)],5],['Low Tide',250,[...rep('air',2),...rep('full',10),...rep('drums',4)],9]]){wave(sx,806,w,44,k,s);T(n,sx,874,{z:14});sx+=w-14}
+R(sx+22,806,220,44,8,null,'#57524A',1.5,[5,5]);T('Paper Lanterns, if you add it',sx+132,833,{a:'center',c:DIM,z:14})
+T('18:40 of 60:00',W-32,833,{a:'right',c:DIM})
+
+// 2. Timeline --------------------------------------------------------------
+screen('timeline');head('Friday tape','Saved   ·   Undo  ⌘Z')
+let ox=32;for(const [w,k,s] of [[190,[...rep('thin',2),...rep('full',8)],3],[220,[...rep('kick',3),...rep('full',9)],5],[250,[...rep('air',2),...rep('full',10),...rep('drums',5)],9],[230,[...rep('thin',3),...rep('chords',5),...rep('full',8)],31],[170,[...rep('drums',4),...rep('full',6)],15],[190,[...rep('chords',4),...rep('full',8)],17]]){wave(ox,66,w,30,k,s,.75);ox+=w+2}
+R(458,60,214,42,6,null,HAND,2);T('42:10 so far',W-32,88,{a:'right',c:DIM})
+T('Low Tide into Paper Lanterns',32,152,{z:30});T('The loop runs four times, so the chords land on bar 145.',32,178,{c:DIM})
+const x0=32,bw=17.2,bar=b=>x0+(b-97)*bw
+for(let b=97;b<=177;b+=8){L(bar(b),206,bar(b),770,(b-97)%16==0?'#34312D':'#211f1c');T(b,bar(b)+5,218,{c:(b-97)%16==0?INK:DIM,z:13})}
+const ay=232,by=372,hh=108
+wave(bar(97),ay,bw*24,hh,[...rep('full',16),...rep('drums',8)],9)
+for(let i=0;i<4;i++){const x=bar(121+i*4);R(x+1,ay-4,bw*4-2,hh+8,6,i?'rgba(255,255,255,.035)':'rgba(255,255,255,.09)',i?'#57524A':HAND,i?1:2);wave(x+4,ay+(i?14:0),bw*4-8,i?hh-28:hh,rep('drums',4),77,i?.55:1)}
+wave(bar(137),ay,bw*16,hh,[...rep('drums',8),...rep('kick',8)],12)
+R(bar(137)-16,ay+hh/2-17,32,34,8,HAND);T('4×',bar(137),ay+hh/2+6,{a:'center',c:BG,b:1})
+T('Low Tide',bar(97),ay+hh+20,{z:14});T('drag to repeat',bar(137)+4,ay+hh+20,{c:DIM,z:13})
+wave(bar(129),by,bw*49,hh,[...rep('thin',8),...rep('air',8),...rep('chords',16),...rep('full',17)],31)
+T('Paper Lanterns',bar(129),by+hh+20,{z:14})
+L(bar(145),206,bar(145),by+hh+6,HAND,2);R(bar(145)-1,by-26,96,22,4,HAND);T('chords, 145',bar(145)+47,by-10,{a:'center',c:BG,z:13})
+C(bar(129),by-14,8,null,INK,2);L(bar(129),by-6,bar(129),by+4,INK,2);T('pinned',bar(129)-14,by-9,{a:'right',c:DIM,z:13})
+function lane(n,y,pts,k,w){T(n,bar(129)-14,y+26,{a:'right',c:DIM,z:14});L(bar(129),y+42,bar(153),y+42,'#24221f');c.strokeStyle=k;c.lineWidth=w;c.beginPath();pts.forEach(([b,v],i)=>{const X=bar(b),Y=y+40-v*36;i?c.lineTo(X,Y):c.moveTo(X,Y)});c.stroke();if(w>2)for(const [b,v] of pts)C(bar(b),y+40-v*36,4,BG,k,2)}
+lane('Low Tide volume',524,[[129,1],[145,1],[153,0]],PLAN,2);lane('Low Tide bass',582,[[129,1],[141,1],[141,0],[153,0]],PLAN,2)
+lane('Paper Lanterns bass',640,[[129,0],[141,0],[141,1],[153,1]],PLAN,2)
+const r2=rng(5),hand=[];for(let b=129;b<=153;b+=1)hand.push([b,Math.min(1,Math.max(0,(b-129)/22+Math.sin(b*.8)*.05))]);lane('Paper Lanterns filter',698,hand,HAND,2.4)
+T('from your hands, take 3',bar(153)+14,724,{z:14});T('drawn by the bass swap',bar(153)+14,608,{c:DIM,z:14})
+L(bar(134.4),206,bar(134.4),760,INK,1.5)
+button('Repeat',32,812,120,true,'R');button('Pin',164,812,90,false,'P');button('Grab to pad',266,812,144,false,'G');button('Marker',422,812,112,false,'M');button('Record hands',546,812,152,false,'T')
+T('4 bars selected in Low Tide, drums',W-32,834,{a:'right',c:DIM})
+
+// 3. Play ------------------------------------------------------------------
+screen('play');head('Friday tape','On air   ·   42:10');C(W-150,37,5,HAND)
+dial(420,440,1.36,[...rep('drums',8),...rep('kick',8)],[...rep('thin',4),...rep('air',4),...rep('chords',8)],.6)
+T('10',420,452,{a:'center',z:64});T('of 16 bars',420,480,{a:'center',c:DIM})
+T('Low Tide',56,110,{z:30});T('repeat 3 of 4',56,136,{c:DIM});T('Paper Lanterns',784,110,{z:30,a:'right'});T('126.0, key lock off',784,136,{c:DIM,a:'right'})
+T('Pads',880,110,{z:20});const pads=[['kick','.05'],['clap',.42],['hats',.86],['bass 4 bars',.12],['chords 8 bars',.58],['vocal',.66],['ride',.92],['fill',.34]]
+pads.forEach(([n,h],i)=>{const x=880+(i%4)*132,y=130+Math.floor(i/4)*132,on=i==2||i==4;R(x,y,120,120,14,hue(+h,on?1:.34),on?HAND:null,3);T(n,x+12,y+106,{c:on?BG:INK,z:14})})
+T('Hands and plan',880,440,{z:20})
+;[['Low Tide volume',.85,.85,'follows the plan'],['Low Tide bass',.0,.0,'follows the plan'],['Paper Lanterns bass',.72,.72,'in your hand'],['Paper Lanterns filter',.35,.62,'turn up to pick up']].forEach(([n,p,h,s],i)=>{const y=476+i*46;T(n,880,y);L(1070,y-5,1250,y-5,'#46423b',4);C(1070+180*p,y-5,7,PLAN);if(i>1)C(1070+180*h,y-5,8,i==2?HAND:null,HAND,2);T(s,1272,y,{c:i>1?INK:DIM,z:14})})
+button('Back to the plan',880,668,166,false,'Esc');
+L(32,770,W-32,770);T('Next',32,802,{c:DIM});wave(90,784,330,40,[...rep('drums',4),...rep('full',6)],15);T('Glass Pier',90,848,{z:14})
+T('Ways out',470,802,{c:DIM});wave(560,784,240,40,[...rep('chords',4),...rep('full',5)],17,.8);T('Night Ferry, a keeper',560,848,{z:14});wave(830,784,240,40,[...rep('kick',4),...rep('full',5)],19,.8);T('Copper Line, faster',830,848,{z:14})
+T('everything you do is kept as take 4',W-32,810,{a:'right',c:DIM})
+</script>

@@ -18,7 +18,6 @@ import threading
 import time
 from pathlib import Path
 
-import yaml
 
 try:
     from flask import (Flask, Response, request, send_file, send_from_directory,
@@ -36,9 +35,11 @@ try:
     import importsession
     import jobs
     import libops
+    import parked
     import retag
     import settings
     import sync
+    import thumbs
     import traktor
     import transcode
     from beets.ui import UserError
@@ -374,6 +375,10 @@ def _order_by(sorts, default, dynamic=None):
     return ', '.join(c + suffix for c in cols)
 
 
+# The album grid offers only these three (#143).
+GRID_SORTS = {k: ALBUM_SORTS[k] for k in ('added', 'artist', 'year')}
+
+
 def _page(default_limit=200, max_limit=1000):
     """(limit, offset) from the query string. Raises ValueError on garbage."""
     return (min(int(request.args.get('limit', default_limit)), max_limit),
@@ -452,6 +457,72 @@ def library():
         return jsonify({'ok': True, 'albums': albums, 'total': total})
     except sqlite3.Error as e:
         return jsonify({'ok': False, 'error': str(e)}), 500
+
+
+def _has_art(artpath):
+    return bool(artpath) and os.path.isfile(resolve_item_path(artpath))
+
+
+@app.route('/library/albums')
+def library_albums():
+    """One page of the album grid (#143).
+
+    ?scope= is the standard scope object as JSON; as everywhere, its ids are
+    item ids. Sends values only, so the client words and formats them.
+    """
+    try:
+        limit, offset = _page(default_limit=60, max_limit=500)
+    except ValueError:
+        return jsonify({'ok': False,
+                        'error': 'limit and offset must be integers'}), 400
+    try:
+        scope = json.loads(request.args.get('scope') or '{}')
+    except ValueError:
+        return jsonify({'ok': False, 'error': 'scope must be JSON'}), 400
+    q = libops.scope_query({'scope': scope}).strip()
+
+    con = _library_con()
+    if con is None:
+        return jsonify({'ok': True, 'albums': [], 'total': 0})
+
+    where = '1' + _filter_sql(q, 'albums')
+    # a.id last: without a unique tie-breaker, rows that compare equal can
+    # show up on two pages or on none.
+    order = _order_by(GRID_SORTS, 'artist')
+    order += ', a.id' + (' DESC' if request.args.get('dir') == 'desc' else '')
+    try:
+        rows = con.execute(f'''
+            SELECT a.id, a.album AS title, a.albumartist, a.year, a.label,
+                   a.added, a.artpath
+            FROM albums a WHERE {where}
+            ORDER BY {order} LIMIT ? OFFSET ?
+        ''', (max(limit, 0), offset)).fetchall()
+        total = con.execute(
+            f'SELECT COUNT(*) FROM albums a WHERE {where}').fetchone()[0]
+        # One query for the whole page's tracks. Counts the album's every
+        # track, not only those the scope matched.
+        formats = {}
+        ids = ','.join(str(r['id']) for r in rows)
+        for r in con.execute(f'''
+            SELECT album_id, format, COUNT(*) AS n FROM items
+            WHERE album_id IN ({ids})
+            GROUP BY album_id, format ORDER BY album_id, n DESC, format
+        '''):
+            formats.setdefault(r['album_id'], []).append((r['format'], r['n']))
+    except sqlite3.Error as e:
+        return jsonify({'ok': False, 'error': str(e)}), 500
+    finally:
+        con.close()
+
+    albums = []
+    for row in rows:
+        album = dict(row)
+        found = formats.get(album['id'], [])
+        album['format'] = ' + '.join(f for f, _ in found if f)
+        album['track_count'] = sum(n for _, n in found)
+        album['has_art'] = _has_art(album.pop('artpath'))
+        albums.append(album)
+    return jsonify({'ok': True, 'albums': albums, 'total': total})
 
 
 @app.route('/library/tracks')
@@ -626,8 +697,13 @@ def pick_path():
 @app.route('/art/<int:album_id>')
 def album_art(album_id):
     """Cover art for an album, if beets has any on disk. Same id-only
-    addressing as /stream — nothing here ever fetches or generates art, it
-    only serves what fetchart/embedart already put at albums.artpath."""
+    addressing as /stream — nothing here ever fetches art, it only serves
+    what fetchart/embedart already put at albums.artpath, or with ?size=
+    a cached thumbnail of it (#143)."""
+    size = request.args.get('size')
+    if size is not None and size not in map(str, thumbs.SIZES):
+        return jsonify({'ok': False, 'error': 'size must be one of '
+                        + ', '.join(map(str, thumbs.SIZES))}), 400
     con = _library_con()
     if con is None:
         return jsonify({'ok': False, 'error': 'no library database'}), 404
@@ -638,7 +714,12 @@ def album_art(album_id):
     path = resolve_item_path(row['artpath'])
     if not os.path.isfile(path):
         return jsonify({'ok': False, 'error': 'art file is missing from disk'}), 404
-    return send_file(path, conditional=True)
+    if size is None:
+        return send_file(path, conditional=True)
+    thumb = thumbs.thumbnail(album_id, path, int(size))
+    if thumb is None:
+        return jsonify({'ok': False, 'error': 'could not make a thumbnail'}), 404
+    return send_file(thumb, mimetype='image/jpeg', conditional=True)
 
 
 @app.route('/duplicates')
@@ -715,17 +796,27 @@ def library_modify():
 
 @app.route('/library/update', methods=['POST'])
 def library_update():
-    """Body: {"scope": {...}, "pretend": true}. `pretend` defaults to true:
-    this rewrites library rows, so an omitted flag must not mean "do it"."""
+    """Body: {"scope": {...}, "pretend": true, "expect_missing": 12}.
+    `pretend` defaults to true: this rewrites library rows, so an omitted flag
+    must not mean "do it". `expect_missing` is the previewed number of tracks
+    without a file, needed before many of them are dropped (libops.update)."""
     if busy := _busy_response():
         return busy
     data = request.get_json(silent=True) or {}
+    expect = data.get('expect_missing')
+    if isinstance(expect, bool) or not isinstance(expect, int):
+        expect = None
     try:
-        output = libops.update(libops.scope_query(data),
-                               bool(data.get('pretend', True)))
+        output, missing = libops.update(libops.scope_query(data),
+                                        bool(data.get('pretend', True)), expect)
+    except libops.MessageError as e:
+        status = 400 if e.code == 'update.folder_unavailable' else 409
+        return jsonify({'ok': False, 'error': str(e), 'code': e.code,
+                        'values': e.values}), status
     except UserError as e:
         return jsonify({'ok': False, 'error': str(e)}), 400
-    return jsonify({'ok': True, 'output': output})
+    return jsonify({'ok': True, 'output': output, 'missing': missing,
+                    'needs_confirm': missing > libops.MAX_UNCONFIRMED_MISSING})
 
 
 @app.route('/library/write', methods=['POST'])
@@ -1170,55 +1261,94 @@ def status():
     })
 
 
+_config_save_lock = threading.Lock()
+
+
+def _editable_config_path() -> str:
+    """The config file Preferences may write. Never get_config_path()'s
+    ~/.config/beets guess: if beets can't say where its config is, writing
+    somewhere likely is how the wrong file gets replaced."""
+    try:
+        return _resolve_config_path()
+    except Exception:
+        # A fresh install has no file yet. beets still names it, after any
+        # database migration messages.
+        r = subprocess.run([find_beet(), 'config', '--path'],
+                           capture_output=True, text=True, timeout=30)
+        for line in r.stdout.splitlines():
+            path = line.strip()
+            if (r.returncode == 0 and os.path.isabs(path)
+                    and os.path.basename(path) == 'config.yaml'):
+                return path
+        raise configwriter.ConfigError(
+            'beets did not say where its config file is')
+
+
+def _read_config(path):
+    """The file's bytes, or None if there is none. Other errors propagate: an
+    unreadable file must not look like a missing one."""
+    try:
+        return Path(path).read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _config_error(e, status=400):
+    return jsonify({'ok': False, 'error': str(e)}), status
+
+
+@app.route('/config/form')
+def config_form():
+    """The current config as Preferences should show it. Passwords and tokens
+    are never included."""
+    try:
+        path = _editable_config_path()
+        return jsonify({'ok': True, 'path': path,
+                        **configwriter.form(_read_config(path), path)})
+    except (ValueError, OSError, subprocess.SubprocessError) as e:
+        return _config_error(e)
+
+
 @app.route('/config/save', methods=['POST'])
 def config_save():
-    """Write Preferences to config.yaml (#128). Body is the field values in
-    configwriter.render()'s shape, plus {"dry_run": true} to get the
-    rendered text and the warnings back without touching the file — which
-    is what the Save dialog's diff is built from.
+    """Apply the changed Preferences controls to config.yaml (#128).
 
-    The server never accepts YAML here: it accepts values and renders the
-    file itself, so no request field can become a key. See configwriter's
-    module docstring for why that is the whole security argument, and for
-    what it does and does not claim.
+    Body: {"changes": {...}, "revision": from /config/form, "dry_run": bool}.
+    A dry run returns the line diff and `reviewed`, a hash of the file it
+    would write. The real save must send that back, so nothing the user has
+    not seen can be written.
+
+    The server never accepts YAML here; see configwriter's module docstring.
     """
     body = request.get_json(silent=True) or {}
-    path = get_config_path()
-    old_text = ''
-    if os.path.exists(path):
-        old_text = Path(path).read_text(encoding='utf-8', errors='replace')
+    changes = body.get('changes')
+    if not isinstance(changes, dict):
+        return _config_error('reload the page and try again')
     try:
-        old = yaml.safe_load(old_text) or {}
-    except yaml.YAMLError as e:
-        return jsonify({'ok': False,
-                        'error': f'existing config is not valid YAML: {e}'}), 400
-    if not isinstance(old, dict):
-        return jsonify({'ok': False,
-                        'error': f'{path} is not a YAML mapping'}), 400
-
-    try:
-        rendered = configwriter.render(body)
-        merged = configwriter.merge(old, rendered)
-        text = configwriter.dumps(merged)
-    except configwriter.ConfigError as e:
-        return jsonify({'ok': False, 'error': str(e)}), 400
-
-    result = {
-        'ok': True,
-        'path': path,
-        'config': text,
-        'previous': old_text,
-        'comments_dropped': configwriter.count_comments(old_text),
-        'preserved_risky': configwriter.preserved_risky(merged, rendered),
-        'dropped_plugins': configwriter.dropped_plugins(old, rendered),
-    }
-    if body.get('dry_run'):
-        return jsonify({**result, 'dry_run': True})
-
-    try:
-        backup = configwriter.write_config(path, text)
-    except OSError as e:
-        return jsonify({'ok': False, 'error': f'could not write {path}: {e}'}), 500
+        with _config_save_lock:
+            path = _editable_config_path()
+            raw = _read_config(path)
+            if body.get('revision') != configwriter.revision(raw):
+                return _config_error(
+                    'your config file changed since Preferences read it. '
+                    'Nothing was written. Close Preferences and open it again',
+                    409)
+            new, review = configwriter.prepare(raw, path, changes)
+            result = {'ok': True, 'path': path, **review,
+                      'reviewed': configwriter.revision(new)}
+            if body.get('dry_run'):
+                return jsonify({**result, 'dry_run': True})
+            if body.get('reviewed') != result['reviewed']:
+                return _config_error('this is not what you reviewed. Nothing '
+                                     'was written; review again', 409)
+            if review['nothing_to_change']:
+                return jsonify({**result, 'backup': None,
+                                'restart_required': False})
+            backup = configwriter.write_config(path, new, raw)
+    except ValueError as e:
+        return _config_error(e)
+    except (OSError, subprocess.SubprocessError) as e:
+        return _config_error(f'could not save the config: {e}', 500)
 
     # The saved `directory:`/`library:` make the cached successful
     # resolutions stale, which is the same silent-misdirection failure #12
@@ -1237,7 +1367,8 @@ def config_save():
 
 @app.route('/import/start', methods=['POST'])
 def import_start():
-    """Start an import. Body: {"path": "...", "mode": "interactive",
+    """Start an import. Body: {"path": "...", "mode": "interactive"
+    ("auto" never asks and parks what it is unsure of, see /parked),
     "handling": "copy", "incremental": false, "singleton": false,
     "log_path": null} or {"paths": [...]} instead of "path" for a curated
     multi-folder selection (e.g. from Unimported or an fd search)."""
@@ -1294,7 +1425,7 @@ def convert_start():
 
 @app.route('/sync/start', methods=['POST'])
 def sync_start():
-    """Body: {"kind": "mbsync"|"bpsync", "scope": {...}}. Progress streams
+    """Body: {"kind": "mbsync", "scope": {...}}. Progress streams
     on /jobs/<id>/events."""
     data = request.get_json(silent=True) or {}
     try:
@@ -1453,6 +1584,10 @@ def traktor_results():
     if not Path(path).exists():
         return jsonify({'ok': True, 'total': 0, 'tracks': [], 'scanned': False,
                         'assumptions': [], 'sources': [], 'stats': {}})
+    if traktor.is_outdated(path):
+        return jsonify({'ok': True, 'total': 0, 'tracks': [], 'scanned': False,
+                        'outdated': True, 'assumptions': [], 'sources': [],
+                        'stats': {}})
     state = traktor.load_state(path)
     # Re-checked on every read rather than only at scan time: the point of the
     # list is "what do I still need", and importing a recovered track is
@@ -1599,6 +1734,65 @@ def import_decide(job_id):
     return jsonify({'ok': True})
 
 
+@app.route('/import/runs/<run_id>')
+def import_run(run_id):
+    """One import's page in the ledger: how many albums and files it found,
+    what became of each, and why. The same summary is in the import's 'done'
+    event; this one can be read later, also after a restart."""
+    store = parked.store()
+    summary = store.summary(run_id)
+    if not summary:
+        return jsonify({'ok': False, 'error': 'unknown import run'}), 404
+    return jsonify({'ok': True, 'summary': summary,
+                    'entries': [parked.public(e) for e in store.entries(run_id)]})
+
+
+# ── Needs you: albums an import set aside (parked.py) ─────────────────────────
+
+@app.route('/parked')
+def parked_list():
+    """Albums waiting for an answer, plus those that failed and can be tried
+    again. `groups` counts the waiting ones by the kind of question."""
+    importsession.wake()
+    items = [parked.public(e) for e in parked.store().entries(states=('parked',))]
+    failed = [parked.public(e) for e in parked.store().entries(states=('failed',))]
+    groups = {}
+    for item in items:
+        groups[item['code']] = groups.get(item['code'], 0) + 1
+    return jsonify({'ok': True, 'count': len(items), 'groups': groups,
+                    'items': items, 'failed': failed})
+
+
+@app.route('/parked/count')
+def parked_count():
+    importsession.wake()
+    return jsonify({'ok': True, 'count': parked.store().count('parked'),
+                    'failed': parked.store().count('failed')})
+
+
+def _answer_parked(entry_id, reply):
+    try:
+        entry, job_id = importsession.answer_parked(entry_id, reply)
+    except importsession.AnswerError as e:
+        return jsonify({'ok': False, 'error': str(e), 'code': e.code}), e.status
+    return jsonify({'ok': True, 'item': parked.public(entry), 'job_id': job_id})
+
+
+@app.route('/parked/<entry_id>/resolve', methods=['POST'])
+def parked_resolve(entry_id):
+    """Answer a parked album. Body: {"choice": one of the item's `choices`,
+    "candidate": 0 (for apply), "id": "..." (for id)}.
+
+    Always accepted, also while another job runs: the answer is stored and
+    carried out when its turn comes. `job_id` is set if that is right now."""
+    return _answer_parked(entry_id, request.get_json(silent=True) or {})
+
+
+@app.route('/parked/<entry_id>/skip', methods=['POST'])
+def parked_skip(entry_id):
+    return _answer_parked(entry_id, {'choice': 'skip'})
+
+
 # ── Start ───────────────────────────────────────────────────────────────────────
 if __name__ == '__main__':
     beet = find_beet()
@@ -1615,6 +1809,9 @@ if __name__ == '__main__':
 
     if OPEN_APP:
         threading.Thread(target=open_app_when_ready, daemon=True).start()
+
+    # Answers given before the last shutdown but not carried out yet.
+    threading.Thread(target=importsession.wake, daemon=True).start()
 
     try:
         app.run(
