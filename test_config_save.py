@@ -41,9 +41,8 @@ import yamlpatch
 EMITTABLE = {
     'directory', 'library', 'plugins',
     'import', 'import.move', 'import.copy', 'import.write',
-    'import.valid_extensions', 'ignore',
+    'ignore',
     'paths', 'paths.default', 'paths.singleton', 'paths.comp',
-    'autotagger', 'autotagger.strong_rec_thresh',
     'musicbrainz', 'musicbrainz.data_source_mismatch_penalty',
     'musicbrainz.user', 'musicbrainz.pass',
     'chroma', 'chroma.auto',
@@ -51,7 +50,7 @@ EMITTABLE = {
     'beatport4.username', 'beatport4.password',
     'discogs', 'discogs.data_source_mismatch_penalty', 'discogs.user_token',
     'fetchart', 'fetchart.auto', 'fetchart.sources',
-    'embedart', 'embedart.auto', 'embedart.if_empty',
+    'embedart', 'embedart.auto', 'embedart.ifempty',
     'lastgenre', 'lastgenre.auto', 'lastgenre.source', 'lastgenre.count',
     'lastgenre.min_weight', 'lastgenre.fallback',
     'convert', 'convert.format', 'convert.never_convert_lossy_files',
@@ -133,6 +132,59 @@ def test_offered_plugins_exist():
                if f.parts[0] == 'beetsplug' and len(f.parts) > 1}
     missing = boxes - shipped - set(EXTRA_PACKAGE_PLUGINS)
     assert not missing, f'offered but not shipped with beets: {sorted(missing)}'
+
+
+def test_written_settings_are_ones_beets_reads():
+    """A key beets never reads is a setting the user believes in and does not
+    have (`if_empty` for `ifempty` replaced embedded cover art)."""
+    core = beets.IncludeLazyConfig('beets', 'beets')
+    core.read(user=False)
+    cfg = configwriter.render(_fields(
+        Path(tempfile.gettempdir()), plugins=[], exclusions=['x']))
+    for key, value in cfg.items():
+        if key == 'paths':                     # its keys are queries
+            continue
+        assert key in core.keys(), key
+        if isinstance(value, dict):
+            assert not set(value) - set(core[key].keys()), (key, value)
+
+    for name, preset in configwriter.PLUGIN_PRESETS.items():
+        if not preset or name in EXTRA_PACKAGE_PLUGINS:
+            continue
+        source = ''.join(
+            f.locate().read_text(encoding='utf-8')
+            for f in metadata.files('beets')
+            if f.suffix == '.py' and f.parts[0] == 'beetsplug'
+            and Path(f.parts[1]).stem in (name, '_utils'))
+        source += (Path(beets.__file__).parent / 'metadata_plugins.py').read_text(
+            encoding='utf-8')
+        for key in preset:
+            assert re.search(rf'\b{key}\b["\']?\s*[:\]]|\[["\']{key}["\']\]|'
+                             rf'\.{key}\b', source), (name, key)
+
+
+def test_cleanup_removes_only_what_beets_never_reads(tmp):
+    old = ('import:\n  copy: yes\n  valid_extensions: [.mp3]\n'
+           'plugins: [embedart, bpsync, dirfields]\n'
+           'embedart:\n  auto: yes   # mine\n  if_empty: true\n'
+           'autotagger:\n  strong_rec_thresh: 0.04\nother: 1\n')
+    form = configwriter.form(old.encode(), str(tmp / 'config.yaml'))
+    assert len(form['dead_settings']) == 5, form['dead_settings']
+    new, _ = _save(tmp, old, {'cleanup': True})
+    assert yamlpatch.load(new) == {
+        'import': {'copy': True}, 'plugins': ['embedart'],
+        'embedart': {'auto': True, 'ifempty': True}, 'other': 1}, new
+    assert 'auto: yes   # mine' in new
+
+    # One the user set stays, as does their own autotagger value.
+    mine = ('embedart:\n  ifempty: no\n  if_empty: true\n'
+            'autotagger:\n  strong_rec_thresh: 0.1\n')
+    new, _ = _save(tmp, mine, {'cleanup': True})
+    assert yamlpatch.load(new)['embedart'] == {'ifempty': False}, new
+    assert 'strong_rec_thresh: 0.1' in new
+    # Saving something else never touches them.
+    new, _ = _save(tmp, old, {'plugins': {'add': ['missing']}})
+    assert 'if_empty: true' in new and 'valid_extensions' in new
 
 
 def test_no_request_field_becomes_a_key(tmp):

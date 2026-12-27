@@ -649,7 +649,6 @@
           </div>
           <div class="btn-row">
             <button class="btn" onclick="startSync('mbsync')">Re-fetch from MusicBrainz <span class="mono">(mbsync)</span> <span class="tip-wrap"><i class="tip-icon" tabindex="0">ℹ</i><span class="tip-box">Network call per track/album — can be slow on a real library.</span></span></button>
-            <button class="btn" onclick="startSync('bpsync')">Re-fetch from Beatport <span class="mono">(bpsync)</span></button>
             <button class="btn" onclick="showMissing()">Find tracks missing from albums <span class="mono">(missing)</span></button>
           </div>
           <div class="btn-row">
@@ -930,7 +929,6 @@
           <label class="check-item"><input type="checkbox" class="plugin" value="embedart"> embedart <span class="badge badge-rec">recommended</span></label>
           <label class="check-item"><input type="checkbox" class="plugin" value="lastgenre"> lastgenre <span class="badge badge-rec">recommended</span></label>
           <label class="check-item"><input type="checkbox" class="plugin" value="fromfilename"> fromfilename <span class="badge badge-rec">recommended</span></label>
-          <label class="check-item"><input type="checkbox" class="plugin" value="bpsync"> bpsync <span class="badge badge-rec">recommended</span></label>
           <label class="check-item"><input type="checkbox" class="plugin" value="convert"> convert</label>
           <label class="check-item"><input type="checkbox" class="plugin" value="autobpm"> autobpm</label>
           <label class="check-item"><input type="checkbox" class="plugin" value="keyfinder"> keyfinder</label>
@@ -947,7 +945,7 @@
         </div>
       </div>
       <div class="section">
-        <div class="section-title">Import — exclude folders<span class="tip-wrap"><i class="tip-icon" tabindex="0">ℹ</i><span class="tip-box">A file or folder with exactly this name is skipped on import (* is a wildcard, capitals count). valid_extensions is always enabled in the generated config: a whitelist blocks every non-audio file (.jpg, .als, .nml, wavedata) without having to list them.</span></span></div>
+        <div class="section-title">Import — exclude folders<span class="tip-wrap"><i class="tip-icon" tabindex="0">ℹ</i><span class="tip-box">A file or folder with exactly this name is skipped on import (* is a wildcard, capitals count).</span></span></div>
         <div class="check-row">
           <label class="check-item"><input type="checkbox" class="excl" value="Samples"> Samples</label>
           <label class="check-item"><input type="checkbox" class="excl" value="Sample"> Sample</label>
@@ -1000,17 +998,6 @@
             <div class="hint">Nothing to enter — OAuth runs by itself on your first import, and beets saves the token to <span class="mono">~/.config/beets/</span>.</div>
           </div>
           <div class="alert alert-red" style="font-size:10px; margin-top:0.5rem;">⚠ Discogs token gives full access to your account — keep it private.</div>
-        </div>
-      </div>
-      <div class="auth-card" id="card-mb">
-        <div class="auth-card-hd" onclick="toggleCard('card-mb')">
-          <span><span class="auth-status" id="status-mb"></span><span class="auth-card-title">MusicBrainz</span></span>
-          <span class="auth-card-chevron">▼</span>
-        </div>
-        <div class="auth-card-body">
-          <div class="field"><label>Username</label><input type="text" id="mb-user" placeholder="your_username"></div>
-          <div class="field"><label>Password</label><input type="password" id="mb-pass" placeholder="••••••••"></div>
-          <div class="alert alert-yellow" style="font-size:10px;">⚠ Password stored in plain text in config.yaml. Create account: <a href="https://musicbrainz.org/account/register" target="_blank" style="color:inherit;">musicbrainz.org</a></div>
         </div>
       </div>
       <div class="auth-card" id="card-bp4">
@@ -1811,7 +1798,7 @@ function attachJob(id,onDone,queuedBehind){
   jobRunner.es.onmessage=e=>handleJobEvent(JSON.parse(e.data));
   pollJobQueue();
 }
-// mbsync/bpsync only checkpoint between phases, not between items within a
+// mbsync only checkpoint between phases, not between items within a
 // phase (see server.py's /jobs/<id>/abort docstring) — a click here can
 // legitimately sit for minutes with no SSE event. Give feedback immediately
 // instead of leaving the last status line frozen with no sign anything
@@ -3309,10 +3296,10 @@ function updatePathPreview(){
 const CONFIG_CONTROLS={
   directory:'#cfg-dir',library:'#cfg-lib',import_strategy:'input[name="cfg-import"]',
   paths:'#path-artist,#path-album,#path-track',plugins:'.plugin',exclusions:'.excl',
-  mb_user:'#mb-user',mb_pass:'#mb-pass',discogs_token:'#discogs-token',
+  discogs_token:'#discogs-token',
   bp4_user:'#bp4-user',bp4_pass:'#bp4-pass',bp4_art:'#bp4-art',bp4_priority:'#bp4-priority',
 };
-const CONFIG_TEXT=['directory','library','mb_user','mb_pass','discogs_token','bp4_user','bp4_pass','bp4_priority'];
+const CONFIG_TEXT=['directory','library','discogs_token','bp4_user','bp4_pass','bp4_priority'];
 let configForm=null;        // what /config/form said, plus `shown`: the controls as filled
 let pendingConfigSave=null; // the exact request that was reviewed
 
@@ -3340,7 +3327,7 @@ function fillConfigForm(form){
   configEls('paths').forEach(e=>e.value=(v.paths||{})[e.id.slice(5)]||'');
   ['plugins','exclusions'].forEach(n=>configEls(n).forEach(c=>c.checked=v[n].includes(c.value)));
   configEls('bp4_art')[0].checked=v.bp4_art;
-  Object.entries({mb_pass:'••••••••',discogs_token:'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',bp4_pass:'••••••••'})
+  Object.entries({discogs_token:'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',bp4_pass:'••••••••'})
     .forEach(([n,hint])=>configEls(n)[0].placeholder=
       form.saved_secrets.includes(n)?'saved — leave blank to keep it':hint);
   updatePathPreview();
@@ -3372,6 +3359,7 @@ function loadConfigForm(){
     if(data.locked.length)notes.push('Set in an included file, so greyed out here: '+data.locked.join(', ')+'.');
     status.innerHTML=notes.map(n=>configAlert('yellow',n)).join('');
     if(data.unused_exclusions.length)showUnusedExclusions(status,data);
+    if(data.dead_settings.length)showDeadSettings(status,data);
   }).catch(()=>{status.innerHTML=configAlert('red','Nothing can be saved: could not reach the server.');});
 }
 
@@ -3386,6 +3374,17 @@ function showUnusedExclusions(status,data){
   button.id='config-tick-unused';
   button.textContent='Tick them below';
   button.onclick=()=>{boxes.forEach(c=>c.checked=true);clearConfigReview();};
+  status.appendChild(button);
+}
+
+// Settings beets never reads. The fix goes through the same review and save.
+function showDeadSettings(status,data){
+  status.insertAdjacentHTML('beforeend',configAlert('yellow','Your file has settings that do nothing: '+data.dead_settings.join('; ')+'.'));
+  const button=document.createElement('button');
+  button.className='btn btn-sm';
+  button.id='config-cleanup';
+  button.textContent='Review the fix';
+  button.onclick=()=>reviewConfigSave({cleanup:true});
   status.appendChild(button);
 }
 
@@ -3428,16 +3427,17 @@ function clearConfigReview(){
 // adversarial-pass comment: the two-step shape in #36 is for destructive
 // library operations; borrowing its ceremony here adds clicks without
 // adding safety, since a save here is reviewed inline before it commits).
-function reviewConfigSave(){
+function reviewConfigSave(extra){
   if(!configForm)return;
   clearConfigReview();
   const out=document.getElementById('config-save-result');
-  const body={changes:configChanges(),revision:configForm.revision};
+  const changes=()=>({...configChanges(),...extra});
+  const body={changes:changes(),revision:configForm.revision};
   const sent=JSON.stringify(body.changes);
   out.innerHTML='<div class="lib-empty">Checking…</div>';
   postJSON('/config/save',{...body,dry_run:true}).then(data=>{
     // Edited while the server was answering: this review is already stale.
-    if(!configForm||JSON.stringify(configChanges())!==sent){out.innerHTML='';return;}
+    if(!configForm||JSON.stringify(changes())!==sent){out.innerHTML='';return;}
     if(!data.ok){out.innerHTML=configAlert('red',data.error||'Could not build config.');return;}
     pendingConfigSave={...body,reviewed:data.reviewed};
     out.innerHTML=renderConfigReview(data);

@@ -369,15 +369,15 @@ def main():
             assert page.eval_on_selector_all('.plugin:checked', 'e => e.length') == 0
             page.click('#config-review-btn')
             page.wait_for_selector('#config-save-result >> text=Nothing to change')
-            page.fill('#mb-user', 'smoke-user')
+            page.fill('#bp4-user', 'smoke-user')
             page.click('#config-review-btn')
             page.wait_for_selector('#config-confirm-btn')
             diff = page.inner_text('#config-diff').splitlines()
             assert [d for d in diff if d[:1] in '+-'] == [
-                '+musicbrainz:', '+  user: smoke-user'], diff
+                '+beatport4:', '+  username: smoke-user'], diff
             assert config.read_text() == before, 'the review wrote the file'
             # An edit after the review takes the Confirm button away.
-            page.fill('#mb-user', 'smoke-user-2')
+            page.fill('#bp4-user', 'smoke-user-2')
             assert page.locator('#config-confirm-btn').count() == 0
             # So does picking a path with Browse….
             page.click('#config-review-btn')
@@ -392,8 +392,8 @@ def main():
             page.click('#config-confirm-btn')
             page.wait_for_selector('#config-save-result >> text=Saved')
             assert config.read_text() == \
-                before + 'musicbrainz:\n  user: smoke-user-2\n'
-            assert page.input_value('#mb-user') == 'smoke-user-2'
+                before + 'beatport4:\n  username: smoke-user-2\n'
+            assert page.input_value('#bp4-user') == 'smoke-user-2'
 
             # Excluded folders: an old `import: ignore:` is called out, one
             # click ticks them, and the save writes the key beets reads.
@@ -408,6 +408,16 @@ def main():
             page.wait_for_function(
                 "() => document.getElementById('import-exclusions')"
                 ".textContent === 'Stems'")
+            config.write_text(saved)
+
+            # Settings beets never reads: said, and fixed through the review.
+            config.write_text(saved + 'embedart:\n  if_empty: yes\n')
+            page.evaluate("() => loadConfigForm()")
+            page.click('#config-cleanup')
+            page.click('#config-confirm-btn')
+            page.wait_for_selector('#config-save-result >> text=Saved')
+            assert yaml.safe_load(config.read_text())['embedart'] == {
+                'ifempty': True}
             config.write_text(saved)
 
             # Update from files (#189): the previewed number of missing files

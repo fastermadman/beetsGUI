@@ -202,7 +202,7 @@ points at the old paths. Export the playlists *before* the import (Export tab â†
 
 Metadata sources: `musicbrainz` `chroma` `beatport4` `discogs` `deezer` `spotify` `tidal`
 
-Enrichment: `fetchart` `embedart` `lastgenre` `fromfilename` `bpsync` `autobpm` `keyfinder` `replaygain` `lyrics`
+Enrichment: `fetchart` `embedart` `lastgenre` `fromfilename` `autobpm` `keyfinder` `replaygain` `lyrics`
 
 Maintenance: `duplicates` `missing` `mbsync` `importfeeds` `scrub` `smartplaylist` `unimported`
 
