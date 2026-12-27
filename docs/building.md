@@ -2,6 +2,16 @@
 
 Rules for the new app (`ui/`, `engine/`, `contracts/`). The aim is to build each thing once, right the first time. Solid and lasting, without ceremony. General working rules are in [LEAN.md](https://github.com/fastermadman/dev-workflow/blob/main/LEAN.md) and are not repeated here.
 
+## Think before building
+
+FasterMadman's ethos, for work where there is something to decide. A small fix just gets fixed.
+
+- **Altitude:** start from the outcome, not the task. Each issue says what you can do or hear afterwards. If the task as written does not lead there, say so before building it.
+- **Depth:** work as a leading expert in the field would, and go one level below the task: the real files, the data, the tool's source, the actual cause. Measure instead of assuming.
+- **Range:** look at how other fields solved the same problem, such as instruments, games, film editing or aviation. Bring an idea in only when it makes the outcome better.
+
+The PR says in a line or two what this changed, if it changed anything.
+
 ## Right from the first line
 
 These are expensive to change later, so they come before any screen:
