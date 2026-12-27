@@ -68,6 +68,12 @@ PORT       = int(os.environ.get('BEETSGUI_PORT', 1612))
 OPEN_APP   = os.environ.get('BEETSGUI_NO_OPEN') != '1'
 SCRIPT_DIR = Path(__file__).parent.resolve()
 HTML_FILE  = 'beetsgui.html'
+NEXT_DIR   = SCRIPT_DIR / 'ui' / 'dist'
+
+# English text per message code; ui/src/texts gathers these (#184).
+MESSAGES = {
+    'next.not_built': 'The new app is not built yet. Run scripts/start.sh.',
+}
 
 # Name of the Safari Web App (File → Add to Dock)
 # Change this if you gave the app a different name
@@ -1238,6 +1244,16 @@ def export_playlists():
 @app.route('/')
 def index():
     return send_from_directory(str(SCRIPT_DIR), HTML_FILE)
+
+
+@app.route('/next/')
+@app.route('/next/<path:filename>')
+def next_app(filename='index.html'):
+    """The new app, built from ui/ by scripts/start.sh (#237). It takes over
+    '/' in #140."""
+    if not (NEXT_DIR / 'index.html').is_file():
+        return MESSAGES['next.not_built'], 404, {'Content-Type': 'text/plain'}
+    return send_from_directory(str(NEXT_DIR), filename)
 
 
 @app.route('/assets/<path:filename>')

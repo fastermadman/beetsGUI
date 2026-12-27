@@ -1,0 +1,56 @@
+.button {
+  height: var(--height-control);
+  padding: 0 var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+  background: transparent;
+  border: var(--stroke) solid var(--line2);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.button:hover { background: var(--raise); }
+.button.primary { background: var(--inv); color: var(--invink); border-color: var(--inv); font-weight: var(--weight-strong); }
+.button.quiet { border-color: transparent; color: var(--dim); }
+.button.quiet:hover { color: var(--ink); }
+.button.on { border-color: var(--hand); box-shadow: inset 0 0 0 var(--stroke) var(--hand); }
+.button:disabled { color: var(--dim); background: transparent; border-style: dashed; cursor: default; }
+
+.keycap {
+  display: inline-block;
+  min-width: var(--height-keycap);
+  padding: 0 var(--space-1);
+  font: var(--weight-medium) var(--size-drawing) / var(--height-keycap) var(--font);
+  text-align: center;
+  color: var(--dim);
+  border: var(--stroke) solid var(--line2);
+  border-radius: var(--radius-small);
+}
+.button.primary .keycap { color: inherit; border-color: currentColor; }
+
+.chip {
+  height: var(--height-chip);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+  border: var(--stroke) solid var(--line2);
+  border-radius: var(--radius-control);
+}
+.chip button { font: inherit; color: var(--dim); background: none; border: 0; padding: 0 var(--space-1); cursor: pointer; }
+.chip button:hover { color: var(--ink); }
+
+.energy { display: inline-flex; align-items: flex-end; gap: var(--gap-pip); min-height: var(--height-pip); }
+.energy i { width: var(--width-pip); height: var(--height-pip); border-radius: var(--stroke); background: var(--line2); }
+.energy.file i.on { background: var(--plan); }
+.energy.yours i.on { background: var(--hand); }
+.energy.none { color: var(--dim); }
+
+.key { display: inline-block; min-width: var(--width-key); text-align: center; font-weight: var(--weight-medium); border-radius: var(--radius-small); }
+.key.coloured { color: var(--on-key); }
+.key.none { color: var(--dim); text-decoration: underline dotted; }

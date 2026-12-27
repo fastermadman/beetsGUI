@@ -1,0 +1,33 @@
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('./fonts/instrument-sans-latin-standard-normal.woff2') format('woff2');
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  font-display: block;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--weight-body) var(--size-body) / var(--leading) var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+h1 { font-size: var(--size-title); font-weight: var(--weight-strong); margin: 0; }
+h2 { font-size: var(--size-bar); font-weight: var(--weight-strong); margin: 0; }
+p { margin: 0; color: var(--dim); }
+a { color: var(--ink); text-underline-offset: var(--space-1); }
+:focus-visible { outline: var(--stroke-focus) solid var(--hand); outline-offset: var(--stroke); }
+
+main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--margin-side);
+}
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+section > h2 { margin-bottom: var(--space-2); }
