@@ -43,8 +43,10 @@ from beets.library import Item
 from beets.ui import UserError
 
 import importsession
+import jobs
 import libops
 import server
+import sync
 
 
 def test_scope_query():
@@ -301,6 +303,19 @@ def test_files_vanishing_mid_update_are_kept():
     assert len(_titles()) == 3
 
 
+def test_sync_calls_match_beets():
+    """sync.py calls mbsync's methods directly, so their signature has to be
+    the installed beets'. A query matching nothing keeps this off the network."""
+    from beetsplug.mbsync import MBSyncPlugin
+    importsession.get_library()
+    real = sync._plugin
+    sync._plugin = lambda name: MBSyncPlugin()
+    try:
+        sync._run(jobs.Job('mbsync', query='title:no-such-track'))
+    finally:
+        sync._plugin = real
+
+
 def main():
     # These first: the scope test below replaces libops.remove with a stub.
     test_remove_for_real()
@@ -312,6 +327,7 @@ def main():
     test_ids_become_an_or_query()
     test_preview_and_apply_share_a_scope()
     test_bad_scope_is_a_400()
+    test_sync_calls_match_beets()
     shutil.rmtree(TMP)
     print('ok')
 
