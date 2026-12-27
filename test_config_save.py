@@ -31,6 +31,7 @@ import yaml
 
 import beets
 
+import beetspaths
 import configwriter
 import server
 import yamlpatch
@@ -541,7 +542,7 @@ def test_write_backs_up_and_replaces_atomically(tmp):
 
 
 def _post(path, **body):
-    with mock.patch('server._editable_config_path', return_value=str(path)):
+    with mock.patch('server.get_config_path', return_value=str(path)):
         return server.app.test_client().post(
             '/config/save', json=body, base_url='http://localhost:1612')
 
@@ -549,7 +550,7 @@ def _post(path, **body):
 def test_endpoint_writes_only_what_was_reviewed(tmp):
     path = tmp / 'config.yaml'
     path.write_text(HANDWRITTEN)
-    with mock.patch('server._editable_config_path', return_value=str(path)):
+    with mock.patch('server.get_config_path', return_value=str(path)):
         form = server.app.test_client().get(
             '/config/form', base_url='http://localhost:1612').get_json()
     assert form['ok'] and form['values']['directory'] == '/Volumes/Music'
@@ -625,25 +626,18 @@ def test_endpoint_refuses_a_bad_request(tmp):
 
 
 def test_unknown_config_location_is_never_guessed(tmp):
-    """get_config_path() guesses ~/.config/beets when beets fails; the save
-    path must not."""
-    failed = subprocess.CompletedProcess([], 1, stdout='', stderr='boom')
+    """If beets can't say where its config is, Preferences gets the error and
+    writes nothing. A file that doesn't exist yet is named without `beet`."""
     server._resolve_config_path.cache_clear()
-    with mock.patch('server.find_beet', return_value='beet'), \
-         mock.patch('server.subprocess.run', return_value=failed):
-        try:
-            server._editable_config_path()
-        except configwriter.ConfigError:
-            pass
-        else:
-            raise AssertionError('a config path was guessed')
-    missing = tmp / 'config.yaml'
-    fresh = subprocess.CompletedProcess(
-        [], 0, stderr='',
-        stdout=f"Created database backup at: '{tmp}/x.bak'.\n{missing}\n")
-    with mock.patch('server.find_beet', return_value='beet'), \
-         mock.patch('server.subprocess.run', return_value=fresh):
-        assert server._editable_config_path() == str(missing)
+    broken = beetspaths.ConfigError(str(tmp), 'boom')
+    with mock.patch('beetspaths.config_file', side_effect=broken):
+        with server.app.test_client() as c:
+            r = c.get('/config/form', headers={'Host': 'localhost:1612'})
+    assert r.status_code == 500 and r.json['code'] == 'config.unreadable', r.data
+    server._resolve_config_path.cache_clear()
+    with mock.patch.dict(os.environ, {'BEETSDIR': str(tmp), 'PATH': ''}):
+        assert server.get_config_path() == str(tmp / 'config.yaml')
+    server._resolve_config_path.cache_clear()
 
 
 def main():
