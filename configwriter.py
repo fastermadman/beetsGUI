@@ -74,11 +74,10 @@ PLUGIN_PRESETS: dict[str, dict] = {
     'tidal':       {},
     'fetchart':    {'auto': True,
                     'sources': ['filesystem', 'coverart', 'itunes', 'amazon']},
-    'embedart':    {'auto': True, 'if_empty': True},
+    'embedart':    {'auto': True, 'ifempty': True},
     'lastgenre':   {'auto': True, 'source': 'album', 'count': 1,
                     'min_weight': 10, 'fallback': 'Electronic'},
     'fromfilename': {},
-    'bpsync':      {},
     'convert':     {'format': 'alac',
                     'never_convert_lossy_files': True,
                     'formats': {
@@ -97,9 +96,12 @@ PLUGIN_PRESETS: dict[str, dict] = {
     'importfeeds': {'formats': 'm3u_multi', 'dir': '~/Playlister/'},
 }
 
-# Once offered by Preferences, but never a real plugin (#197). Left in a file
-# that lists one; the review only says so.
-RETIRED_PLUGINS = frozenset({'dirfields'})
+# Once offered by Preferences, but of no use: why. Preferences offers to take
+# them out of a file that still lists one.
+RETIRED_PLUGINS = {
+    'dirfields': 'there is no such plugin',            # #197
+    'bpsync': 'Beatport has retired the service it asks',
+}
 
 # Plugins that are one config line away from arbitrary code execution:
 # `inline` evaluates Python from the config, `hook` runs a shell command per
@@ -127,9 +129,6 @@ IMPORT_STRATEGIES = {
     'none': {'copy': False, 'write': False},
 }
 
-VALID_EXTENSIONS = ['.mp3', '.aiff', '.aif', '.wav', '.flac', '.alac',
-                    '.m4a', '.aac', '.ogg']
-
 # beets' own `ignore:` list. Writing that key replaces it, so the app's
 # exclusions are added after these. test_config_save.py checks it matches beets.
 DEFAULT_IGNORE = ['.*', '*~', 'System Volume Information', 'lost+found']
@@ -149,7 +148,7 @@ NEW_DEFAULTS = {
     'paths': {'artist': '$albumartist', 'album': '$year - $album',
               'track': '$track - $title'},
     'plugins': ['musicbrainz', 'chroma', 'beatport4', 'discogs', 'fetchart',
-                'embedart', 'lastgenre', 'fromfilename', 'bpsync',
+                'embedart', 'lastgenre', 'fromfilename',
                 'duplicates', 'mbsync', 'importfeeds'],
     'exclusions': ['Samples', 'Sample', 'Stems', 'Splice', 'Ableton',
                    'One Shots', 'One-Shots', 'One_Shots', 'stem-*', 'Coverart',
@@ -215,7 +214,6 @@ def render(fields: dict) -> dict:
     track = _text(paths, 'track', '$track - $title')
 
     imp = dict(IMPORT_STRATEGIES[strategy])
-    imp['valid_extensions'] = list(VALID_EXTENSIONS)
 
     cfg = {
         'directory': directory,
@@ -227,7 +225,6 @@ def render(fields: dict) -> dict:
             'comp': f'Compilations/$album/{track}',
         },
         'plugins': list(plugins),
-        'autotagger': {'strong_rec_thresh': 0.04},
     }
     # Top level: beets never reads an `import: ignore:`.
     if exclusions:
@@ -324,6 +321,33 @@ def _group(data, key) -> dict:
     return v if isinstance(v, dict) else {}
 
 
+def _dead_settings(data) -> list:
+    """What earlier versions of this app wrote into the file and beets never
+    reads, as (what to tell the user, yamlpatch operations)."""
+    found = []
+    embedart = _group(data, 'embedart')
+    if 'if_empty' in embedart:
+        ops = []
+        if 'ifempty' not in embedart:
+            ops.append(('set', ('embedart', 'ifempty'),
+                        bool(embedart['if_empty'])))
+        ops.append(('delete', ('embedart', 'if_empty')))
+        found.append(('embedart: if_empty (beets calls it ifempty, so cover '
+                      'art already in your files can be replaced)', ops))
+    if 'valid_extensions' in _group(data, 'import'):
+        found.append(('import: valid_extensions',
+                      [('delete', ('import', 'valid_extensions'))]))
+    # Only the value this app wrote. Anything else was typed by the user.
+    if _group(data, 'autotagger') == {'strong_rec_thresh': 0.04}:
+        found.append(('autotagger', [('delete', ('autotagger',))]))
+    listed = _names(data.get('plugins'))
+    for name, why in RETIRED_PLUGINS.items():
+        if name in listed:
+            found.append((f'the {name} plugin ({why})',
+                          [('remove_items', ('plugins',), [name])]))
+    return found
+
+
 def _enabled_plugins(data) -> list:
     # beets' own default when the file has no `plugins:` line.
     return _names(data['plugins']) if 'plugins' in data else ['musicbrainz']
@@ -407,6 +431,7 @@ FIELD_KEYS = {
     'paths': ('paths.default',),
     'plugins': ('plugins',),
     'exclusions': ('ignore',),
+    'cleanup': (),          # remove what beets never reads
     'bp4_art': ('beatport4.art',),
     'bp4_priority': ('beatport4.data_source_mismatch_penalty',),
     **{field: (f'{plugin}.{key}',)
@@ -432,7 +457,7 @@ def form(raw, path) -> dict:
     text, _ = _decode(raw)
     result = {'revision': revision(raw), 'exists': not _is_new(text),
               'locked': [], 'warnings': [], 'saved_secrets': [],
-              'unused_exclusions': []}
+              'unused_exclusions': [], 'dead_settings': []}
     if _is_new(text):
         return {**result, 'values': {**NEW_DEFAULTS, 'custom_pattern': ''}}
     data = yamlpatch.load(text)
@@ -446,6 +471,7 @@ def form(raw, path) -> dict:
     unused = [str(e) for e in old if str(e) not in _ignored(effective)] \
         if isinstance(old, list) else []
     return {**result, 'unused_exclusions': unused,
+            'dead_settings': [text for text, _ in _dead_settings(data)],
             'values': _values(effective), 'locked': _locked(included),
             'warnings': warnings, 'saved_secrets': saved}
 
@@ -555,9 +581,9 @@ def _plan(data, effective, changes) -> tuple:
             ops.append(('add_items', ('plugins',), add))
         if remove:
             ops.append(('remove_items', ('plugins',), remove))
-    if RETIRED_PLUGINS & set(enabled):
-        warnings.append('Your file lists dirfields, which does not exist. It '
-                        'is left as it is.')
+    if changes.get('cleanup'):
+        for _, more in _dead_settings(data):
+            ops += more
 
     # A newly enabled plugin gets its recommended block, never over one of
     # the user's. Disabling leaves the block: they may come back to it.

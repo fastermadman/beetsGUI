@@ -1423,7 +1423,7 @@ def convert_start():
 
 @app.route('/sync/start', methods=['POST'])
 def sync_start():
-    """Body: {"kind": "mbsync"|"bpsync", "scope": {...}}. Progress streams
+    """Body: {"kind": "mbsync", "scope": {...}}. Progress streams
     on /jobs/<id>/events."""
     data = request.get_json(silent=True) or {}
     try:

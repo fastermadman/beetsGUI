@@ -1,6 +1,6 @@
 """
-mbsync/bpsync as a background job (#21) — resync library metadata from
-MusicBrainz/Beatport, driven without the CLI wrapper.
+mbsync as a background job (#21) — resync library metadata from
+MusicBrainz, driven without the CLI wrapper.
 
 Both plugins expose the real work as two plain methods —
 `singletons(lib, query, move, pretend, write)` and
@@ -23,7 +23,7 @@ import jobs
 from importsession import get_library
 from libops import limit_arg, split_query
 
-KINDS = ('mbsync', 'bpsync')
+KINDS = ('mbsync',)   # not bpsync: Beatport retired the service it asks
 
 
 def _plugin(name):
