@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Key lock by ear</title>
+<style>
+  :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 22%, transparent); --on: #2f6fde; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 10vh auto; padding: 0 1.25rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
+  p { margin: .5rem 0 1rem; }
+  .dim { opacity: .7; font-size: .9rem; }
+  button { font: inherit; padding: .7rem 1.1rem; border: 1px solid var(--line); border-radius: .6rem; background: none; color: inherit; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  button[aria-pressed=true] { background: var(--on); border-color: var(--on); color: #fff; }
+  .row { display: flex; gap: .6rem; margin: 1rem 0; flex-wrap: wrap; }
+  .row.wide button { flex: 1; font-size: 1.15rem; padding: 1.1rem; }
+  svg { width: 100%; height: 64px; display: block; }
+  progress { width: 100%; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { text-align: left; padding: .45rem .6rem .45rem 0; border-bottom: 1px solid var(--line); }
+  #error { color: #d33; }
+</style>
+<main id="main" aria-live="polite"></main>
+<p id="error" role="alert"></p>
+<script>
+const main = document.getElementById('main'), errorBox = document.getElementById('error');
+const LETTERS = 'ABC';
+let ctx, clips = [], playing = null, item = null, heard, busy = false;
+
+function h(tag, props = {}, ...kids) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids);
+  return el;
+}
+async function call(path, options) {
+  const r = await fetch(path, options), body = await r.json();
+  if (!r.ok) throw new Error(body.error);
+  return body;
+}
+async function guard(work) {
+  errorBox.textContent = '';
+  try { await work(); } catch (e) { errorBox.textContent = e.message; }
+}
+
+/* ---- sound: one clip audible at a time, switching keeps the place ---- */
+async function fetchClip(id, k) {
+  const r = await fetch(`/clip/${id}/${k}`);
+  if (!r.ok) throw new Error((await r.json()).error);
+  return new Float32Array(await r.arrayBuffer());
+}
+function toBuffer(raw, rate) {
+  const n = raw.length / 2, buffer = ctx.createBuffer(2, n, rate), edge = Math.round(rate * .02);
+  for (let c = 0; c < 2; c++) {
+    const ch = buffer.getChannelData(c);
+    for (let i = 0; i < n; i++) ch[i] = raw[i * 2 + c];
+    for (let i = 0; i < edge; i++) { ch[i] *= i / edge; ch[n - 1 - i] *= i / edge; }  // the loop point is not a clue
+  }
+  return buffer;
+}
+function rms(raw) { let s = 0; for (const x of raw) s += x * x; return Math.sqrt(s / raw.length) || 1; }
+function place(t = ctx.currentTime) {
+  return playing ? ((t - playing.since) / clips[playing.k].buffer.duration + playing.from) % 1 : 0;
+}
+function stop() {
+  if (!playing) return;
+  const {node, gain} = playing, t = ctx.currentTime + .01;
+  gain.gain.setValueAtTime(playing.level, t);
+  gain.gain.linearRampToValueAtTime(0, t + .01);
+  node.stop(t + .03);
+  playing = null;
+}
+async function listen(k) {
+  await ctx.resume();
+  const t = ctx.currentTime + .01, from = place(t);
+  stop();
+  const node = ctx.createBufferSource(), gain = ctx.createGain(), level = clips[k].level;
+  node.buffer = clips[k].buffer;
+  node.loop = true;
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(level, t + .01);
+  node.connect(gain).connect(ctx.destination);
+  node.start(t, from * node.buffer.duration);
+  playing = {k, node, gain, level, since: t, from};
+  heard.add(k);
+  paint();
+}
+
+/* ---- views ---- */
+function paint() {
+  main.querySelectorAll('[data-clip]').forEach(b => b.setAttribute('aria-pressed', String(playing?.k === +b.dataset.clip)));
+  main.querySelectorAll('[data-needs]').forEach(b => b.disabled = busy || heard.size < +b.dataset.needs);
+}
+function curve() {
+  const [t0, ramp, hold] = item.curve.map(x => x * 700), y = item.faster ? 12 : 52;
+  const box = h('div');
+  box.innerHTML = `<svg viewBox="0 0 700 64" preserveAspectRatio="none" role="img" aria-label="The tempo goes ${item.faster ? 'up' : 'down'} a little and comes back">
+    <polyline points="0,32 ${t0},32 ${t0 + ramp},${y} ${t0 + ramp + hold},${y} ${t0 + 2 * ramp + hold},32 700,32" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <line id="head" y1="0" y2="64" stroke="var(--on)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+  return box;
+}
+function tick() {
+  const head = document.getElementById('head');
+  if (head && ctx) { const x = place() * 700; head.setAttribute('x1', x); head.setAttribute('x2', x); }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function clipButton(k, text) {
+  const b = h('button', {textContent: text, onclick: () => guard(() => listen(k))});
+  b.dataset.clip = k;
+  return b;
+}
+function needs(n, b) { b.dataset.needs = n; b.disabled = true; return b; }
+
+function showTracks(s) {
+  const input = h('input', {type: 'file', multiple: true, accept: 'audio/*,.aif,.aiff,.flac,.m4a'});
+  const left = s.need - s.tracks.length;
+  input.onchange = () => guard(async () => {
+    const files = [...input.files].slice(0, left);
+    input.disabled = true;
+    try {
+      for (const f of files) {
+        note.textContent = `Reading ${f.name} ...`;
+        await call('/track?name=' + encodeURIComponent(f.name), {method: 'POST', body: f});
+      }
+    } finally { await refresh(); }
+  });
+  const note = h('p', {className: 'dim', textContent: s.tracks.length ? 'Ready: ' + s.tracks.join(', ') : 'Your files are copied, never changed.'});
+  main.replaceChildren(
+    h('h1', {textContent: 'Key lock by ear'}),
+    h('p', {textContent: `Choose ${left} ${s.tracks.length ? 'more ' : ''}track${left > 1 ? 's' : ''} you know well. Pick different kinds: one with deep bass, one with long held notes or vocals, one with sharp drums.`}),
+    h('p', {textContent: 'It takes about half an hour. Use headphones, at the volume you mix at. You can stop at any time and go on later.'}),
+    input, note);
+}
+
+function showTry() {
+  const warm = item.kind === 'warmup';
+  main.replaceChildren(
+    h('h1', {textContent: warm ? 'Warm-up: one of these has a bad switch' : 'Which one has the switch?'}),
+    h('p', {textContent: warm
+      ? 'Both clips make the same small tempo move, drawn below. In one of them key lock switches in and out badly. These three do not count.'
+      : 'Both clips make the same tempo move. Listen where the line bends and where it comes back. If you hear nothing, guess: guessing is what a good key lock looks like.'}),
+    curve(),
+    h('div', {className: 'row wide'}, clipButton(0, 'A'), clipButton(1, 'B')),
+    h('div', {className: 'row'}, ...[0, 1].map(k => needs(2, h('button', {textContent: `The switch is in ${LETTERS[k]}`, onclick: () => answer(k)})))),
+    footer());
+}
+function showRank() {
+  const pick = {best: null, worst: null};
+  const done = h('button', {textContent: 'Next', disabled: true, onclick: () => answer([pick.best, pick.worst])});
+  const choice = (name) => h('div', {className: 'row'}, h('span', {textContent: name === 'best' ? 'Sounds best:' : 'Sounds worst:', style: 'align-self:center;min-width:7rem'}),
+    ...[0, 1, 2].map(k => {
+      const b = h('button', {textContent: LETTERS[k], onclick: () => {
+        pick[name] = k;
+        [...b.parentNode.querySelectorAll('button')].forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+        done.disabled = pick.best === null || pick.worst === null || pick.best === pick.worst;
+      }});
+      return needs(3, b);
+    }));
+  main.replaceChildren(
+    h('h1', {textContent: `The same bars, 6 % ${item.faster ? 'faster' : 'slower'}`}),
+    h('p', {textContent: 'Three key locks. Which sounds best, and which worst? The original is there to compare with, at its own tempo.'}),
+    h('div', {className: 'row wide'}, ...[0, 1, 2].map(k => clipButton(k, LETTERS[k])), clipButton(3, 'Original')),
+    choice('best'), choice('worst'), done, footer());
+}
+function footer() {
+  return h('div', {}, h('progress', {max: item.of, value: item.id}),
+    h('p', {className: 'dim', textContent: `${item.id + 1} of ${item.of}. Keys: ${item.clips === 4 ? 'A B C O' : 'A B'} to switch, Space to stop.`}));
+}
+function showResult(s) {
+  const r = s.result, table = h('table');
+  table.append(h('tr', {}, ...['Stretcher', 'Switch picked', 'Small moves', 'Big moves', 'Best / worst at 6 %', ''].map(t => h('th', {textContent: t}))));
+  for (const x of Object.values(r.rows))
+    table.append(h('tr', {}, ...[x.name, `${x.right} of ${x.tries}`, `${x.small} of ${x.tries / 2}`, `${x.big} of ${x.tries / 2}`, `${x.best} / ${x.worst}`,
+      !x.passed ? 'You heard it' : x.heard.length ? `Heard on ${x.heard.join(' and ')} moves` : 'Pass'].map(t => h('td', {textContent: t}))));
+  const verdict = !r.reliable ? 'This run does not count: too many bad switches slipped by. Try better headphones or a quieter room.'
+    : r.suggest ? `${r.rows[r.suggest].name} is the one to build on.` : 'You could hear all three switch.';
+  main.replaceChildren(h('h1', {textContent: verdict}), table,
+    h('p', {textContent: `Pass is at most 14 of 20. Pure guessing gives about 10. You caught ${r.controls[0]} of ${r.controls[1]} hidden bad switches.`}),
+    h('p', {className: 'dim', textContent: 'Saved in ' + s.file}),
+    h('button', {textContent: 'Start over', onclick: () => confirm('Throw away these answers?') && guard(async () => { await call('/reset', {method: 'POST'}); await refresh(); })}));
+}
+
+async function answer(reply) {
+  if (busy) return;
+  busy = true;
+  paint();
+  await guard(async () => {
+    stop();
+    const got = await call('/answer', {method: 'POST', body: JSON.stringify({id: item.id, reply})});
+    if ('right' in got) {
+      const next = h('button', {textContent: 'Next'});
+      main.replaceChildren(h('h1', {textContent: got.right ? 'Right.' : 'It was the other one.'}), next);
+      next.focus();
+      await new Promise(ok => next.onclick = ok);
+    }
+    await refresh();
+  });
+  busy = false;
+  paint();
+}
+
+async function refresh() {
+  const s = await call('/state');
+  item = s.item;
+  heard = new Set();
+  if (s.result) return showResult(s);
+  if (!item) return showTracks(s);
+  main.replaceChildren(h('p', {className: 'dim', textContent: 'Preparing the clips ...'}));
+  const raw = await Promise.all(Array.from({length: item.clips}, (_, k) => fetchClip(item.id, k)));
+  if (ctx?.sampleRate !== item.rate) { await ctx?.close(); ctx = new AudioContext({sampleRate: item.rate}); }
+  // -3 dB leaves room for peaks. In "best and worst" the clips are matched in
+  // loudness; in the switch test a level jump is part of what you may hear.
+  const loud = raw.map(rms), ref = Math.min(...loud);
+  clips = raw.map((x, k) => ({buffer: toBuffer(x, item.rate), level: item.kind === 'rank' ? .7 * ref / loud[k] : .7}));
+  item.kind === 'rank' ? showRank() : showTry();
+}
+
+addEventListener('keydown', e => {
+  if (!item || e.metaKey || e.ctrlKey || e.altKey) return;
+  const b = main.querySelector(`[data-clip="${{a: 0, b: 1, c: 2, o: 3}[e.key.toLowerCase()]}"]`);
+  if (b) b.click();
+  else if (e.key === ' ' && main.querySelector('[data-clip]')) { e.preventDefault(); stop(); paint(); }
+});
+guard(refresh);
+</script>
+</html>

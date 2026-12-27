@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Segue look, round two</title>
+<meta name="claude:search" content="Clickable design for Segue, a Mac app for DJs that joins a music library with set building. The set is drawn as one line on every screen. Library, Add music, Listen through, set Shape, Explore, Timeline, Play, Health, History, Export, Preferences, first run, and a page of tokens and components. Invented music.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONTS*/
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:#0c0c0b;overflow:hidden;font:14px/1.4 "Instrument Sans Variable","Helvetica Neue",sans-serif}[hidden]{display:none!important}
+#rev{height:42px;display:flex;align-items:center;gap:2px;padding:0 10px;background:#d8d5ce;color:#1c1b19;white-space:nowrap;overflow-x:auto;scrollbar-width:none;font-size:12.5px}#rev button{all:unset;cursor:pointer;height:28px;line-height:28px;padding:0 6.5px;border-radius:6px;color:#4d4941}#rev button:hover{color:#000}#rev button.on{background:#1c1b19;color:#f4f2ec}#rev :is(button,select):focus-visible{outline:2px solid #1c1b19}#rev .g{width:1px;height:18px;background:#a9a498;margin:0 3px;flex:none}#rev .sp{flex:1}#rev select{font:inherit;height:28px;border-radius:6px;border:1px solid #a9a498;background:#e6e3dc;color:#1c1b19;padding:0 4px}
+#story{height:46px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#f4f2ec;color:#1c1b19;white-space:nowrap}#story b{font-weight:650}#story span{flex:1;overflow:hidden;text-overflow:ellipsis}#story button{all:unset;cursor:pointer;height:30px;line-height:30px;padding:0 13px;border-radius:7px;border:1px solid #a9a498}#story .go{background:#1c1b19;color:#f4f2ec}
+#wrap{display:flex;flex-direction:column;height:100%}#stage{flex:1;min-height:0;overflow:auto}
+/*CSS*/
+</style></head><body><div id="wrap">
+<div id="rev" role="toolbar" aria-label="Review"><button data-story>Walk through</button><i class="g"></i><button data-rv="library">Library</button><button data-rv="add">Add music</button><button data-rv="listen">Listen through</button><button data-rv="arc">Shape</button><button data-rv="explore">Explore</button><button data-rv="timeline">Timeline</button><button data-rv="play">Play</button><i class="g"></i><button data-rv="health">Health</button><button data-rv="history">History</button><button data-rv="export">Export</button><button data-rv="prefs">Preferences</button><button data-rv="first">First run</button><button data-rv="parts">Parts</button><span class="sp"></span><select aria-label="Situation"><option value="normal">Everyday</option><option value="job">Job running</option><option value="drive">Drive away</option><option value="engine">Engine stopped</option><option value="empty">Empty library</option></select><button data-long>Longer words</button><button data-th="dark">Dark</button><button data-th="light">Light</button></div>
+<div id="story" hidden><b></b><span></span><button data-sb>Back</button><button class="go" data-sn>Next</button><button data-sx>End</button></div>
+<div id="stage"><div class="app" data-theme="dark"><nav class="side" aria-label="Places"></nav><main></main><canvas class="arc" aria-hidden="true"></canvas><div class="cards"></div><div class="hear"></div><div class="sheet"></div><div class="say" role="status"></div><div class="pal" hidden></div><dialog></dialog></div></div></div>
+<script>
+/*JS*/
+</script></body></html>

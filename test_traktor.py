@@ -72,6 +72,119 @@ def test_track_key_tiers():
     assert known != unknown
 
 
+def test_non_latin_names_keep_their_own_keys():
+    """#190: only a-z and 0-9 used to survive, so these all became one row."""
+    key = lambda a, t: traktor.track_key(a, t)[0]
+    assert key('Кино', 'Группа крови') != key('坂本龍一', '戦場')
+    assert key('Кино', 'Intro') != key('', 'Intro')
+    assert 'rød' in key('A', 'Rød')
+    names = [
+        ('Кино', 'Группа крови'), ('Кино', 'Звезда'), ('Кино', 'Мой'),
+        ('Кино', 'Мои'), ('Алиса', 'Звезда'),
+        ('坂本龍一', '戦場'), ('坂本龍一', 'かき'), ('坂本龍一', 'がき'),
+        ('坂本龍一', 'ハハ'), ('坂本龍一', 'パパ'), ('細野晴臣', '戦場'),
+        ('Βαγγέλης', 'Θάλασσα'), ('Βαγγέλης', 'Ουρανός'),
+        ('Μίκης', 'Θάλασσα'), ('', 'Φως'),
+        ('Gnags', 'Lav sol'), ('Gnags', 'Rød'), ('Gnags', 'Råd'),
+        ('Gnags', 'Sæt'), ('', 'Øen'),
+    ]
+    assert len({key(a, t) for a, t in names}) == 20
+
+
+def test_folding_rules():
+    title = traktor.norm_title
+    assert traktor.norm_artist('Björk') == traktor.norm_artist('Bjork')
+    assert title('Θάλασσα') == title('Θαλασσα')
+    assert title('Ёлка') == title('Елка')
+    assert title('Sæt') == title('Saet')
+    assert title('Straße') == title('Strasse')
+    # Clean-up rules apply to any script.
+    assert title('6a - 105 - Звезда (Original Mix) [Лейбл]') == 'звезда'
+    assert title('01 戦場（Original Mix）') == '戦場'
+    assert title('हिन्दी') == 'हिन्दी', 'vowel signs are part of the word'
+    assert title('❤️') == ''
+
+
+def test_unusable_names_fall_back_to_the_file_name():
+    key = lambda a, t, f: traktor.track_key(a, t, f)[0]
+    assert key('', '!!!', 'a.mp3') != key('', '???', 'a.mp3')
+    assert key('', '❤', 'a.mp3') != key('', '❤', 'b.mp3')
+    assert key('Meg', '[Label]', 'a.mp3') != key('Meg', '[Label]', 'b.mp3')
+    assert key('', '!!!', 'a.mp3') == key('', '!!!', 'a.mp3'), 'same file'
+    assert key('!!!', 'Intro', 'a.mp3') != key('', 'Intro', 'a.mp3')
+
+
+def test_o_slash_matches_both_spellings():
+    """'Rød' is also written 'Rod' and 'Roed'; without an 'ø' in sight,
+    'Rod' and 'Roed' stay two tracks."""
+    import sqlite3
+    tmp = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(tmp, 'Traktor 3.9.0'))
+        write_nml(os.path.join(tmp, 'Traktor 3.9.0', 'collection.nml'), [
+            {'artist': 'A', 'title': 'Rød', 'play': 1, 'file': '1.mp3'},
+            {'artist': 'A', 'title': 'Rod', 'play': 7, 'file': '2.mp3'},
+            {'artist': 'A', 'title': 'Roed', 'play': 3, 'file': '3.mp3'},
+            {'artist': '', 'title': 'A - Roed', 'play': 9, 'file': '4.mp3'},
+            {'artist': 'B', 'title': 'Pot', 'file': '5.mp3'},
+            {'artist': 'B', 'title': 'Poet', 'file': '6.mp3'},
+            {'artist': 'C', 'title': 'Sort Sol', 'file': '7.mp3'},
+            {'artist': 'D', 'title': 'Groen', 'file': '8.mp3'},
+        ])
+        state = traktor.scan([tmp])
+        titles = sorted(t['title'] for t in state['tracks'].values())
+        assert titles == ['Groen', 'Poet', 'Pot', 'Rød', 'Sort Sol'], titles
+        red = next(t for t in state['tracks'].values() if t['title'] == 'Rød')
+        assert red['play_count'] == 9
+        index = state['basename_index']
+        assert index['2.mp3'] in state['tracks'], 'playlists must still resolve'
+        assert index['3.mp3'] in state['tracks']
+
+        db = os.path.join(tmp, 'library.db')
+        con = sqlite3.connect(db)
+        con.execute('CREATE TABLE items (artist TEXT, title TEXT)')
+        con.executemany('INSERT INTO items VALUES (?,?)', [
+            ('C', 'Sørt Sol'), ('D', 'Grøn'), ('E', '')])
+        con.commit()
+        con.close()
+        traktor.annotate_library(state['tracks'], db)
+        match = {t['title']: t['library_match']
+                 for t in state['tracks'].values()}
+        assert match['Sort Sol'] == 'exact' and match['Groen'] == 'exact', match
+        assert match['Pot'] is None
+    finally:
+        shutil.rmtree(tmp)
+
+
+def test_old_saved_results_are_never_mixed_with_new():
+    import json
+    tmp = tempfile.mkdtemp()
+    try:
+        root = os.path.join(tmp, 'Traktor 3.9.0')
+        os.makedirs(root)
+        write_nml(os.path.join(root, 'collection.nml'),
+                  [{'artist': 'Кино', 'title': 'Звезда', 'play': 2}])
+        path = os.path.join(tmp, 'traktor_recovery.json')
+        old = {'version': 1, 'sources': {}, 'basename_index': {},
+               'tracks': {'T\x00': {'title': 'merged', 'play_count': 99}}}
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(old, f)
+        assert traktor.is_outdated(path)
+        assert traktor.load_state(path)['tracks'] == {}
+        assert traktor.scan([tmp], old)['stats']['tracks'] == 1
+
+        traktor._run(traktor.jobs.Job('traktor', roots=[tmp], state_path=path,
+                                      db_path=None, reset=False))
+        assert not traktor.is_outdated(path)
+        tracks = traktor.load_state(path)['tracks']
+        assert [t['play_count'] for t in tracks.values()] == [2]
+        with open(os.path.join(tmp, 'traktor_recovery.v1.json'),
+                  encoding='utf-8') as f:
+            assert json.load(f) == old, 'the old list is kept aside'
+    finally:
+        shutil.rmtree(tmp)
+
+
 def test_unpadded_dates_compare_correctly():
     # '2018/9/9' > '2018/10/13' as strings; the real order is the opposite.
     assert traktor._date_sort_key('2018/10/13') > traktor._date_sort_key('2018/9/9')
