@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" role="img" aria-label="Two awkward cases: a playing track without a key, and a crate of 30 tracks" font-family="Helvetica,Arial,sans-serif">
+<rect width="1200" height="470" fill="#fff"/>
+<text x="24" y="34" font-size="16" fill="#222" text-anchor="start" font-weight="700">The playing track has no key</text>
+<rect x="24" y="52" width="540" height="300" rx="6" fill="none" stroke="#bbb" stroke-width="1.2"/>
+<text x="38" y="74" font-size="12" fill="#222" text-anchor="start">Up means: faster ▾</text>
+<rect x="30" y="96" width="528" height="210" rx="0" fill="#f4f1ea" stroke="#ddc99a" stroke-width="1.2"/>
+<circle cx="212.2" cy="110.7" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="365.9" cy="89.6" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="311.9" cy="168.7" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="87.3" cy="207.0" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="77.6" cy="187.1" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="92.8" cy="94.5" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="259.5" cy="293.3" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="118.2" cy="130.3" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="354.9" cy="325.9" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="331.2" cy="177.1" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="518.8" cy="82.6" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="463.5" cy="148.2" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="127.8" cy="101.8" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="205.0" cy="290.4" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="144.9" cy="227.0" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="360.3" cy="170.5" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="317.4" cy="87.0" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="88.0" cy="125.6" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="379.8" cy="185.4" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="207.6" cy="228.1" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="273.0" cy="150.9" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="433.4" cy="258.7" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="174.7" cy="225.1" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="306.8" cy="306.3" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="402.8" cy="147.7" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="520.7" cy="101.9" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="256.5" cy="274.4" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="131.4" cy="202.0" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="78.4" cy="250.4" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="419.3" cy="224.7" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="471.5" cy="154.7" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="386.8" cy="230.5" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="332.6" cy="193.2" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="454.8" cy="325.1" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="282.8" cy="249.3" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="88.5" cy="259.4" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="364.2" cy="338.1" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="446.3" cy="146.8" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="241.3" cy="250.5" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="70.6" cy="194.7" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="139.0" cy="101.6" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="87.7" cy="277.4" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="120.8" cy="136.9" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="243.7" cy="305.3" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="97.9" cy="191.3" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="318.2" cy="308.5" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="445.1" cy="303.3" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="190.9" cy="182.1" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="228.6" cy="308.7" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="510.1" cy="110.7" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="142.8" cy="132.6" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="169.7" cy="200.9" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="336.9" cy="140.9" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="61.9" cy="183.1" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="233.5" cy="222.9" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="508.0" cy="256.4" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="302.3" cy="236.8" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="377.8" cy="84.6" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="482.8" cy="280.6" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="471.0" cy="285.4" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="244.4" cy="177.7" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="108.7" cy="241.3" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="89.3" cy="88.2" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="158.1" cy="113.8" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="219.8" cy="84.2" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="60.1" cy="110.8" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="107.7" cy="168.2" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="72.0" cy="306.1" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="348.6" cy="110.1" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="178.6" cy="163.8" r="2.6" fill="#a8a8a8" stroke="none" stroke-width="1.5"/>
+<circle cx="294" cy="200" r="15" fill="#c08a1e" stroke="none" stroke-width="1.5"/>
+<text x="294" y="234" font-size="12" fill="#222" text-anchor="middle" font-weight="700">Track A · no key</text>
+<circle cx="120" cy="190" r="7" fill="#c08a1e" stroke="#c08a1e" stroke-width="1.5"/>
+<circle cx="200" cy="150" r="7" fill="#c08a1e" stroke="#c08a1e" stroke-width="1.5"/>
+<circle cx="400" cy="170" r="7" fill="#c08a1e" stroke="#c08a1e" stroke-width="1.5"/>
+<circle cx="470" cy="215" r="7" fill="#c08a1e" stroke="#c08a1e" stroke-width="1.5"/>
+<circle cx="350" cy="260" r="7" fill="#c08a1e" stroke="#c08a1e" stroke-width="1.5"/>
+<circle cx="150" cy="250" r="7" fill="#c08a1e" stroke="#c08a1e" stroke-width="1.5"/>
+<text x="294" y="372" font-size="12" fill="#666" text-anchor="middle">One column, because no key move can be worked out</text>
+<rect x="24" y="390" width="540" height="56" rx="6" fill="#f4f1ea" stroke="#c08a1e" stroke-width="1.2"/>
+<text x="38" y="413" font-size="13" fill="#222" text-anchor="start">Compatible key is paused: Track A has no key in Traktor.</text>
+<text x="38" y="433" font-size="12" fill="#666" text-anchor="start">These tracks are chosen on tempo alone.</text>
+<text x="636" y="34" font-size="16" fill="#222" text-anchor="start" font-weight="700">A crate of 30 tracks</text>
+<rect x="636" y="52" width="540" height="300" rx="6" fill="none" stroke="#bbb" stroke-width="1.2"/>
+<rect x="766" y="96" width="280" height="210" rx="0" fill="#f4f1ea" stroke="#ddc99a" stroke-width="1.2"/>
+<circle cx="880.7" cy="218.3" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="1121.3" cy="192.7" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="909.0" cy="225.8" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="744.2" cy="205.2" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="971.2" cy="281.7" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="698.0" cy="148.5" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="696.2" cy="286.2" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="1003.7" cy="77.4" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="1150.9" cy="328.4" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="983.5" cy="233.4" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="730.3" cy="70.1" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="919.5" cy="82.2" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="747.0" cy="131.8" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="665.3" cy="192.2" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="874.7" cy="295.1" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="914.8" cy="240.2" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="904.9" cy="246.2" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="883.2" cy="141.7" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="1158.8" cy="336.8" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="1078.5" cy="258.5" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="810.8" cy="128.5" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="797.4" cy="85.1" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="1040.8" cy="174.9" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="1081.8" cy="171.1" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="1138.6" cy="296.5" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="650.3" cy="123.0" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="1114.2" cy="193.8" r="4" fill="#c4c4c4" stroke="none" stroke-width="1.5"/>
+<circle cx="906" cy="200" r="15" fill="#c08a1e" stroke="none" stroke-width="1.5"/>
+<text x="906" y="234" font-size="12" fill="#222" text-anchor="middle" font-weight="700">Track A · playing</text>
+<circle cx="850" cy="160" r="7" fill="#c08a1e" stroke="#c08a1e" stroke-width="1.5"/>
+<circle cx="980" cy="186" r="7" fill="#c08a1e" stroke="#c08a1e" stroke-width="1.5"/>
+<circle cx="930" cy="130" r="7" fill="#c08a1e" stroke="#c08a1e" stroke-width="1.5"/>
+<text x="906" y="372" font-size="12" fill="#666" text-anchor="middle">Tracks that do not fit stay in sight, pale and playable</text>
+<rect x="636" y="390" width="540" height="56" rx="6" fill="#f4f1ea" stroke="#c08a1e" stroke-width="1.2"/>
+<text x="650" y="413" font-size="13" fill="#222" text-anchor="start">3 of 30 tracks fit your locks.</text>
+<text x="650" y="433" font-size="12" fill="#666" text-anchor="start">8 more fit if you turn off Compatible key.</text>
+<rect x="1040" y="404" width="122" height="28" rx="6" fill="#fff" stroke="#222" stroke-width="1.2"/>
+<text x="1101" y="422" font-size="12" fill="#222" text-anchor="middle">Turn it off once</text>
+</svg>
