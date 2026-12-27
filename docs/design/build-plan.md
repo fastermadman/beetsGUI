@@ -1,10 +1,11 @@
 ---
-status: draft
+status: approved
+approved: 2026-12-27
 language: en
 issues: [235, 150, 151, 164, 221, 139, 140, 182]
 ---
 
-> **Draft, waiting for FasterMadman's OK.** Written 2026-12-27 for #235, updated the same day with the five answers. Planning only: no app code, and no issue, milestone or other design has been changed. It says what to build on and in what order. *What* Segue is stands in [segue.md](segue.md), how it looks in `look.md` (PR #234). Index: [README.md](README.md).
+> **Approved 2026-12-27** by FasterMadman. Written for #235. How it is built: [docs/building.md](../building.md). It says what to build on and in what order. *What* Segue is stands in [segue.md](segue.md), how it looks in `look.md` (PR #234). Index: [README.md](README.md).
 
 # Segue build plan
 
@@ -14,7 +15,10 @@ Segue is built in three milestones, split into thirteen smaller ones. Each ends 
 
 | Question | Your answer | What it means here |
 |---|---|---|
-| Is the look approved? | Yes, direction A | Screens can start. The smaller design choices in PR #234 still need your word |
+| Is the look approved? | Yes, direction A | Screens can start |
+| The three smaller choices in PR #234 | Yes to all | Key colours are the one exception to "colour means sound", off at first. Black is your hand in the light theme. Preferences is a screen |
+| Key colours | Built from the start | The 24 colours are tokens in the first issue. The switch comes with the Library in 1a |
+| Building it right the first time | Yes, with reuse only where it is worth it | Rules and the checks behind them come before any screen |
 | Build beside today's page? | Yes, and keep the old one for reference | Nothing is deleted until the new app does everything and you say so. It stays in git after that |
 | Which window? | The existing one, if it makes the build faster | It does: it is written. Tauri waits |
 | Explore or recording hands first? | Explore | Explore is 2c, and hands with the X1 are 2d |
@@ -283,7 +287,8 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 | Milestone | Issue | Model, effort | After | Goal metrics |
 |---|---|---|---|---|
 | 1a | **New:** land what is waiting (#202, #186, #187, #226) | Sonnet, medium, auto | #136 | All suites green. On a copy of a library, no audio file changes |
-| 1a | #140 New app beside the old: look, sidebar, find, texts in one place (#184), `/old` | Sonnet, medium | #136 | Shared definitions are in place and tested in all three languages. Every old feature reachable. Old browser test passes with only its address changed. Contrast as in `look.md` |
+| 1a | **New:** the foundation: tokens, shared definitions, texts, and the checks | Sonnet, medium, auto | #234 | Each check fails on a planted mistake. An empty page builds, tests and starts with one command |
+| 1a | #140 New app beside the old: look, sidebar, find, texts in one place (#184), `/old` | Sonnet, medium | the foundation | Every old feature reachable. Old browser test passes with only its address changed. Contrast as in `look.md` |
 | 1a | #144 Library: covers, tracks, artists, record, focus | Sonnet, medium | #140 | Opens under 300 ms with 10,000 tracks. Counts equal the old page's for the same filter |
 | 1a | **New:** waveforms and the player bar | Sonnet, medium | #186, #140 | Start of sound within 1 ms of `ffmpeg` in six formats. Under 50 MB for 10,000 tracks. Test 5 |
 | 1a | #181 Music drive isn't connected | Sonnet, low, auto | #202 | Message within 2 s. Nothing hangs |
@@ -352,7 +357,7 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 | #148, #149, #195 | **Keep, park** until Share it |
 | #59 | **Move to #212.** The engine sets each track's level |
 | #168 | **Split.** Energy from file tags to #152, the curve to #216 |
-| #171 | **Move to #144,** as two switches |
+| #171 | **Move to #144,** as two switches, from the start |
 | #157 | **Move to Shape.** The length is exact |
 | #156, #165, #173 | **Merge into #216** |
 | #207 | **Close** when 2b is done. Its ideas are listed in `segue.md` |
@@ -369,7 +374,7 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 | #150, #151, #164, #221 | **Close.** One tracking issue replaces all four |
 | #235 | **Close** when this is approved |
 
-## Ready to create after your yes
+## The tracking issue and milestones
 
 **Thirteen GitHub milestones:** 1a See and hear · 1b Add music · 1c Tag it · 1d Fix and find · 1e Only Segue · 2a Hear a set · 2b First mixtape · 2c Explore · 2d Hands · 2e Plugins and phrases · 3a Play a gig · 3b Pads and looper deck · Share it. Stems get one when 3b is near.
 
@@ -399,9 +404,9 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 >
 > **Rules:** one milestone at a time, except engine tests. Close a milestone only when FasterMadman has done its check. New ideas go to "Later" here, not into the open milestone.
 
-New issues are written when their milestone is next, not all at once, so they do not go stale. For 1a that is three new ones and three rewritten.
+New issues are written when their milestone is next, not all at once, so they do not go stale. For 1a that is three new ones and two rewritten.
 
-**Texts to correct on approval:** `segue.md` (build order, stretcher, JUCE, Shift on the X1), `app-shell-140.md` (beside, not inside), `ui-stack.md` (approved, without wavesurfer.js and Tailwind), and `CLAUDE.md` (there is a build step).
+**Corrected with this plan:** `segue.md`, `app-shell-140.md` and `ui-stack.md` say at the top what this plan changes. `CLAUDE.md` gets the build step when it exists, in the foundation issue.
 
 ## What Altitude, Depth and Range changed
 
