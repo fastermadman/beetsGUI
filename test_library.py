@@ -188,9 +188,6 @@ def main():
             page.keyboard.press('Tab')
             count('5,000 of 10,000 tracks')
 
-<<<<<<< HEAD
-            # Albums: the focus narrows the records; a record opens, plays and closes.
-=======
             # A query beets cannot read says why, and the panel does not cover it.
             page.fill('.field:has-text("beets query") input', 'bpm:abc')
             page.keyboard.press('Enter')
@@ -201,8 +198,7 @@ def main():
             page.keyboard.press('Enter')
             page.wait_for_selector('.strip', state='detached')
 
-            # Covers: the focus narrows the records; a record opens, plays and closes.
->>>>>>> origin/master
+            # Albums: the focus narrows the records; a record opens, plays and closes.
             page.keyboard.press('Escape')
             page.wait_for_selector('.wheel', state='detached')
             page.click('.bar >> text=Albums')

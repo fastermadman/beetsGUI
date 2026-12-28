@@ -85,13 +85,9 @@ export function Library() {
       </header>
       {queryProblem.value && <p class="strip" role="alert">{t('library.bad_query', { why: queryProblem.value })}</p>}
       {failed && <p class="strip" role="alert">{t('library.failed', { why: failed })}</p>}
-<<<<<<< HEAD
+      {focusOpen.value && <Focus />}
       {one ? <AlbumPage record={one} />
         : look.value === 'artists' && openedArtist.value !== null ? <ArtistPage name={openedArtist.value} />
-=======
-      {focusOpen.value && <Focus />}
-      {one ? <RecordPage record={one} />
->>>>>>> origin/master
         : !all ? !failed && <p class="strip">{t('library.loading')}</p>
         : !all.length ? <div class="view"><h2>{t('library.empty')}</h2><a href="#/add">{t('place.add')}</a></div>
           : !list.length ? <div class="view"><h2>{t('library.nothing')}</h2><Button onClick={clearFocus}>{t('library.clear')}</Button></div>
