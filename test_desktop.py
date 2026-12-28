@@ -8,7 +8,7 @@ anything working to show: which port the server ends up on, attaching to
 a server that's already running instead of starting a second one, the
 server actually stopping on quit, and the JS bridge's contracts.
 
-The in-process server is pointed at a throwaway BEETSDIR, never the
+The server process is pointed at a throwaway BEETSDIR, never the
 user's real library — and the test asserts that from /status before it
 does anything else.
 
@@ -37,6 +37,7 @@ os.environ['BEETSGUI_SUPPORT_DIR'] = str(TMP / 'support')
 os.environ.pop('BEETSGUI_PORT', None)
 
 import app  # noqa: E402
+import window_server  # noqa: E402
 
 
 def get_json(port, path, origin=None, data=None):
@@ -98,20 +99,13 @@ def test_backend_lifecycle():
 
         # BEETSGUI_PORT reached server.py before it built LOCAL_ORIGINS —
         # otherwise every POST from the window would be refused as foreign.
-        import server
-        assert server.PORT == port, server.PORT
+        assert data['port'] == port and data['window_server'], data
         status, data = get_json(port, '/library/count', origin=f'http://localhost:{port}',
                                 data=json.dumps({'scope': {'query': ''}}).encode())
         assert status != 403, data
         status, _ = get_json(port, '/library/count', origin='http://evil.example',
                              data=b'{}')
         assert status == 403
-
-        # A second launch finds this server and attaches instead of starting
-        # its own — the LaunchAgent case.
-        assert app.probe(port) == 'beetsgui'
-        url2, srv2 = app.start_backend(port)
-        assert srv2 is None and url2 == url
 
         assert app.running_job_kind(srv) is None
         assert app.running_job_kind(None) is None
@@ -122,6 +116,23 @@ def test_backend_lifecycle():
             break
         time.sleep(0.05)
     assert app.probe(port) == 'free', 'quitting must stop the server'
+
+
+def test_attaches_to_a_server_from_a_terminal():
+    """The LaunchAgent case: no second server, and closing leaves it be."""
+    port = app.free_port()
+    os.environ['BEETSGUI_PORT'] = str(port)   # server.py reads it on import
+    import server
+    os.environ.pop('BEETSGUI_PORT')
+    httpd = window_server.make_server(server.app, port)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        assert app.probe(port) == 'beetsgui'
+        url, srv = app.start_backend(port)
+        assert srv is None and url == f'http://localhost:{port}/'
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
 
 
 def test_stop_jobs_aborts_running_and_drops_queued():
@@ -136,7 +147,6 @@ def test_stop_jobs_aborts_running_and_drops_queued():
     running = jobs.Job('convert')
     jobs.start(running, work)
     assert started.wait(5)
-    assert app.running_job_kind(object()) == 'convert'
     # Abort-then-queue is the only way a second job gets in line (#32).
     running.aborted.set()
     queued = jobs.Job('artwork')
@@ -145,7 +155,7 @@ def test_stop_jobs_aborts_running_and_drops_queued():
     release.set()
     assert [j.id for j in jobs.queued()] == [queued.id]
 
-    app.stop_jobs(timeout=5)
+    window_server.stop_jobs(timeout=5)
     assert running.done.is_set() and running.aborted.is_set()
     assert jobs.queued() == []
     assert jobs.current() is None

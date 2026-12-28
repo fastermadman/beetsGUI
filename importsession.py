@@ -45,6 +45,7 @@ from beets.library import Item, ReadError
 from beets.util import MoveOperation, displayable_path, get_most_common_tags
 
 import beetspaths
+import serverlock
 
 # Local-only fingerprint comparison (#90) — acoustid.compare_fingerprints()
 # never touches the network, unlike the AcoustID *lookup* the chroma
@@ -1079,6 +1080,7 @@ def get_library():
             paths = {key: beetspaths.read_key(key)
                      for key in ('library', 'directory')}
             beetspaths.check_available(**paths)
+            serverlock.hold(paths['library'])
             plugins.load_plugins()
             _lib = ui._open_library(confuse.RootView(
                 [confuse.ConfigSource.of(paths)]))
