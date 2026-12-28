@@ -44,7 +44,7 @@ setup)
   rm -rf "$sb"
   mkdir -p "$sb"/{home,beets,drive,music,inbox,support,cache}
   touch "$sb/.segue-test"
-  printf 'directory: %s\nlibrary: %s\nimport:\n  copy: yes\n  move: no\n  write: no\n' \
+  printf 'directory: %s\nlibrary: %s\nimport:\n  copy: yes\n  move: no\n  write: no\n  duplicate_action: keep\n' \
     "$sb/music" "$sb/drive/library.db" > "$sb/beets/config.yaml"
 
   n=0
