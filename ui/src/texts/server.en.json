@@ -8,6 +8,7 @@
   "check.row": "  {title}\n    MUSICAL_KEY/@VALUE={value}  INFO/@KEY={written}  Atlas reads {key}",
   "check.short": "Entries shorter than a minute, left out: {count}.",
   "check.tracks": "{total} tracks in the collection.",
+  "config.unreadable": "Could not read the beets configuration, so no library was opened. Check {path}. Details: {detail}",
   "import.answer.bad_candidate": "That suggestion does not exist.",
   "import.answer.id_required": "Enter the ID to look up.",
   "import.answer.in_progress": "Your earlier answer is being carried out right now.",
