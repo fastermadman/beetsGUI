@@ -14,6 +14,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import wave
 from pathlib import Path
 
 from beets.library import Item, Library
@@ -51,6 +52,16 @@ def fill(tmp, beetsdir):
                 format='AIFF' if i % 4 == 0 else 'FLAC'))
 
 
+def make_audible(path):
+    """Three seconds of silence. The browser goes by the content, not the name."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), 'wb') as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(8000)
+        out.writeframes(bytes(2 * 8000 * 30))
+
+
 def get(path):
     with urllib.request.urlopen(f'{BASE}{path}') as reply:
         return json.load(reply)
@@ -62,6 +73,7 @@ def main():
         raise SystemExit('build the page first: npm --prefix ui run build')
     tmp, beetsdir = _setup()
     fill(tmp, beetsdir)
+    make_audible(tmp / 'library' / '1.flac')   # Track 00001; no other file exists
     proc = start_server(beetsdir)
     threading.Thread(target=proc.stderr.read, daemon=True).start()
     errors = []
@@ -108,6 +120,25 @@ def main():
             assert page.locator('.table-row >> text=Track 09999').is_visible()
             assert rows() < 60, rows()
 
+            # Enter plays the row, Space pauses, and the music follows you around.
+            paused = lambda is_: page.wait_for_function(
+                'p => document.querySelector(".player audio")?.paused === p', arg=is_, timeout=5000)
+            page.evaluate('document.activeElement.blur()')   # or Enter presses the header again
+            page.keyboard.press('Home')
+            page.keyboard.press('ArrowDown')
+            page.keyboard.press('Enter')
+            paused(False)
+            page.keyboard.press(' ')
+            paused(True)
+            page.keyboard.press(' ')
+            paused(False)
+            page.click('.sidebar >> text=Health')
+            paused(False)
+            page.click('.sidebar >> text=Library')
+            page.locator('.table-row >> text=Track 00000').dblclick()
+            page.wait_for_selector('.player [role="alert"]:has-text("missing")')
+            page.keyboard.press('End')
+
             # A list you leave comes back where it was.
             page.click('.sidebar >> text=Health')
             page.click('.sidebar >> text=Library')
@@ -140,6 +171,26 @@ def main():
             page.fill('.field:has-text("From") input', '')
             page.keyboard.press('Tab')
             count('5,000 of 10,000 tracks')
+
+            # Covers: the focus narrows the records; a record opens, plays and closes.
+            page.keyboard.press('Escape')
+            page.wait_for_selector('.wheel', state='detached')
+            page.click('.bar >> text=Covers')
+            page.wait_for_selector('.covers li')
+            narrowed = page.locator('.covers li').count()
+            assert narrowed == 5000, narrowed   # no albums here, so a record per track
+            title = page.locator('.covers .cover-title').first.inner_text()
+            page.locator('.covers button').first.click()
+            page.wait_for_selector(f'.record-head h2:has-text("{title}")')
+            assert rows() > 0
+            page.click('.record-head >> text=Play record')
+            page.wait_for_selector('.player')
+            page.evaluate('document.activeElement.blur()')
+            page.keyboard.press('Escape')
+            page.wait_for_selector('.covers li')
+            page.click('.bar >> text=Tracks')
+            page.keyboard.press('f')
+            page.wait_for_selector('.wheel')
 
             # Key colours: one setting, off at first, kept after a reload.
             assert page.locator('.key.coloured').count() == 0

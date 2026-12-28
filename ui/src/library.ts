@@ -144,8 +144,7 @@ export function clearFocus() {
   tempo.value = { from: null, to: null }
 }
 
-export function move(by: number) {
-  const list = shown.value
+export function move(by: number, list = shown.value) {
   if (!list.length) return
   const at = list.findIndex((t) => t.id === current.value)
   const next = at < 0 ? 0 : Math.max(0, Math.min(list.length - 1, at + by))
