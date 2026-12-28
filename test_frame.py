@@ -65,6 +65,16 @@ def main():
             assert page.title() == 'Segue'
             assert side() == 212, side()
 
+            # The missing-drive warning (#181), on whichever screen you are.
+            gone = {'library_unavailable': {'values': {'path': '/Volumes/Gone/Music'}}}
+            page.route('**/status', lambda route: route.fulfill(json=gone))
+            page.click('.sidebar >> text=Health')
+            page.wait_for_selector('.banner:has-text("/Volumes/Gone/Music")', timeout=15000)
+            page.unroute('**/status')
+            page.click('.banner >> text=Retry')
+            page.wait_for_selector('.banner', state='detached')
+            page.click('.sidebar >> text=Add music')
+
             # Sidebar, back, forward, and the last place after a fresh start.
             page.click('.sidebar >> text=Library')
             shows('Library')
@@ -89,8 +99,11 @@ def main():
             page.keyboard.press('Escape')
             shows('Export')
             page.wait_for_selector('.find', state='detached')
+            page.keyboard.press('Control+k')
+            page.wait_for_selector('.find input:focus')
             page.keyboard.press('Control+,')
             shows('Preferences')
+            page.wait_for_selector('.find', state='detached')
 
             # A view that stays alive is the same element when you come back.
             page.click('.sidebar >> text=Library')

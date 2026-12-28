@@ -1,13 +1,17 @@
 // Every action and its key, in one list. A screen never listens for keys itself.
 // `npm run check:actions` fails when two actions share a key.
 import { signal } from '@preact/signals'
-import { closeFocus, focusOpen, focusSearch, move, onLibrary } from './library'
+import { closeFocus, current, focusOpen, focusSearch, move, onLibrary } from './library'
 import { undo } from './message'
+import { play, toggle } from './player'
+import { look, record } from './records'
 import { dismissNewest } from './parts/dismiss'
 import { go, ROUTES, where } from './router'
 import { t } from './texts'
 
 export const finding = signal(false)
+// A shortcut can change the place under Find; it closes rather than stay on top.
+where.subscribe(() => (finding.value = false))
 
 export interface Action {
   id: string
@@ -36,12 +40,14 @@ export const actions = (): Action[] => [
   { id: 'play', label: t('place.play'), key: 'mod+4', run: inSet('play') },
   { id: 'search', label: t('library.search'), key: '/', run: () => onLibrary(focusSearch) },
   { id: 'focus', label: t('library.focus'), key: 'f', run: () => onLibrary(() => (focusOpen.value ? closeFocus() : (focusOpen.value = true))) },
-  { id: 'up', label: t('action.up'), key: 'arrowup', run: () => onLibrary(() => move(-1)) },
-  { id: 'down', label: t('action.down'), key: 'arrowdown', run: () => onLibrary(() => move(1)) },
-  { id: 'pageup', label: t('action.pageup'), key: 'pageup', run: () => onLibrary(() => move(-15)) },
-  { id: 'pagedown', label: t('action.pagedown'), key: 'pagedown', run: () => onLibrary(() => move(15)) },
-  { id: 'first', label: t('action.first'), key: 'home', run: () => onLibrary(() => move(-Infinity)) },
-  { id: 'last', label: t('action.last'), key: 'end', run: () => onLibrary(() => move(Infinity)) },
+  { id: 'playpause', label: t('action.playpause'), key: ' ', run: () => onLibrary(toggle) },
+  { id: 'playrow', label: t('action.playrow'), key: 'enter', run: () => onLibrary(() => current.value !== null && play(current.value, record.value?.tracks)) },
+  { id: 'up', label: t('action.up'), key: 'arrowup', run: () => onList(-1) },
+  { id: 'down', label: t('action.down'), key: 'arrowdown', run: () => onList(1) },
+  { id: 'pageup', label: t('action.pageup'), key: 'pageup', run: () => onList(-15) },
+  { id: 'pagedown', label: t('action.pagedown'), key: 'pagedown', run: () => onList(15) },
+  { id: 'first', label: t('action.first'), key: 'home', run: () => onList(-Infinity) },
+  { id: 'last', label: t('action.last'), key: 'end', run: () => onList(Infinity) },
   ...ROUTES.filter((r) => r.icon && r.path !== '/prefs').map((r) => ({
     id: r.path, label: t(r.title), found: true, run: () => go(r.path),
   })),
@@ -49,6 +55,10 @@ export const actions = (): Action[] => [
   { id: 'drawing', label: t('drawing.title'), found: true, run: () => go('/drawing') },
   { id: 'old', label: t('place.old'), found: true, run: () => location.assign('/old') },
 ]
+
+/** The arrows move in the list on screen; among the covers they stay the browser's. */
+const onList = (by: number) =>
+  !(look.value === 'covers' && !record.value) && onLibrary(() => move(by, record.value?.tracks))
 
 /** How a key is written on a keycap. */
 export const keycap = (key: string) =>
@@ -63,6 +73,8 @@ export function listen() {
     const key = (event.metaKey || event.ctrlKey ? 'mod+' : '') + event.key.toLowerCase()
     const typing = (event.target as Element).matches('input, textarea, select, [contenteditable]')
     if (typing && !WHILE_TYPING.has(key)) return
+    // Space and Enter on a button or a link press it.
+    if ((key === ' ' || key === 'enter') && (event.target as Element).closest('button, a, audio, [role="button"]')) return
     const action = actions().find((a) => a.key === key)
     if (action && action.run() !== false) event.preventDefault()
   })

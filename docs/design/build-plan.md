@@ -32,7 +32,7 @@ Segue is built in three milestones, split into thirteen smaller ones. Each ends 
 | 1a | See and hear | Browse your real collection in the new look, and see each track's waveform while it plays | Your library opens, scrolls and plays | 1 key lock, 2 grids, 3 gear, 5 drawing |
 | 1b | Add music | Drop a folder in and answer only what Segue is unsure of | One real import, on copies | 4 and 6, on a two-deck test page you can play with |
 | 1c | Tag it | Mark words and energy with one key, and play the tagging game | An evening of twenty cards | |
-| 1d | Fix and find | Fix, convert, clean up and undo. Save collections | One fix, one undo | |
+| 1d | Fix and find | Fix, convert, clean up and undo. Save collections and fill playlists | One fix, one undo | |
 | 1e | Only Segue | Do everything in the new app | Two weeks without opening Old tools | |
 | **2** | **Mixtape maker** | | | |
 | 2a | Hear a set | Put tracks in a line and hear them mixed, on the beat | A 5-track set | 7 plugins |
@@ -280,6 +280,22 @@ The set stores what follows what. A deck is only *where a track is playing right
 - **Each milestone ends with one checklist,** answered in one message.
 - **Sonnet by default.** It stops and says so if Opus would do clearly better. Opus is named where a wrong choice is expensive.
 
+## Playlists and links
+
+Added 28 December, on your choice of "Playlists and links". Research: [Segue Library: beyond old iTunes](https://claude.ai/artifact/7yXcoggJCVFJA1X6K5ovR6).
+
+| What | Milestone |
+|---|---|
+| Playlists you fill by hand, in folders, under Collections beside saved filters | 1d, #146 |
+| Bring in Traktor and `.m3u` playlists, folders included | 1d, #146 |
+| Saved filters get "any of", "not", a limit and a sort order | 1d, #146 |
+| "Where is this used?": a track's playlists and sets, and a filter for tracks in none | 1d, #146 |
+| "Goes with": mark two tracks that work together. It shows on both, and Explore uses it as a keeper | 1d, #146 |
+| Open a playlist as a set: its tracks become the must-play pile | 2a, Shape |
+| "What else belongs here?": suggestions under a playlist, each saying why | 2c, #214 |
+
+Playlists and pairs are stored in `segue.db`, so [track-facts-data-model.md](track-facts-data-model.md) needs a table for each before #146 starts.
+
 ## Build issues
 
 Reused numbers are rewritten to this text. All start in plan mode unless marked auto. "+" means the first model plans and the second builds.
@@ -301,7 +317,7 @@ Reused numbers are rewritten to this text. All start in plan mode unless marked 
 | 1c | #153 Listen through | Sonnet, medium | both above | Keys only. Undo works on every card |
 | 1c | #154 New in | Sonnet, medium | #153, #142 | No answer deletes a file |
 | 1d | #145 Act on what you chose, with undo | Opus, high + Sonnet, medium | #144 | Undo restores every value. A second action never loses the first |
-| 1d | #146 Collections, with #160 | Sonnet, medium | #144 | "Added this month" in 3 clicks. The same count everywhere |
+| 1d | #146 Collections and playlists, with #160 | Sonnet, medium | #144 | "Added this month" in 3 clicks. The same count everywhere. An imported playlist keeps its order and folder |
 | 1d | **New:** Health and History, with #192 | Sonnet, medium | #145 | Replaces Duplicates and Recover. Every count opens its tracks |
 | 1e | #80 Export and convert, with #127 | Sonnet, medium | #145 | Every old export and format is reachable |
 | 1e | #196 Preferences and sign-ins | Sonnet, medium | #140 | Every setting is reachable. No login in logs |

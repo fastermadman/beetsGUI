@@ -22,7 +22,7 @@ from platform import python_version
 from types import SimpleNamespace
 
 from beets import library, plugins
-from beets.dbcore.query import OrQuery, PathQuery
+from beets.dbcore.query import OrQuery, ParsingError, PathQuery
 from beets.ui import UserError
 from beets.ui.commands.remove import remove_items as _remove_items
 from beets.ui.commands.update import update_items as _update_items
@@ -364,7 +364,10 @@ def matching_ids(query):
     read-only connection in server.py deliberately doesn't register.
     """
     lib = get_library()
-    items = list(lib.items(split_query(query)))
+    try:
+        items = list(lib.items(split_query(query)))
+    except ParsingError as e:  # 'bpm:abc', 'title::(': the query, not us
+        raise UserError(str(e)) from e
     return ([i.id for i in items],
             sorted({i.album_id for i in items if i.album_id}))
 
