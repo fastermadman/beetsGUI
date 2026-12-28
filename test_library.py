@@ -119,6 +119,10 @@ def main():
             assert current() == 'Track 09999', current()
             assert page.locator('.table-row >> text=Track 09999').is_visible()
             assert rows() < 60, rows()
+            # Sorting moves the current row; the list follows it (top, then back).
+            for _ in range(2):
+                page.click('.table-head >> text=Title')
+                page.wait_for_selector('.table-row.current >> text=Track 09999')
 
             # Enter plays the row, Space pauses, and the music follows you around.
             paused = lambda is_: page.wait_for_function(
@@ -184,7 +188,21 @@ def main():
             page.keyboard.press('Tab')
             count('5,000 of 10,000 tracks')
 
+<<<<<<< HEAD
             # Albums: the focus narrows the records; a record opens, plays and closes.
+=======
+            # A query beets cannot read says why, and the panel does not cover it.
+            page.fill('.field:has-text("beets query") input', 'bpm:abc')
+            page.keyboard.press('Enter')
+            page.wait_for_selector('.strip >> text=not an int')
+            strip = page.locator('.strip').bounding_box()
+            assert page.locator('.popover').bounding_box()['y'] >= strip['y'] + strip['height']
+            page.fill('.field:has-text("beets query") input', '')
+            page.keyboard.press('Enter')
+            page.wait_for_selector('.strip', state='detached')
+
+            # Covers: the focus narrows the records; a record opens, plays and closes.
+>>>>>>> origin/master
             page.keyboard.press('Escape')
             page.wait_for_selector('.wheel', state='detached')
             page.click('.bar >> text=Albums')

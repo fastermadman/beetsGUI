@@ -49,7 +49,7 @@ export function Table<Row, Id extends string>({ label, columns, rows, rowId, cur
     return () => watch.disconnect()
   }, [])
 
-  // The current row is kept in sight when it moves.
+  // The current row is kept in sight when it moves, by key or by sorting.
   useLayoutEffect(() => {
     const box = scroller.current!
     const at = rows.findIndex((r) => rowId(r) === current)
@@ -58,7 +58,7 @@ export function Table<Row, Id extends string>({ label, columns, rows, rowId, cur
     if (y < box.scrollTop) box.scrollTop = y
     else if (y + view.row > box.scrollTop + box.clientHeight) box.scrollTop = y + view.row - box.clientHeight
     measure()
-  }, [current])
+  }, [current, sort.by, sort.down])
 
   const first = Math.max(0, Math.min(rows.length, Math.floor(view.top / view.row)) - AROUND)
   const seen = rows.slice(first, first + Math.ceil(view.height / view.row) + 2 * AROUND)
