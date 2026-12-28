@@ -497,7 +497,7 @@ def test_missing_drive():
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
             page = browser.new_page()
-            page.goto(BASE, wait_until='networkidle')
+            page.goto(f'{BASE}/old', wait_until='networkidle')
             banner = page.locator('#drive-banner')
             assert banner.is_visible()
             assert "Your music drive isn't connected" in banner.inner_text()
