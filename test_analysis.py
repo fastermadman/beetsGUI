@@ -4,7 +4,7 @@ Waveforms in the background (#239): every track gets one, the same sound is
 read once, a stopped run continues, and no music file is written to.
 
 Needs ffmpeg and a built engine/peaks:
-  cargo build --release --manifest-path engine/Cargo.toml -p peaks
+  cargo build --release --manifest-path engine/Cargo.toml -p peaks -p keytempo
 
 Run: ~/.local/pipx/venvs/beets/bin/python test_analysis.py
 """
@@ -45,7 +45,8 @@ def digest():
 
 
 def main():
-    assert analysis.peaks_program(), 'build engine/peaks first, see the docstring'
+    assert analysis.peaks_program() and analysis._program('keytempo'), \
+        'build the engine first, see the docstring'
     music.mkdir()
     good = [make('a.wav'), make('a.aiff'), make('b.flac', freq=500),
             make('c.mp3', freq=600), make('d.m4a', freq=700),
@@ -121,6 +122,21 @@ def main():
     def get(url):
         return client.get(url, base_url=base)
 
+    heard = get(f'/keytempo/{ids["c.mp3"]}').get_json()
+    assert heard['ok'] and heard['producer'] == analysis.PRODUCER, heard
+    assert 0 <= heard['key_confidence'] <= 1 and 0 <= heard['bpm_confidence'] <= 1
+    with analysis._db() as con:
+        kept = con.execute('SELECT COUNT(*) FROM keytempo WHERE failed IS NULL').fetchone()[0]
+    assert kept == 5, kept
+    real_run = analysis.subprocess.run
+    analysis.subprocess.run = lambda *a, **k: (_ for _ in ()).throw(AssertionError(a))
+    try:
+        analysis.run_pass()
+    finally:
+        analysis.subprocess.run = real_run
+    assert digest()['a.wav'] == before['a.wav']
+    print('key and tempo once per sound, kept with confidence - ok')
+
     over = get(f'/waveform/{ids["c.mp3"]}')
     full = get(f'/waveform/{ids["c.mp3"]}?detail=1')
     assert over.status_code == full.status_code == 200
@@ -148,6 +164,13 @@ def main():
     size = sum(p.stat().st_size for p in (tmp / 'size').iterdir())
     assert size < 50_000_000, size
     print(f'10,000 tracks take {size / 1e6:.0f} MB - ok')
+    with analysis._db() as con:
+        con.executemany('INSERT INTO keytempo VALUES (?, ?, ?, ?, ?, ?, NULL)',
+                        [(f'flac:{i:064x}', analysis.PRODUCER, '8A', 0.5, 124.0, 0.5)
+                         for i in range(10000)])
+    size = sum(p.stat().st_size for p in (tmp / 'size').iterdir())
+    assert size < 52_000_000, size
+    print(f'with key and tempo, {size / 1e6:.0f} MB - ok')
 
 
 if __name__ == '__main__':
