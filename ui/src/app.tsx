@@ -1,7 +1,9 @@
 import { useEffect } from 'preact/hooks'
 import { actions, finding, keycap, listen } from './actions'
+import { checkDrive, missingPath, watchDrive } from './drive'
 import { job, jobName, watchJobs } from './job'
 import { said, undo } from './message'
+import { Banner } from './parts/Banner'
 import { Find } from './parts/Find'
 import { Message } from './parts/Message'
 import { PartsPage } from './parts/PartsPage'
@@ -41,18 +43,22 @@ function Shell() {
   return (
     <div class="shell">
       <Sidebar narrow={inSet.value} links={links} foot={foot} job={line} onFind={() => (finding.value = true)} />
-      <main>
-        {kept.value.map((path) => (
-          <div key={path} data-kept={path} hidden={path !== at.path}><View at={match(path)} /></div>
-        ))}
-        {!at.route?.keep && <View key={at.path} at={at} />}
-      </main>
+      <div class="stage">
+        {missingPath.value !== null && <Banner title={t('drive.missing')} detail={missingPath.value} onRetry={checkDrive} />}
+        <main>
+          {kept.value.map((path) => (
+            <div key={path} data-kept={path} hidden={path !== at.path}><View at={match(path)} /></div>
+          ))}
+          {!at.route?.keep && <View key={at.path} at={at} />}
+        </main>
+      </div>
     </div>
   )
 }
 
 export function App() {
   useEffect(watchJobs, [])
+  useEffect(watchDrive, [])
   return (
     <>
       <Shell />

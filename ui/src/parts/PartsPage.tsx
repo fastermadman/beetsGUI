@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { CAMELOT as KEYS, keyName, notation } from '../keys'
 import { longer, t } from '../texts'
 import { choose, theme } from '../theme'
+import { Banner } from './Banner'
 import { Button } from './Button'
 import { Chip } from './Chip'
 import { Energy } from './Energy'
@@ -100,6 +101,9 @@ export function PartsPage() {
       </Part>
       <Part name="Find">
         <Find items={[{ id: 'a', label: t('place.library'), run: nothing }, { id: 'b', label: t('place.prefs'), keycap: '⌘,', run: nothing }]} onClose={nothing} />
+      </Part>
+      <Part name="Banner">
+        <Banner title={t('drive.missing')} detail={t('parts.sample.path')} onRetry={nothing} />
       </Part>
       <Part name="Message">
         <Message text={t('parts.sample.message')} onUndo={nothing} />

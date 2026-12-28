@@ -1,5 +1,8 @@
 {
   "app.name": "Segue",
+  "banner.retry": "Retry",
+  "drive.missing": "Your music drive isn't connected",
+  "parts.sample.path": "/Volumes/Music/library.db",
   "chip.remove": "Remove {label}",
   "energy.level": "Energy {level} of 5",
   "energy.none": "Energy not marked",
