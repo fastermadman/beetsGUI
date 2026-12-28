@@ -45,6 +45,10 @@ jobs:
         # to launch the browser, not to find a bug.
         run: playwright install --with-deps chromium
 
+      # engine/: Rust that is on the runner. The tests compare against ffmpeg.
+      - name: Run the engine's tests
+        run: cargo test --locked --manifest-path engine/Cargo.toml
+
       # The checks in docs/building.md, for ui/ (#237).
       - name: Install the page's packages
         run: npm --prefix ui ci

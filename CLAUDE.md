@@ -24,6 +24,10 @@ Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
   `npm --prefix ui run gen`** and commit the result.
 - `test_contracts.py` also needs `jsonschema` (`pipx inject beets jsonschema`).
 
+**`engine/` is Rust.** `cargo test --manifest-path engine/Cargo.toml` (needs
+`ffmpeg`). `engine/peaks` reads one audio file and writes its waveform
+(`contracts/waveform.md`).
+
 ## Design docs are the source of truth (`docs/design/`)
 
 Approved designs live in git, not in chat threads or artifacts: start at

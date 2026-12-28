@@ -1,0 +1,10 @@
+[package]
+name = "peaks"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+description = "Reads one audio file and writes what its waveform is drawn from"
+
+[dependencies]
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "aiff", "alac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav", "id3v2"] }
