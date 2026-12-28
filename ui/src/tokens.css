@@ -90,6 +90,13 @@
   --width-side-narrow: 58px;
   --width-find: 560px;
   --height-find: 430px;
+  --width-field: 220px;
+  --width-figure: 72px;
+  --width-wheel: 300px;
+  --col-key: 56px;
+  --col-tempo: 72px;
+  --col-time: 64px;
+  --col-file: 72px;
   --width-pip: 5px;
   --height-pip: 12px;
   --height-wave: 24px;

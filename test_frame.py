@@ -53,7 +53,7 @@ def main():
             page.on('pageerror', lambda e: errors.append(str(e)))
             # Waits, because the screen is drawn a moment after the address changes.
             shows = lambda title: page.wait_for_function(
-                't => [...document.querySelectorAll("main .view h1")].some(h => h.offsetParent && h.textContent === t)',
+                't => [...document.querySelectorAll("main h1")].some(h => h.offsetParent && h.textContent === t)',
                 arg=title, timeout=5000)
             at = lambda: page.evaluate('location.hash')
             side = lambda: page.locator('.sidebar').bounding_box()['width']

@@ -8,6 +8,7 @@ import { PartsPage } from './parts/PartsPage'
 import { Sidebar, type Link } from './parts/Sidebar'
 import { inSet, kept, match, ROUTES, where, type Where } from './router'
 import { t } from './texts'
+import { Library } from './views/Library'
 import { Placeholder } from './views/Placeholder'
 import { Prefs } from './views/Prefs'
 
@@ -17,6 +18,7 @@ const SIDE = ['/add', '/library', '/listen', '/health', '/history', '/export']
 
 function View({ at }: { at: Where }) {
   if (at.route?.path === '/parts') return <PartsPage />
+  if (at.route?.path === '/library') return <Library />
   return <div class="view">{at.route?.path === '/prefs' ? <Prefs /> : <Placeholder at={at} />}</div>
 }
 

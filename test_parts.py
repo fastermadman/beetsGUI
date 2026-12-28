@@ -48,6 +48,8 @@ PROBLEMS = '''() => {
     if (el.clientWidth && el.scrollWidth > el.clientWidth + 1) out.push('overflow: ' + name)
     const box = el.getBoundingClientRect(), outer = el.parentElement.getBoundingClientRect()
     if (box.right > outer.right + 1) out.push('outside its box: ' + name)
+    // SVG text sits on a drawn shape, whose fill this cannot read.
+    if (el.ownerSVGElement) continue
     if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue
     const [a, b] = [light(rgba(getComputedStyle(el).color)), light(behind(el))]
     const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)

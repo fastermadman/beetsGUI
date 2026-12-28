@@ -8,5 +8,8 @@
   "length": 372.4,
   "bpm": 124,
   "initial_key": "8A",
-  "format": "FLAC"
+  "format": "FLAC",
+  "disc": 1,
+  "track": 2,
+  "camelot": "8A"
 }
