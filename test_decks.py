@@ -76,7 +76,7 @@ def main():
             page.wait_for_function(f'({INKED})(document.querySelector(".deck canvas")) > 500')
 
             # Keys and buttons do the same.
-            page.keyboard.press('e')
+            page.keyboard.press('[')
             loop = deck.get_by_role('button', name='Loop')
             page.wait_for_function('document.querySelector(".deck").querySelectorAll(".button.on").length === 1')
             assert loop.get_attribute('aria-pressed') == 'true'
@@ -90,6 +90,16 @@ def main():
             deck.get_by_role('button', name='Half').click()
             page.wait_for_function(f'!{STATE}.includes("· 0 loops and jumps")', timeout=10000)
             assert 'dropouts' in page.evaluate(STATE)
+
+            # Traktor's keys: the arrows move in the list, Shift+Right loads deck B, S plays it.
+            page.keyboard.press('ArrowDown')
+            page.keyboard.press('Shift+ArrowRight')
+            other = page.locator('.deck').nth(1)
+            page.wait_for_function('!document.querySelectorAll(".deck")[1].querySelector(".button.primary").disabled', timeout=20000)
+            page.keyboard.press('s')
+            page.wait_for_function('document.querySelectorAll(".deck")[1].querySelector(".button.primary.on")')
+            page.keyboard.press('Shift+;')
+            assert '8 beats' in other.get_by_role('button', name='Loop').inner_text()
 
             # Leaving the page closes the door, and coming back opens it again.
             page.goto(f'{BASE}/#/library')

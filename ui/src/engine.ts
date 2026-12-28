@@ -3,6 +3,7 @@
 import { signal } from '@preact/signals'
 import type { EngineCommand, EngineDeck, EngineState } from './contracts'
 import { readWaveform, type Waveform } from './draw/waveform'
+import { shown } from './library'
 import { where } from './router'
 import { lookup, t } from './texts'
 
@@ -74,6 +75,12 @@ export async function loadOn(deck: DeckNumber, id: number, title: string) {
   titles[deck].value = title
   waves[deck].value = null
   tell({ do: 'load', deck, path: reply.path, bpm: reply.bpm })
+}
+
+/** Loads a track from the list on screen. */
+export function put(deck: DeckNumber, id: number | null) {
+  const track = shown.value.find((r) => r.id === id)
+  if (track) void loadOn(deck, track.id, `${track.artist} - ${track.title}`)
 }
 
 const looping = (deck: DeckNumber) => engine.value?.decks[deck]?.loop_from != null

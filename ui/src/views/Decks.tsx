@@ -4,11 +4,12 @@ import { useEffect, useRef } from 'preact/hooks'
 import type { EngineSound, Track } from '../contracts'
 import { movingWaveform } from '../draw/moving'
 import {
-  connect, cue, DECKS, disconnect, engine, engineProblem, jump, loadOn, loop, match, nudge, placeNow, play,
+  connect, cue, DECKS, disconnect, engine, engineProblem, jump, loop, match, nudge, placeNow, play, put,
   resize, sizes, tell, titles, waves, type DeckNumber,
 } from '../engine'
+import { keyOf } from '../actions'
 import { keyColours } from '../keys'
-import { current, load, search, shown, sort, sortBy, type Column } from '../library'
+import { current, load, search, searchBox, shown, sort, sortBy, type Column } from '../library'
 import { Button } from '../parts/Button'
 import { Field } from '../parts/Field'
 import { KeyLabel } from '../parts/KeyLabel'
@@ -16,10 +17,6 @@ import { Table, type TableColumn } from '../parts/Table'
 import { formatDuration, t } from '../texts'
 
 const NAMES = ['A', 'B'] as const
-const KEYS = [
-  { play: 'Q', cue: 'W', loop: 'E', back: 'A', on: 'S', slower: 'Z', faster: 'X' },
-  { play: 'U', cue: 'I', loop: 'O', back: 'J', on: 'K', slower: 'N', faster: 'M' },
-] as const
 
 const beats = (size: number) => (size < 1 ? `1/${1 / size}` : String(size))
 const percent = (tempo: number) => ((tempo - 1) * 100).toFixed(2)
@@ -43,7 +40,7 @@ function Wave({ deck }: { deck: DeckNumber }) {
 
 function Deck({ deck }: { deck: DeckNumber }) {
   const now = engine.value?.decks[deck]
-  const keys = KEYS[deck]
+  const key = (what: string) => keyOf(`${what}_${NAMES[deck].toLowerCase()}`)
   const off = !now?.length
   const size = t('decks.beats', { count: sizes[deck].value, beats: beats(sizes[deck].value) })
   return (
@@ -64,19 +61,19 @@ function Deck({ deck }: { deck: DeckNumber }) {
       </div>
       <Wave deck={deck} />
       <div class="row">
-        <Button kind="primary" keycap={keys.play} on={now?.playing} disabled={off} onClick={() => play(deck)}>{t('decks.play')}</Button>
-        <Button keycap={keys.cue} disabled={off} onClick={() => cue(deck)}>{t('decks.cue')}</Button>
-        <Button keycap={keys.loop} on={now?.loop_from != null} disabled={off} onClick={() => loop(deck)}>{t('decks.loop', { size })}</Button>
-        <Button disabled={off} onClick={() => resize(deck, 0.5)}>{t('decks.half')}</Button>
-        <Button disabled={off} onClick={() => resize(deck, 2)}>{t('decks.double')}</Button>
-        <Button keycap={keys.back} disabled={off} onClick={() => jump(deck, -1)}>{t('decks.jump_back')}</Button>
-        <Button keycap={keys.on} disabled={off} onClick={() => jump(deck, 1)}>{t('decks.jump_on')}</Button>
-        <Button keycap={keys.slower} disabled={off} onClick={() => nudge(deck, -1)}>{t('decks.nudge_back')}</Button>
-        <Button keycap={keys.faster} disabled={off} onClick={() => nudge(deck, 1)}>{t('decks.nudge_on')}</Button>
+        <Button kind="primary" keycap={key('play')} on={now?.playing} disabled={off} onClick={() => play(deck)}>{t('decks.play')}</Button>
+        <Button keycap={key('cue')} disabled={off} onClick={() => cue(deck)}>{t('decks.cue')}</Button>
+        <Button keycap={key('loop')} on={now?.loop_from != null} disabled={off} onClick={() => loop(deck)}>{t('decks.loop', { size })}</Button>
+        <Button keycap={key('half')} disabled={off} onClick={() => resize(deck, 0.5)}>{t('decks.half')}</Button>
+        <Button keycap={key('double')} disabled={off} onClick={() => resize(deck, 2)}>{t('decks.double')}</Button>
+        <Button keycap={key('back')} disabled={off} onClick={() => jump(deck, -1)}>{t('decks.jump_back')}</Button>
+        <Button keycap={key('on')} disabled={off} onClick={() => jump(deck, 1)}>{t('decks.jump_on')}</Button>
+        <Button keycap={key('slower')} disabled={off} onClick={() => nudge(deck, -1)}>{t('decks.nudge_back')}</Button>
+        <Button keycap={key('faster')} disabled={off} onClick={() => nudge(deck, 1)}>{t('decks.nudge_on')}</Button>
         <Field type="number" label={t('decks.tempo')} value={percent(now?.tempo ?? 1)} settled
           onValue={(v) => tell({ do: 'tempo', deck, tempo: 1 + (Number(v) || 0) / 100 })} />
         <Button disabled={off} onClick={() => tell({ do: 'tempo', deck, tempo: 1 })}>{t('decks.zero')}</Button>
-        <Button disabled={off} onClick={() => match(deck)}>{t('decks.match')}</Button>
+        <Button keycap={key('match')} disabled={off} onClick={() => match(deck)}>{t('decks.match')}</Button>
       </div>
     </section>
   )
@@ -102,20 +99,15 @@ const columns = (): TableColumn<Track, Column>[] => [
   { id: 'length', title: t('library.time_col'), figure: true, cell: (r) => formatDuration(r.length) },
 ]
 
-function put(deck: DeckNumber, id: number | null) {
-  const track = shown.value.find((r) => r.id === id)
-  if (track) void loadOn(deck, track.id, `${track.artist} - ${track.title}`)
-}
-
 function List() {
   // A double click takes the deck that stands still.
   const free = (): DeckNumber => (engine.value?.decks[0]?.playing ? 1 : 0)
   return (
     <>
       <div class="bar">
-        <Field type="search" label={t('library.search')} value={search.value} onValue={(v) => (search.value = v)} />
+        <Field type="search" label={t('library.search')} value={search.value} keycap="/" inputRef={searchBox} onValue={(v) => (search.value = v)} />
         {DECKS.map((deck) => (
-          <Button key={deck} disabled={current.value === null} onClick={() => put(deck, current.value)}>
+          <Button key={deck} keycap={keyOf(`load_${NAMES[deck].toLowerCase()}`)} disabled={current.value === null} onClick={() => put(deck, current.value)}>
             {t('decks.load', { name: NAMES[deck] })}
           </Button>
         ))}
