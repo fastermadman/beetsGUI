@@ -314,6 +314,17 @@ def register_drop_targets(window):
                                    % (json.dumps(field_id), json.dumps(paths[0])))
         return on_drop
 
+    # The new app takes the whole window; it has one place that uses a drop.
+    def on_drop_new(event):
+        files = (event.get('dataTransfer') or {}).get('files') or []
+        paths = [f.get('pywebviewFullPath') for f in files if f.get('pywebviewFullPath')]
+        if paths:
+            window.evaluate_js('window.segueDrop && window.segueDrop(%s)' % json.dumps(paths))
+
+    app_root = window.dom.get_element('#app')
+    if app_root is not None:
+        app_root.events.drop += DOMEventHandler(on_drop_new)
+
     for element_id, field_id in DROP_TARGETS.items():
         element = window.dom.get_element('#' + element_id)
         if element is not None:

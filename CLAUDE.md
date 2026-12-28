@@ -19,6 +19,7 @@ Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
 - `npm --prefix ui run check`: tokens, types, shared definitions, texts, actions.
   Each fails with one line that says what to do. `test_frame.py` drives the new
   app's frame: places, keys, job line.
+- Add music and Needs you (`views/AddMusic.tsx`, `NeedsYou.tsx`) always import in `auto`; `test_add.py` drives them.
 - Places are hash addresses in `ui/src/router.ts`; every action and key is in
   `ui/src/actions.ts`. `test_parts.py` checks the Parts
   page (contrast and overflow, both themes, longer words) on the built page.

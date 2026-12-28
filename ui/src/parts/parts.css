@@ -72,6 +72,7 @@
 .sidebar a:hover { color: var(--ink); }
 .sidebar a.on { background: var(--raise); color: var(--ink); }
 .sidebar .label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sidebar .badge { min-width: var(--height-keycap); padding: 0 var(--space-1); font-style: normal; font-size: var(--size-drawing); line-height: var(--height-keycap); text-align: center; background: var(--inv); color: var(--invink); border-radius: var(--radius-control); }
 .sidebar .brand { font-size: var(--size-bar); font-weight: var(--weight-strong); color: var(--ink); }
 .find-button { min-height: var(--height-control); margin-bottom: var(--space-2); padding: 0 var(--space-2); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font: inherit; text-align: left; color: var(--dim); background: none; border: var(--stroke) solid var(--line2); border-radius: var(--radius-control); cursor: pointer; }
 .sidebar .places { flex: 1; min-height: 0; overflow: auto; }

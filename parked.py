@@ -277,6 +277,23 @@ class Store:
                          and 'import.failed.unaccounted' not in reasons),
         }
 
+    def latest(self, recent=30):
+        """The newest run and what it settled last, for the Add music screen.
+        None before the first import."""
+        with self._lock:
+            row = self._db.execute('SELECT id, options FROM runs ORDER BY started DESC, '
+                                   'rowid DESC LIMIT 1').fetchone()
+            if not row:
+                return None
+            rows = self._db.execute(
+                "SELECT id, code, vals FROM entries WHERE run_id = ? AND code IS NOT NULL "
+                "AND state != 'split' ORDER BY updated DESC LIMIT ?",
+                (row['id'], recent)).fetchall()
+        return {'summary': self.summary(row['id']),
+                'paths': json.loads(row['options']).get('paths', []),
+                'recent': [{'id': r['id'], 'code': r['code'], 'values': json.loads(r['vals'])}
+                           for r in rows]}
+
     # -- entries, while a run is going --
 
     def see(self, run_id, kind, paths, toppath, files, values):

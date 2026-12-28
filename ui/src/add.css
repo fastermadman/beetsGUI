@@ -1,0 +1,24 @@
+/* Add music and Needs you (look.md). Values come from tokens.css. */
+.drop { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-7) var(--margin-side); text-align: center; border: var(--stroke-focus) dashed var(--line2); border-radius: var(--radius-pop); }
+.drop.over { border-color: var(--hand); background: var(--raise); }
+.drop .row { justify-content: center; }
+.box { align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-4); border: var(--stroke) solid var(--line); border-radius: var(--radius-pop); }
+.lines { margin: 0; padding: 0; list-style: none; color: var(--dim); overflow-wrap: anywhere; }
+.foot-sheet { position: fixed; z-index: 2; left: var(--width-side); right: 0; bottom: 0; }
+.scroll { max-height: var(--height-find); overflow: auto; }
+
+.needs { height: 100%; display: flex; flex-direction: column; }
+.needs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--width-side) minmax(0, 1fr); }
+.needs nav { overflow: auto; border-right: var(--stroke) solid var(--line); padding: var(--space-2); }
+.needs nav button, .cands button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: var(--space-2) var(--space-3); font: inherit; text-align: left; overflow-wrap: anywhere; color: var(--ink); background: none; border: var(--stroke) solid transparent; border-radius: var(--radius-control); cursor: pointer; }
+.needs nav button.on { background: var(--raise); }
+.needs nav button.done { color: var(--dim); }
+.needs small { color: var(--dim); font-size: var(--size-small); }
+.question { min-width: 0; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: var(--margin-side); overflow-wrap: anywhere; }
+.cands { align-self: stretch; display: flex; flex-direction: column; gap: var(--space-2); }
+.cands button { border-color: var(--line2); }
+.cands button.on { border-color: var(--hand); box-shadow: inset 0 0 0 var(--stroke) var(--hand); }
+.diff { align-self: stretch; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-1) var(--space-4); }
+.diff span { color: var(--dim); }
+.copies { align-self: stretch; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.copies .box { flex: 1; align-self: auto; min-width: var(--width-field); }

@@ -8,6 +8,8 @@ export interface Link {
   icon: IconName
   keycap?: string
   on?: boolean
+  /** Something waiting, as a number on the row. */
+  badge?: number
 }
 
 interface Props {
@@ -25,6 +27,7 @@ function Row({ link, narrow }: { link: Link; narrow: boolean }) {
     <a href={link.href} class={link.on ? 'on' : ''} aria-current={link.on ? 'page' : undefined} title={narrow ? t(link.title) : undefined} aria-label={narrow ? t(link.title) : undefined}>
       <Icon name={link.icon} />
       <span class="label">{t(link.title)}</span>
+      {!!link.badge && <em class="badge">{link.badge}</em>}
       {link.keycap && <Keycap name={link.keycap} />}
     </a>
   )
