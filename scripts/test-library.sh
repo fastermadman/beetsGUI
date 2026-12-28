@@ -80,6 +80,13 @@ if [ ! -f "$sb/.ready2" ]; then
   touch "$sb/.ready2"
 fi
 
+# The waveform reader. Without Rust the app works, with a dashed line in the player.
+if command -v cargo >/dev/null; then
+  cargo build --release --locked --manifest-path "$repo/engine/Cargo.toml" -p peaks
+else
+  echo "No waveforms: Rust is missing. Install it with: brew install rust"
+fi
+
 (cd "$repo" && npm --prefix ui ci --no-audit --no-fund && npm --prefix ui run build)
 cd "$repo"
 if [ "${1:-}" = web ]; then

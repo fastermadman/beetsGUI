@@ -1,31 +1,20 @@
 import { useEffect } from 'preact/hooks'
-import type { Track } from '../contracts'
 import { keyColours, keyName, notation } from '../keys'
 import {
   clearFocus, closeFocus, current, focusOpen, keyCounts, keys, load, NO_KEY, problem, queryProblem, raw,
-  search, searchBox, shown, sort, sortBy, tempo, toggleKey, tracks, type Column,
+  search, searchBox, shown, sort, sortBy, tempo, toggleKey, tracks,
 } from '../library'
 import { play } from '../player'
 import { Button } from '../parts/Button'
 import { Chip } from '../parts/Chip'
 import { Field } from '../parts/Field'
-import { KeyLabel } from '../parts/KeyLabel'
 import { Popover } from '../parts/Popover'
-import { Table, type TableColumn } from '../parts/Table'
+import { Table } from '../parts/Table'
 import { Wheel } from '../parts/Wheel'
-import { Covers, RecordPage } from './Records'
-import { look, lookAs, record } from '../records'
-import { formatDuration, t } from '../texts'
-
-const columns = (): TableColumn<Track, Column>[] => [
-  { id: 'title', title: t('library.title_col'), cell: (r) => r.title },
-  { id: 'artist', title: t('library.artist_col'), cell: (r) => r.artist },
-  { id: 'album', title: t('library.record_col'), cell: (r) => r.album },
-  { id: 'key', title: t('library.key_col'), cell: (r) => <KeyLabel code={r.camelot} coloured={keyColours.value} /> },
-  { id: 'bpm', title: t('library.tempo_col'), figure: true, cell: (r) => r.bpm || <KeyLabel code={null} /> },
-  { id: 'length', title: t('library.time_col'), figure: true, cell: (r) => formatDuration(r.length) },
-  { id: 'format', title: t('library.file_col'), cell: (r) => r.format },
-]
+import { AlbumPage, Albums, ArtistPage, Artists } from './Albums'
+import { columns } from './columns'
+import { look, lookAs, openedArtist, record } from '../records'
+import { t } from '../texts'
 
 const bpm = (text: string) => (text.trim() && Number.isFinite(+text) ? +text : null)
 
@@ -82,8 +71,9 @@ export function Library() {
       <header class="bar">
         <h1>{t('place.library')}</h1>
         <div class="row">
-          <Button on={look.value === 'covers'} onClick={() => lookAs('covers')}>{t('library.covers')}</Button>
           <Button on={look.value === 'tracks'} onClick={() => lookAs('tracks')}>{t('library.tracks')}</Button>
+          <Button on={look.value === 'albums'} onClick={() => lookAs('albums')}>{t('library.albums')}</Button>
+          <Button on={look.value === 'artists'} onClick={() => lookAs('artists')}>{t('library.artists')}</Button>
         </div>
         <Field type="search" label={t('library.search')} value={search.value} keycap="/" inputRef={searchBox}
           onValue={(v) => (search.value = v)} />
@@ -96,11 +86,12 @@ export function Library() {
       {focusOpen.value && <Focus />}
       {queryProblem.value && <p class="strip" role="alert">{t('library.bad_query', { why: queryProblem.value })}</p>}
       {failed && <p class="strip" role="alert">{t('library.failed', { why: failed })}</p>}
-      {one ? <RecordPage record={one} />
+      {one ? <AlbumPage record={one} />
+        : look.value === 'artists' && openedArtist.value !== null ? <ArtistPage name={openedArtist.value} />
         : !all ? !failed && <p class="strip">{t('library.loading')}</p>
         : !all.length ? <div class="view"><h2>{t('library.empty')}</h2><a href="#/add">{t('place.add')}</a></div>
           : !list.length ? <div class="view"><h2>{t('library.nothing')}</h2><Button onClick={clearFocus}>{t('library.clear')}</Button></div>
-            : look.value === 'covers' ? <Covers /> : (
+            : look.value === 'albums' ? <Albums /> : look.value === 'artists' ? <Artists /> : (
               <Table label={t('library.list')} columns={columns()} rows={list} rowId={(r) => r.id} current={current.value}
                 sort={sort.value} onSort={sortBy} onPick={(id) => (current.value = id)} onOpen={play} />
             )}

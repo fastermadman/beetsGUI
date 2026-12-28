@@ -1,9 +1,17 @@
 {
   "app.name": "Segue",
   "banner.retry": "Retry",
-  "library.covers": "Covers",
+  "library.albums": "Albums",
+  "library.artists": "Artists",
+  "library.album_count": {
+    "one": "{count} album",
+    "other": "{count} albums"
+  },
+  "player.play": "Play",
+  "player.pause": "Pause",
+  "player.position": "Position in the track",
   "library.tracks": "Tracks",
-  "record.play": "Play record",
+  "record.play": "Play album",
   "action.playpause": "Play or pause",
   "action.playrow": "Play this track",
   "player.cannot_decode": "This {format} file cannot be played here",
@@ -87,7 +95,7 @@
   "library.count_of": "{shown} of {count} tracks",
   "library.title_col": "Title",
   "library.artist_col": "Artist",
-  "library.record_col": "Record",
+  "library.record_col": "Album",
   "library.key_col": "Key",
   "library.tempo_col": "Tempo",
   "library.time_col": "Time",
