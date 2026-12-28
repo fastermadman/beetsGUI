@@ -107,3 +107,5 @@
 .layer > .message { position: fixed; z-index: 4; left: 50%; top: var(--space-4); transform: translateX(-50%); animation: rise var(--move); }
 .layer > .sheet { position: fixed; z-index: 2; left: var(--width-side); right: 0; bottom: 0; width: auto; animation: rise var(--move); }
 @keyframes rise { from { opacity: 0; } }
+.wave { display: block; flex-basis: 100%; min-width: 0; width: 100%; height: var(--height-wave); }
+.wave.large { height: var(--height-wave-large); }
