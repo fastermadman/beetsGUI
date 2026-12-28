@@ -136,6 +136,31 @@ def _bad_config(e):
                     'code': e.code, 'values': e.values}), 500
 
 
+@app.errorhandler(beetspaths.LibraryUnavailable)
+def _no_drive(e):
+    return jsonify({'ok': False, 'error': str(e),
+                    'code': e.code, 'values': e.values}), 503
+
+
+# Everything that reads or changes the library. Jobs open it on their own
+# thread, too late to answer the request, so they are refused here (#181).
+# /parked is left out: its answers are stored first and check the drive later.
+NEEDS_LIBRARY = ('/library', '/import/start', '/artwork/', '/convert/', '/sync/',
+                 '/fingerprint/', '/retag/', '/traktor/', '/duplicates',
+                 '/info/stats', '/info/fields', '/export/m3u', '/unimported',
+                 '/playlists/resolve', '/stream/', '/reveal/', '/art/')
+
+
+@app.before_request
+def _require_library():
+    if request.path.startswith(NEEDS_LIBRARY):
+        _check_library()
+
+
+def _check_library():
+    beetspaths.check_available(get_library_db_path(), get_library_directory())
+
+
 # ── Helper functions ──────────────────────────────────────────────────────────
 def _busy_response():
     """409 if a background job is running, else None.
@@ -1213,11 +1238,14 @@ def status():
     resolved paths. Polled by the test suite for server readiness, and by
     the Preferences tab to show which library/config is actually active."""
     paths = {'config_path': None, 'directory': None, 'library_db': None}
-    error = None
+    error = missing = None
     try:
         paths['config_path'] = get_config_path()
         paths['directory'] = get_library_directory()
         paths['library_db'] = get_library_db_path()
+        _check_library()
+    except beetspaths.LibraryUnavailable as e:
+        missing = {'error': str(e), 'code': e.code, 'values': e.values}
     except beetspaths.ConfigError as e:
         error = {'error': str(e), 'code': e.code, 'values': e.values}
     return jsonify({
@@ -1226,6 +1254,7 @@ def status():
         'volumes':      list_volumes(),
         'port':         PORT,
         'config_error': error,
+        'library_unavailable': missing,
         **paths,
     })
 
