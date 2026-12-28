@@ -176,6 +176,8 @@ def start_backend(preferred: int = None):
     # carry out "Needs you" answers given before the last shutdown (#141).
     import importsession
     threading.Thread(target=importsession.wake, daemon=True).start()
+    import analysis
+    analysis.start(server.get_library_db_path, server.resolve_item_path)
     return url, srv
 
 

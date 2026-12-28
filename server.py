@@ -28,6 +28,7 @@ except ImportError:
     sys.exit(1)
 
 try:
+    import analysis
     import artwork
     import beetspaths
     import configwriter
@@ -77,6 +78,7 @@ SAFARI_APP_NAME = 'BeetsGUI'
 
 # ── Flask app ────────────────────────────────────────────────────────────────
 app = Flask(__name__)
+app.register_blueprint(analysis.routes)
 
 
 LOCAL_ORIGINS = (f'http://localhost:{PORT}', f'http://127.0.0.1:{PORT}')
@@ -143,7 +145,8 @@ def _no_drive(e):
 NEEDS_LIBRARY = ('/library', '/import/start', '/artwork/', '/convert/', '/sync/',
                  '/fingerprint/', '/retag/', '/traktor/', '/duplicates',
                  '/info/stats', '/info/fields', '/export/m3u', '/unimported',
-                 '/playlists/resolve', '/stream/', '/reveal/', '/art/')
+                 '/playlists/resolve', '/stream/', '/reveal/', '/art/',
+                 '/waveform/')
 
 
 @app.before_request
@@ -1791,6 +1794,8 @@ if __name__ == '__main__':
 
     # Answers given before the last shutdown but not carried out yet.
     threading.Thread(target=importsession.wake, daemon=True).start()
+    # Waveforms for the library's tracks (#239).
+    analysis.start(get_library_db_path, resolve_item_path)
 
     try:
         app.run(

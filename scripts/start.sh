@@ -19,6 +19,13 @@ command -v npm >/dev/null || { echo "Node is missing. Install it with: brew inst
 npm --prefix ui ci --no-audit --no-fund
 npm --prefix ui run build
 
+# The waveform reader (#239). Without it the app works, with no waveforms.
+if command -v cargo >/dev/null; then
+  cargo build --release --locked --manifest-path engine/Cargo.toml -p peaks
+else
+  echo "No waveforms: Rust is missing. Install it with: brew install rust"
+fi
+
 python="$HOME/.local/pipx/venvs/beets/bin/python"
 [ -x "$python" ] || python=python3
 echo "Segue: http://localhost:$port/"

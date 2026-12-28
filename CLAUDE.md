@@ -29,7 +29,9 @@ Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
 - `test_contracts.py` also needs `jsonschema` (`pipx inject beets jsonschema`).
 
 **`engine/` is Rust.** `cargo test --manifest-path engine/Cargo.toml` (needs
-`ffmpeg`). `engine/peaks` reads one audio file and writes its waveform
+`ffmpeg`). `analysis.py` runs it over the library in the background and stores
+`analysis.db` in the app data folder (`/analysis`, `/waveform/<id>`; build with
+`cargo build --release -p peaks`, as `scripts/start.sh` does). `engine/peaks` reads one audio file and writes its waveform
 (`contracts/waveform.md`).
 
 `app.py` is the desktop shell: a pywebview (WKWebView,
