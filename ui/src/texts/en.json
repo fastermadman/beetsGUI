@@ -1,6 +1,9 @@
 {
   "app.name": "Segue",
   "banner.retry": "Retry",
+  "library.covers": "Covers",
+  "library.tracks": "Tracks",
+  "record.play": "Play record",
   "action.playpause": "Play or pause",
   "action.playrow": "Play this track",
   "player.cannot_decode": "This {format} file cannot be played here",
@@ -77,7 +80,10 @@
   "parts.sample.message": "Removed from Friday tape",
   "library.search": "Search",
   "library.focus": "Focus",
-  "library.count": "{count} tracks",
+  "library.count": {
+    "one": "{count} track",
+    "other": "{count} tracks"
+  },
   "library.count_of": "{shown} of {count} tracks",
   "library.title_col": "Title",
   "library.artist_col": "Artist",

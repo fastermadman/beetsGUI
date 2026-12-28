@@ -13,6 +13,8 @@ import { KeyLabel } from '../parts/KeyLabel'
 import { Popover } from '../parts/Popover'
 import { Table, type TableColumn } from '../parts/Table'
 import { Wheel } from '../parts/Wheel'
+import { Covers, RecordPage } from './Records'
+import { look, lookAs, record } from '../records'
 import { formatDuration, t } from '../texts'
 
 const columns = (): TableColumn<Track, Column>[] => [
@@ -74,10 +76,15 @@ export function Library() {
   const all = tracks.value
   const list = shown.value
   const failed = problem.value
+  const one = record.value
   return (
     <div class="library">
       <header class="bar">
         <h1>{t('place.library')}</h1>
+        <div class="row">
+          <Button on={look.value === 'covers'} onClick={() => lookAs('covers')}>{t('library.covers')}</Button>
+          <Button on={look.value === 'tracks'} onClick={() => lookAs('tracks')}>{t('library.tracks')}</Button>
+        </div>
         <Field type="search" label={t('library.search')} value={search.value} keycap="/" inputRef={searchBox}
           onValue={(v) => (search.value = v)} />
         <Button on={focusOpen.value} keycap="F" onClick={() => (focusOpen.value = !focusOpen.value)}>{t('library.focus')}</Button>
@@ -89,10 +96,11 @@ export function Library() {
       {focusOpen.value && <Focus />}
       {queryProblem.value && <p class="strip" role="alert">{t('library.bad_query', { why: queryProblem.value })}</p>}
       {failed && <p class="strip" role="alert">{t('library.failed', { why: failed })}</p>}
-      {!all ? !failed && <p class="strip">{t('library.loading')}</p>
+      {one ? <RecordPage record={one} />
+        : !all ? !failed && <p class="strip">{t('library.loading')}</p>
         : !all.length ? <div class="view"><h2>{t('library.empty')}</h2><a href="#/add">{t('place.add')}</a></div>
           : !list.length ? <div class="view"><h2>{t('library.nothing')}</h2><Button onClick={clearFocus}>{t('library.clear')}</Button></div>
-            : (
+            : look.value === 'covers' ? <Covers /> : (
               <Table label={t('library.list')} columns={columns()} rows={list} rowId={(r) => r.id} current={current.value}
                 sort={sort.value} onSort={sortBy} onPick={(id) => (current.value = id)} onOpen={play} />
             )}

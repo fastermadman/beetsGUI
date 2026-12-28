@@ -172,6 +172,26 @@ def main():
             page.keyboard.press('Tab')
             count('5,000 of 10,000 tracks')
 
+            # Covers: the focus narrows the records; a record opens, plays and closes.
+            page.keyboard.press('Escape')
+            page.wait_for_selector('.wheel', state='detached')
+            page.click('.bar >> text=Covers')
+            page.wait_for_selector('.covers li')
+            narrowed = page.locator('.covers li').count()
+            assert narrowed == 5000, narrowed   # no albums here, so a record per track
+            title = page.locator('.covers .cover-title').first.inner_text()
+            page.locator('.covers button').first.click()
+            page.wait_for_selector(f'.record-head h2:has-text("{title}")')
+            assert rows() > 0
+            page.click('.record-head >> text=Play record')
+            page.wait_for_selector('.player')
+            page.evaluate('document.activeElement.blur()')
+            page.keyboard.press('Escape')
+            page.wait_for_selector('.covers li')
+            page.click('.bar >> text=Tracks')
+            page.keyboard.press('f')
+            page.wait_for_selector('.wheel')
+
             # Key colours: one setting, off at first, kept after a reload.
             assert page.locator('.key.coloured').count() == 0
             page.click('.focus >> text=Key colours')

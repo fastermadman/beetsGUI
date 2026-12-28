@@ -4,6 +4,7 @@ import { signal } from '@preact/signals'
 import { closeFocus, current, focusOpen, focusSearch, move, onLibrary } from './library'
 import { undo } from './message'
 import { play, toggle } from './player'
+import { look, record } from './records'
 import { dismissNewest } from './parts/dismiss'
 import { go, ROUTES, where } from './router'
 import { t } from './texts'
@@ -38,19 +39,23 @@ export const actions = (): Action[] => [
   { id: 'search', label: t('library.search'), key: '/', run: () => onLibrary(focusSearch) },
   { id: 'focus', label: t('library.focus'), key: 'f', run: () => onLibrary(() => (focusOpen.value ? closeFocus() : (focusOpen.value = true))) },
   { id: 'playpause', label: t('action.playpause'), key: ' ', run: () => onLibrary(toggle) },
-  { id: 'playrow', label: t('action.playrow'), key: 'enter', run: () => onLibrary(() => current.value !== null && play(current.value)) },
-  { id: 'up', label: t('action.up'), key: 'arrowup', run: () => onLibrary(() => move(-1)) },
-  { id: 'down', label: t('action.down'), key: 'arrowdown', run: () => onLibrary(() => move(1)) },
-  { id: 'pageup', label: t('action.pageup'), key: 'pageup', run: () => onLibrary(() => move(-15)) },
-  { id: 'pagedown', label: t('action.pagedown'), key: 'pagedown', run: () => onLibrary(() => move(15)) },
-  { id: 'first', label: t('action.first'), key: 'home', run: () => onLibrary(() => move(-Infinity)) },
-  { id: 'last', label: t('action.last'), key: 'end', run: () => onLibrary(() => move(Infinity)) },
+  { id: 'playrow', label: t('action.playrow'), key: 'enter', run: () => onLibrary(() => current.value !== null && play(current.value, record.value?.tracks)) },
+  { id: 'up', label: t('action.up'), key: 'arrowup', run: () => onList(-1) },
+  { id: 'down', label: t('action.down'), key: 'arrowdown', run: () => onList(1) },
+  { id: 'pageup', label: t('action.pageup'), key: 'pageup', run: () => onList(-15) },
+  { id: 'pagedown', label: t('action.pagedown'), key: 'pagedown', run: () => onList(15) },
+  { id: 'first', label: t('action.first'), key: 'home', run: () => onList(-Infinity) },
+  { id: 'last', label: t('action.last'), key: 'end', run: () => onList(Infinity) },
   ...ROUTES.filter((r) => r.icon && r.path !== '/prefs').map((r) => ({
     id: r.path, label: t(r.title), found: true, run: () => go(r.path),
   })),
   { id: 'prefs', label: t('place.prefs'), key: 'mod+,', found: true, run: () => go('/prefs') },
   { id: 'old', label: t('place.old'), found: true, run: () => location.assign('/old') },
 ]
+
+/** The arrows move in the list on screen; among the covers they stay the browser's. */
+const onList = (by: number) =>
+  !(look.value === 'covers' && !record.value) && onLibrary(() => move(by, record.value?.tracks))
 
 /** How a key is written on a keycap. */
 export const keycap = (key: string) =>

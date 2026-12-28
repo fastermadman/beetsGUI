@@ -6,6 +6,7 @@ import { choose, theme } from '../theme'
 import { Banner } from './Banner'
 import { Button } from './Button'
 import { Chip } from './Chip'
+import { Cover } from './Cover'
 import { Energy } from './Energy'
 import { Field } from './Field'
 import { Find } from './Find'
@@ -131,6 +132,9 @@ export function PartsPage() {
       </Part>
       <Part name="Player">
         <Player title={t('parts.sample.message')} artist={t('app.name')} src="" />
+      </Part>
+      <Part name="Cover">
+        <div class="sample-cover"><Cover albumId={null} title={t('app.name')} size={200} /></div>
       </Part>
       <Part name="Message">
         <Message text={t('parts.sample.message')} onUndo={nothing} />

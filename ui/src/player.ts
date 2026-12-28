@@ -7,12 +7,15 @@ import { t } from './texts'
 
 export const playing = signal<Track | null>(null)
 export const playProblem = signal<string | null>(null)
+/** What came after it where it was started; it follows on from there. */
+let queue: Track[] = []
 export const audio: { current: HTMLAudioElement | null } = { current: null }
 
 /** The element is new on the first play, so it is started here and by itself (autoPlay). */
-export function play(id: number) {
-  const track = shown.value.find((t) => t.id === id)
+export function play(id: number, list: Track[] = shown.value) {
+  const track = list.find((t) => t.id === id)
   if (!track) return
+  queue = [...list]
   current.value = id
   playProblem.value = null
   const same = playing.value?.id === id
@@ -33,10 +36,9 @@ export function toggle() {
 }
 
 export function playNext() {
-  const list = shown.value
-  const at = list.findIndex((t) => t.id === playing.value?.id)
-  const next = at < 0 ? undefined : list[at + 1]
-  if (next) play(next.id)
+  const at = queue.findIndex((t) => t.id === playing.value?.id)
+  const next = at < 0 ? undefined : queue[at + 1]
+  if (next) play(next.id, queue)
 }
 
 /** <audio> only says that it failed; the server says why. */
