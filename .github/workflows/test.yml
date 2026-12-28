@@ -56,10 +56,14 @@ jobs:
         run: npm --prefix ui run check:shared
       - name: Check texts
         run: npm --prefix ui run check:texts
+      - name: Check actions and keys
+        run: npm --prefix ui run check:actions
       - name: Build the page
         run: npm --prefix ui run build
       - name: Check the Parts page (test_parts.py)
         run: python test_parts.py
+      - name: Check the new app's frame (test_frame.py)
+        run: python test_frame.py
       - name: Run test_contracts.py
         run: python test_contracts.py
 
