@@ -53,7 +53,7 @@ export function PartsPage() {
   // Columns run 1 to 12 in whichever notation is shown.
   const keys = [...KEYS].sort((a, b) => parseInt(keyName(a, notation.value), 10) - parseInt(keyName(b, notation.value), 10))
   const links: Link[] = [
-    { href: '#/add', title: 'place.add', icon: 'add' },
+    { href: '#/add', title: 'place.add', icon: 'add', badge: 3 },
     { href: '#/library', title: 'place.library', icon: 'library', on: true },
   ]
   const foot: Link[] = [{ href: '#/prefs', title: 'place.prefs', icon: 'prefs', keycap: '⌘,' }]

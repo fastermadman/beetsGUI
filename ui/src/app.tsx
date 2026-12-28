@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks'
 import { actions, finding, keycap, listen } from './actions'
 import { checkDrive, missingPath, watchDrive } from './drive'
 import { audio, explain, playing, playNext, playProblem, wave } from './player'
+import { waiting } from './importing'
 import { job, jobName, watchJobs } from './job'
 import { said, undo } from './message'
 import { Banner } from './parts/Banner'
@@ -12,7 +13,9 @@ import { PartsPage } from './parts/PartsPage'
 import { Sidebar, type Link } from './parts/Sidebar'
 import { inSet, kept, match, ROUTES, where, type Where } from './router'
 import { t } from './texts'
+import { AddMusic } from './views/AddMusic'
 import { Library } from './views/Library'
+import { NeedsYou } from './views/NeedsYou'
 import { Placeholder } from './views/Placeholder'
 import { Prefs } from './views/Prefs'
 
@@ -23,13 +26,16 @@ const SIDE = ['/add', '/library', '/listen', '/health', '/history', '/export']
 function View({ at }: { at: Where }) {
   if (at.route?.path === '/parts') return <PartsPage />
   if (at.route?.path === '/library') return <Library />
+  if (at.route?.path === '/add') return <AddMusic />
+  if (at.route?.path === '/needs') return <NeedsYou />
   return <div class="view">{at.route?.path === '/prefs' ? <Prefs /> : <Placeholder at={at} />}</div>
 }
 
 function Shell() {
   const at = where.value
   const links: Link[] = ROUTES.filter((r) => SIDE.includes(r.path)).map((r) => ({
-    href: `#${r.path}`, title: r.title, icon: r.icon!, on: at.path === r.path,
+    href: `#${r.path}`, title: r.title, icon: r.icon!, on: at.path === r.path || (r.path === '/add' && at.path === '/needs'),
+    badge: r.path === '/add' ? waiting.value : undefined,
   }))
   const foot: Link[] = [
     { href: '/old', title: 'place.old', icon: 'tools' },

@@ -6,6 +6,7 @@ import { undo } from './message'
 import { play, toggle } from './player'
 import { look, record } from './records'
 import { dismissNewest } from './parts/dismiss'
+import { keepAsIs, pick, skip, useIt } from './needs'
 import { go, ROUTES, where } from './router'
 import { t } from './texts'
 
@@ -41,13 +42,19 @@ export const actions = (): Action[] => [
   { id: 'search', label: t('library.search'), key: '/', run: () => onLibrary(focusSearch) },
   { id: 'focus', label: t('library.focus'), key: 'f', run: () => onLibrary(() => (focusOpen.value ? closeFocus() : (focusOpen.value = true))) },
   { id: 'playpause', label: t('action.playpause'), key: ' ', run: () => onLibrary(toggle) },
-  { id: 'playrow', label: t('action.playrow'), key: 'enter', run: () => onLibrary(() => current.value !== null && play(current.value, record.value?.tracks)) },
+  // Enter plays the row in the Library and takes the suggestion in Needs you.
+  { id: 'enter', label: t('action.playrow'), key: 'enter', run: () => onLibrary(() => current.value !== null && play(current.value, record.value?.tracks)) || useIt() },
   { id: 'up', label: t('action.up'), key: 'arrowup', run: () => onList(-1) },
   { id: 'down', label: t('action.down'), key: 'arrowdown', run: () => onList(1) },
   { id: 'pageup', label: t('action.pageup'), key: 'pageup', run: () => onList(-15) },
   { id: 'pagedown', label: t('action.pagedown'), key: 'pagedown', run: () => onList(15) },
   { id: 'first', label: t('action.first'), key: 'home', run: () => onList(-Infinity) },
   { id: 'last', label: t('action.last'), key: 'end', run: () => onList(Infinity) },
+  { id: 'skip', label: t('needs.skip'), key: 's', run: skip },
+  { id: 'asis', label: t('needs.asis'), key: 'a', run: keepAsIs },
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({
+    id: `pick${n}`, label: t('needs.pick', { number: n }), key: String(n), run: () => pick(n - 1),
+  })),
   ...ROUTES.filter((r) => r.icon && r.path !== '/prefs').map((r) => ({
     id: r.path, label: t(r.title), found: true, run: () => go(r.path),
   })),
