@@ -39,4 +39,10 @@ export interface Track {
    */
   initial_key: string | null;
   format: string;
+  disc: number | null;
+  track: number | null;
+  /**
+   * initial_key as a Camelot code such as 8A; null when unknown or unreadable
+   */
+  camelot: string | null;
 }

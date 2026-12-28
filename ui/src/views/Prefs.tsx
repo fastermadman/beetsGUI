@@ -1,4 +1,4 @@
-import { keyName, notation, type Notation } from '../keys'
+import { keyColours, keyName, notation, type Notation } from '../keys'
 import { Button } from '../parts/Button'
 import { t } from '../texts'
 import { chosen, choose, type Choice } from '../theme'
@@ -23,6 +23,9 @@ export function Prefs() {
             {t(`prefs.keys.${as}`, { sample: keyName('8A', as) })}
           </Button>
         ))}
+      </div>
+      <div class="row">
+        <Button on={keyColours.value} onClick={() => (keyColours.value = !keyColours.value)}>{t('library.colours')}</Button>
       </div>
       <p>{t('prefs.rest')}</p>
       <a href="/old">{t('place.old_open')}</a>

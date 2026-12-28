@@ -1,10 +1,11 @@
 import type { ComponentChildren } from 'preact'
-import { keyName, notation } from '../keys'
+import { CAMELOT as KEYS, keyName, notation } from '../keys'
 import { longer, t } from '../texts'
 import { choose, theme } from '../theme'
 import { Button } from './Button'
 import { Chip } from './Chip'
 import { Energy } from './Energy'
+import { Field } from './Field'
 import { Find } from './Find'
 import { Icon } from './Icon'
 import { Keycap } from './Keycap'
@@ -13,8 +14,8 @@ import { Message } from './Message'
 import { Popover } from './Popover'
 import { Sheet } from './Sheet'
 import { Sidebar, type Link } from './Sidebar'
-
-const KEYS = Array.from({ length: 12 }, (_, i) => [`${i + 1}A`, `${i + 1}B`]).flat()
+import { Table } from './Table'
+import { Wheel } from './Wheel'
 
 // data-part names the file in parts/, so test_parts.py can tell that none is missing.
 function Part({ name, children }: { name: string; children: ComponentChildren }) {
@@ -74,6 +75,20 @@ export function PartsPage() {
         <div class="pairs">
           {keys.map((code) => <KeyLabel key={code} code={code} coloured />)}
         </div>
+      </Part>
+      <Part name="Field">
+        <Field label={t('library.search')} value="" keycap="/" onValue={nothing} />
+        <Field type="number" label={t('library.from')} value="124" onValue={nothing} />
+      </Part>
+      <Part name="Table">
+        <div class="sample-table">
+          <Table label={t('library.list')} rows={['8A', null]} rowId={(r) => (r ? 1 : 2)} current={1} sort={{ by: 'title', down: false }}
+            onSort={nothing} onPick={nothing}
+            columns={[{ id: 'title', title: t('library.title_col'), cell: () => t('parts.sample.word') }, { id: 'key', title: t('library.key_col'), cell: (r) => <KeyLabel code={r} /> }]} />
+        </div>
+      </Part>
+      <Part name="Wheel">
+        <Wheel counts={new Map([['8A', 12], ['9B', 3], ['none', 4]])} chosen={new Set(['8A'])} none="none" onToggle={nothing} />
       </Part>
       <Part name="Icon">
         <Icon name="add" />

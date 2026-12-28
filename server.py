@@ -35,6 +35,7 @@ try:
     import fingerprint
     import importsession
     import jobs
+    import keynames
     import libops
     import parked
     import retag
@@ -517,10 +518,46 @@ def library_tracks():
         for r in rows:
             t = dict(r)
             t['path'] = resolve_item_path(t['path'])
+            t['camelot'] = keynames.camelot(t['initial_key'])
             tracks.append(t)
         return jsonify({'ok': True, 'tracks': tracks, 'total': total})
     except sqlite3.Error as e:
         return jsonify({'ok': False, 'error': str(e)}), 500
+
+
+@app.route('/library/rows')
+def library_rows():
+    """Every track, only what the new app's list shows (#144). The page sorts,
+    counts and draws from this, so it asks once and not once per click."""
+    con = _library_con()
+    if con is None:
+        return jsonify({'ok': True, 'tracks': []})
+    try:
+        rows = con.execute('''
+            SELECT id, album_id, title, artist, album, albumartist, length,
+                   bpm, initial_key, format, disc, track FROM items
+        ''').fetchall()
+    except sqlite3.Error as e:
+        return jsonify({'ok': False, 'error': str(e)}), 500
+    finally:
+        con.close()
+    tracks = [dict(r) for r in rows]
+    for t in tracks:
+        t['bpm'] = t['bpm'] or 0
+        t['camelot'] = keynames.camelot(t['initial_key'])
+    return jsonify({'ok': True, 'tracks': tracks})
+
+
+@app.route('/library/focus')
+def library_focus():
+    """The ids every ?q= matches, asked of beets the way every list and action
+    asks (libops.matching_ids)."""
+    found = None
+    for q in request.args.getlist('q'):
+        if q.strip():
+            ids = set(libops.matching_ids(q.strip())[0])
+            found = ids if found is None else found & ids
+    return jsonify({'ok': True, 'ids': None if found is None else sorted(found)})
 
 
 @app.route('/library/artists')

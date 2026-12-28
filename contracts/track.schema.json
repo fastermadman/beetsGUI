@@ -4,7 +4,7 @@
   "title": "Track",
   "description": "One track as the server sends it. Further beets fields may come along; these are the ones screens may rely on.",
   "type": "object",
-  "required": ["id", "album_id", "title", "artist", "album", "albumartist", "length", "bpm", "initial_key", "format"],
+  "required": ["id", "album_id", "title", "artist", "album", "albumartist", "length", "bpm", "initial_key", "format", "camelot", "disc", "track"],
   "properties": {
     "id": { "type": "integer" },
     "album_id": { "type": ["integer", "null"], "description": "null for a single track" },
@@ -15,6 +15,9 @@
     "length": { "type": "number", "description": "seconds" },
     "bpm": { "type": "integer", "description": "0 when unknown" },
     "initial_key": { "type": ["string", "null"], "description": "as tagged; null or empty when unknown" },
-    "format": { "type": "string" }
+    "format": { "type": "string" },
+    "disc": { "type": ["integer", "null"] },
+    "track": { "type": ["integer", "null"] },
+    "camelot": { "type": ["string", "null"], "description": "initial_key as a Camelot code such as 8A; null when unknown or unreadable" }
   }
 }

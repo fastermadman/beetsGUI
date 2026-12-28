@@ -36,3 +36,14 @@ main { min-height: 0; overflow: auto; }
 .view p { max-width: var(--width-find); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 section > h2 { margin-bottom: var(--space-2); }
+
+.library { height: 100%; display: flex; flex-direction: column; position: relative; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: var(--height-bar); padding: var(--space-2) var(--margin-side); }
+.count { margin-left: auto; color: var(--dim); }
+.strip { padding: var(--space-2) var(--margin-side); }
+.focus { position: absolute; z-index: 1; top: var(--height-bar); left: var(--margin-side); right: var(--margin-side); }
+.focus .popover { flex-direction: row; flex-wrap: wrap; gap: var(--space-6); width: fit-content; max-width: 100%; }
+.focus-keys, .focus-rest { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.focus-rest .field input[type='text'] { width: var(--width-wheel); }
+.sample-table { display: flex; width: var(--width-find); height: var(--height-find); }
+[data-kept] { height: 100%; }

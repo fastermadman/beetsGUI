@@ -107,3 +107,34 @@
 .layer > .message { position: fixed; z-index: 4; left: 50%; top: var(--space-4); transform: translateX(-50%); animation: rise var(--move); }
 .layer > .sheet { position: fixed; z-index: 2; left: var(--width-side); right: 0; bottom: 0; width: auto; animation: rise var(--move); }
 @keyframes rise { from { opacity: 0; } }
+
+.field { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--dim); white-space: nowrap; }
+.field input { height: var(--height-control); width: var(--width-field); min-width: 0; padding: 0 var(--space-2); font: inherit; color: var(--ink); background: transparent; border: var(--stroke) solid var(--line2); border-radius: var(--radius-control); }
+.field input[type='number'] { width: var(--width-figure); }
+
+.table { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.table-head, .table-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) var(--col-key) var(--col-tempo) var(--col-time) var(--col-file); align-items: center; padding: 0 var(--margin-side); }
+.table-head { border-bottom: var(--stroke) solid var(--line); scrollbar-gutter: stable; overflow: hidden; }
+.table-head button { max-width: 100%; padding: var(--space-1) 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; font-size: var(--size-small); color: var(--dim); background: none; border: 0; cursor: pointer; }
+.table-head button:hover { color: var(--ink); }
+.table-body { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.table-space { position: relative; overflow: hidden; }
+.table-row { position: absolute; left: 0; right: 0; height: var(--height-row); border-bottom: var(--stroke) solid var(--line); cursor: default; }
+.table-row:hover, .table-row.current { background: var(--raise); }
+.table-row.current { box-shadow: inset 0 var(--stroke) var(--hand), inset 0 calc(-1 * var(--stroke)) var(--hand); }
+.cell { min-width: 0; padding: 0 var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell.figure { text-align: right; }
+
+.wheel { width: var(--width-wheel); height: var(--width-wheel); }
+.wheel .segment { cursor: pointer; }
+.wheel path, .wheel circle { fill: var(--line); stroke: var(--bg); stroke-width: 2; }
+.wheel text { fill: var(--ink); font-size: var(--size-drawing); font-weight: var(--weight-strong); text-anchor: middle; }
+.wheel .count { font-weight: var(--weight-body); }
+.wheel .total { font-size: var(--size-group); }
+.wheel.coloured path { fill: var(--key); }
+.wheel.coloured .segment:not(.middle, .empty) text { fill: var(--on-key); }
+.wheel.coloured .empty path { fill: var(--line); }
+.wheel .empty text { fill: var(--dim); }
+.wheel [aria-pressed='true'] path, .wheel [aria-pressed='true'] circle { stroke: var(--hand); stroke-width: 3; }
+.wheel .segment:focus-visible { outline: none; }
+.wheel .segment:focus-visible path, .wheel .segment:focus-visible circle { stroke: var(--hand); }

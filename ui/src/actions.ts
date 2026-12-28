@@ -1,6 +1,7 @@
 // Every action and its key, in one list. A screen never listens for keys itself.
 // `npm run check:actions` fails when two actions share a key.
 import { signal } from '@preact/signals'
+import { closeFocus, focusOpen, focusSearch, move, onLibrary } from './library'
 import { undo } from './message'
 import { dismissNewest } from './parts/dismiss'
 import { go, ROUTES, where } from './router'
@@ -33,6 +34,14 @@ export const actions = (): Action[] => [
   { id: 'explore', label: t('place.explore'), key: 'mod+2', run: inSet('explore') },
   { id: 'timeline', label: t('place.timeline'), key: 'mod+3', run: inSet('timeline') },
   { id: 'play', label: t('place.play'), key: 'mod+4', run: inSet('play') },
+  { id: 'search', label: t('library.search'), key: '/', run: () => onLibrary(focusSearch) },
+  { id: 'focus', label: t('library.focus'), key: 'f', run: () => onLibrary(() => (focusOpen.value ? closeFocus() : (focusOpen.value = true))) },
+  { id: 'up', label: t('action.up'), key: 'arrowup', run: () => onLibrary(() => move(-1)) },
+  { id: 'down', label: t('action.down'), key: 'arrowdown', run: () => onLibrary(() => move(1)) },
+  { id: 'pageup', label: t('action.pageup'), key: 'pageup', run: () => onLibrary(() => move(-15)) },
+  { id: 'pagedown', label: t('action.pagedown'), key: 'pagedown', run: () => onLibrary(() => move(15)) },
+  { id: 'first', label: t('action.first'), key: 'home', run: () => onLibrary(() => move(-Infinity)) },
+  { id: 'last', label: t('action.last'), key: 'end', run: () => onLibrary(() => move(Infinity)) },
   ...ROUTES.filter((r) => r.icon && r.path !== '/prefs').map((r) => ({
     id: r.path, label: t(r.title), found: true, run: () => go(r.path),
   })),
@@ -49,7 +58,7 @@ const WHILE_TYPING = new Set(['mod+k', 'mod+,', 'escape'])
 
 export function listen() {
   addEventListener('keydown', (event) => {
-    if (event.defaultPrevented || event.altKey || event.shiftKey) return
+    if (event.defaultPrevented || event.altKey || (event.shiftKey && event.key !== '/')) return
     const key = (event.metaKey || event.ctrlKey ? 'mod+' : '') + event.key.toLowerCase()
     const typing = (event.target as Element).matches('input, textarea, select, [contenteditable]')
     if (typing && !WHILE_TYPING.has(key)) return
