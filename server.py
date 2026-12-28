@@ -4,7 +4,7 @@ BeetsGUI Server — local Flask API
 Run: python3 server.py
 Stop: Ctrl+C
 
-Serves beetsgui.html on http://localhost:1612.
+Serves the new app on http://localhost:1612 and the old page on /old.
 """
 import functools
 import json
@@ -20,8 +20,8 @@ from pathlib import Path
 
 
 try:
-    from flask import (Flask, Response, request, send_file, send_from_directory,
-                       jsonify)
+    from flask import (Flask, Response, redirect, request, send_file,
+                       send_from_directory, jsonify)
 except ImportError:
     print("Flask not found.")
     print("Install: pip install flask   (or: pip3 install flask)")
@@ -70,11 +70,6 @@ OPEN_APP   = os.environ.get('BEETSGUI_NO_OPEN') != '1'
 SCRIPT_DIR = Path(__file__).parent.resolve()
 HTML_FILE  = 'beetsgui.html'
 NEXT_DIR   = SCRIPT_DIR / 'ui' / 'dist'
-
-# English text per message code; ui/src/texts gathers these (#184).
-MESSAGES = {
-    'next.not_built': 'The new app is not built yet. Run scripts/start.sh.',
-}
 
 # Name of the Safari Web App (File → Add to Dock)
 # Change this if you gave the app a different name
@@ -1214,17 +1209,21 @@ def export_playlists():
 
 @app.route('/')
 def index():
-    return send_from_directory(str(SCRIPT_DIR), HTML_FILE)
-
-
-@app.route('/next/')
-@app.route('/next/<path:filename>')
-def next_app(filename='index.html'):
-    """The new app, built from ui/ by scripts/start.sh (#237). It takes over
-    '/' in #140."""
+    """The new app, built from ui/ by scripts/start.sh. Until it is built,
+    today's page answers, so a checkout without Node still works."""
     if not (NEXT_DIR / 'index.html').is_file():
-        return MESSAGES['next.not_built'], 404, {'Content-Type': 'text/plain'}
-    return send_from_directory(str(NEXT_DIR), filename)
+        return redirect('/old')
+    return send_from_directory(str(NEXT_DIR), 'index.html')
+
+
+@app.route('/app/<path:filename>')
+def app_files(filename):
+    return send_from_directory(str(NEXT_DIR / 'app'), filename)
+
+
+@app.route('/old')
+def old_tools():
+    return send_from_directory(str(SCRIPT_DIR), HTML_FILE)
 
 
 @app.route('/assets/<path:filename>')

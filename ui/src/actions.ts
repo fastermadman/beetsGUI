@@ -1,0 +1,59 @@
+// Every action and its key, in one list. A screen never listens for keys itself.
+// `npm run check:actions` fails when two actions share a key.
+import { signal } from '@preact/signals'
+import { undo } from './message'
+import { dismissNewest } from './parts/dismiss'
+import { go, ROUTES, where } from './router'
+import { t } from './texts'
+
+export const finding = signal(false)
+
+export interface Action {
+  id: string
+  label: string
+  /** 'mod' is ⌘ (Ctrl elsewhere), as in 'mod+k'. */
+  key?: string
+  /** Offered in Find. */
+  found?: boolean
+  /** Returns false when there was nothing to do, so the browser gets the key. */
+  run: () => boolean | void
+}
+
+const inSet = (view: string) => () => {
+  const { id } = where.value
+  if (id === undefined) return false
+  go(`/set/${id}/${view}`)
+}
+
+export const actions = (): Action[] => [
+  { id: 'find', label: t('find.title'), key: 'mod+k', run: () => void (finding.value = !finding.value) },
+  { id: 'back', label: t('action.back'), key: 'escape', run: dismissNewest },
+  { id: 'undo', label: t('message.undo'), key: 'mod+z', run: undo },
+  { id: 'shape', label: t('place.shape'), key: 'mod+1', run: inSet('shape') },
+  { id: 'explore', label: t('place.explore'), key: 'mod+2', run: inSet('explore') },
+  { id: 'timeline', label: t('place.timeline'), key: 'mod+3', run: inSet('timeline') },
+  { id: 'play', label: t('place.play'), key: 'mod+4', run: inSet('play') },
+  ...ROUTES.filter((r) => r.icon && r.path !== '/prefs').map((r) => ({
+    id: r.path, label: t(r.title), found: true, run: () => go(r.path),
+  })),
+  { id: 'prefs', label: t('place.prefs'), key: 'mod+,', found: true, run: () => go('/prefs') },
+  { id: 'old', label: t('place.old'), found: true, run: () => location.assign('/old') },
+]
+
+/** How a key is written on a keycap. */
+export const keycap = (key: string) =>
+  key.replace('mod+', '⌘').replace('escape', 'Esc').toUpperCase().replace('ESC', 'Esc')
+
+// Keys that still work while you type. ⌘Z stays the text field's own undo.
+const WHILE_TYPING = new Set(['mod+k', 'mod+,', 'escape'])
+
+export function listen() {
+  addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.altKey || event.shiftKey) return
+    const key = (event.metaKey || event.ctrlKey ? 'mod+' : '') + event.key.toLowerCase()
+    const typing = (event.target as Element).matches('input, textarea, select, [contenteditable]')
+    if (typing && !WHILE_TYPING.has(key)) return
+    const action = actions().find((a) => a.key === key)
+    if (action && action.run() !== false) event.preventDefault()
+  })
+}

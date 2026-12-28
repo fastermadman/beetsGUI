@@ -113,7 +113,7 @@ def main():
             page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
             page.on('pageerror', lambda e: errors.append(str(e)))
 
-            page.goto(BASE, wait_until='networkidle')
+            page.goto(f'{BASE}/old', wait_until='networkidle')
             assert page.locator('text=BeetsGUI').first.is_visible()
 
             tab_btn = lambda name: page.locator('.tab-btn', has_text=name)
@@ -449,7 +449,7 @@ def main():
             # display:none until hover/focus, so no page-overflow check sees it.
             # A fresh page: the steps above leave things open that block focus.
             tips = browser.new_page()
-            tips.goto(BASE, wait_until='networkidle')
+            tips.goto(f'{BASE}/old', wait_until='networkidle')
             tips.wait_for_selector('#splash', state='hidden')
             for width in (320, 660, 701, 1280):
                 tips.set_viewport_size({'width': width, 'height': 800})
@@ -535,7 +535,7 @@ def test_connection_lost():
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
             page = browser.new_page()
-            page.goto(BASE, wait_until='networkidle')
+            page.goto(f'{BASE}/old', wait_until='networkidle')
 
             job_id = page.evaluate('''async () => {
                 const r = await fetch('/import/start', {method:'POST',
