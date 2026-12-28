@@ -222,10 +222,12 @@ def list_volumes() -> list:
     skip = {'Macintosh HD', '.timemachine', 'Recovery', 'VM', 'Preboot', 'com.apple.TimeMachine.localsnapshots'}
     vols = []
     vol_path = Path('/Volumes')
-    if vol_path.exists():
+    try:
         for v in sorted(vol_path.iterdir()):
             if v.name not in skip and not v.name.startswith('.'):
                 vols.append(v.name)
+    except OSError:
+        pass   # missing, or macOS refuses access: no drives to offer
     return vols
 
 
