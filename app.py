@@ -9,21 +9,25 @@ The window is pywebview, which on macOS is WKWebView — the same engine as
 Safari, so everything the README says about in-app playback (ALAC and AIFF
 play, unlike in Chrome) still holds. Electron would have lost exactly that.
 
-The server runs in this process on a background thread, so opening the app
-starts it and quitting stops it — no LaunchAgent, no Safari Web App, no
-Terminal. If a beetsGUI server is already answering on the port (the
+The window starts the server as its own process (window_server.py), so opening
+the app starts it and quitting stops it — no LaunchAgent, no Safari Web App,
+no Terminal. The server also stops, with its ffmpeg processes, if the window
+is force-quit or crashes (#194). A second copy of the app says that it is
+already open. If a server started from a Terminal or the LaunchAgent
+is already answering on the port (the
 LaunchAgent from scripts/install-launchagent.sh, or a `python server.py`
-left running), the window attaches to it instead of starting a second one:
+(`python server.py` left running), the window attaches to it instead:
 two servers would be two processes mutating one library.db, which is the
 thing jobs.py's single-flight registry exists to prevent.
 
 Nothing in this file is needed by the browser path: `python server.py` and
 the Safari Web App keep working exactly as before.
 """
+import html
 import json
 import os
+import signal
 import socket
-import socketserver
 import subprocess
 import sys
 import threading
@@ -74,7 +78,8 @@ def log_to_file_if_detached():
 # ── Backend ────────────────────────────────────────────────────────────────────
 
 def probe(port: int, timeout: float = 1.0, status_timeout: float = 8.0) -> str:
-    """What is listening on 127.0.0.1:<port>: 'free', 'beetsgui' or 'other'.
+    """What is listening on 127.0.0.1:<port>: 'free', 'beetsgui', 'window'
+    (the server of another copy of this app) or 'other'.
 
     'beetsgui' means /status answered with this app's shape — the only
     case where attaching is safe. /status gets a long timeout: on a cold
@@ -98,7 +103,7 @@ def probe(port: int, timeout: float = 1.0, status_timeout: float = 8.0) -> str:
     except (OSError, ValueError):
         return 'other'
     if isinstance(data, dict) and data.get('ok') and 'library_db' in data:
-        return 'beetsgui'
+        return 'window' if data.get('window_server') else 'beetsgui'
     return 'other'
 
 
@@ -108,102 +113,102 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+class AlreadyOpen(Exception):
+    pass
+
+
+class ServerProcess:
+    """window_server.py as a child of this process. It watches our end of its
+    stdin, so it stops when we do, whether or not we get to call stop()."""
+
+    def __init__(self, port: int):
+        self.port = port
+        self.url = f'http://localhost:{port}/'
+        self.on_died = None     # called if the server ends without stop()
+        self._stopping = False
+        ready, ready_write = os.pipe()
+        here = Path(__file__).parent.resolve()
+        env = {**os.environ, 'BEETSGUI_PORT': str(port),
+               'BEETSGUI_WINDOW': '1', 'PYTHONUNBUFFERED': '1',
+               # The .app's Python finds its packages through sys.path, which
+               # a child does not inherit by itself.
+               'PYTHONPATH': os.pathsep.join(p for p in sys.path if p)}
+        try:
+            self._process = subprocess.Popen(
+                [sys.executable, str(here / 'window_server.py'), str(ready_write)],
+                stdin=subprocess.PIPE, stdout=sys.stdout, stderr=sys.stderr,
+                pass_fds=(ready_write,), env=env)
+        finally:
+            os.close(ready_write)
+        with os.fdopen(ready) as f:
+            line = f.readline()     # empty if the server died starting up
+        code = json.loads(line)['code'] if line else None
+        if code != 'server.ready':
+            self.stop()
+            if code == 'server.already_open':
+                raise AlreadyOpen()
+            raise RuntimeError(f'The server did not start. See {LOG_FILE}')
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def _watch(self):
+        self._process.wait()
+        if not self._stopping:
+            self._kill_group()      # it crashed: take its ffmpeg with it
+            if self.on_died:
+                self.on_died()
+
+    def _kill_group(self):
+        try:
+            os.killpg(self._process.pid, signal.SIGKILL)
+        except OSError:
+            pass                    # nothing left in it
+
+    def stop(self, timeout: float = 10.0):
+        self._stopping = True
+        self._process.stdin.close()
+        try:
+            self._process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            self._kill_group()
+            self._process.kill()
+            self._process.wait()
+
+
 def choose_port(preferred: int) -> tuple:
-    """(port, attach). Attach to a beetsGUI server already on `preferred`;
-    otherwise serve on `preferred` if it's free, or on any free port."""
+    """(port, attach). Attach to a server from a Terminal or the LaunchAgent
+    on `preferred`; otherwise serve on `preferred` if it's free, or on any
+    free port."""
     state = probe(preferred)
+    if state == 'window':
+        raise AlreadyOpen()
     if state == 'beetsgui':
         return preferred, True
-    if state == 'free':
-        return preferred, False
-    return free_port(), False
-
-
-class ServerThread:
-    """server.app on a werkzeug server in a daemon thread, stoppable.
-
-    Flask's app.run() blocks and has no stop; ThreadedWSGIServer is the
-    same server it uses underneath, with a shutdown() the window's close
-    path can call. Threaded for the same reason server.py passes it: the
-    import SSE stream holds a request open for the whole import.
-    """
-
-    def __init__(self, app, port: int):
-        from werkzeug.serving import ThreadedWSGIServer
-
-        class Server(ThreadedWSGIServer):
-            def server_bind(self):
-                # HTTPServer.server_bind() reverse-resolves 127.0.0.1 via
-                # socket.getfqdn() only to set server_name, which werkzeug
-                # never reads. Launched from Finder that lookup goes through
-                # mDNS and times out: ~30s before the window's page loads.
-                socketserver.TCPServer.server_bind(self)
-
-        self.port = port
-        self._server = Server('127.0.0.1', port, app)
-        self._thread = threading.Thread(target=self._server.serve_forever,
-                                        name='beetsgui-server', daemon=True)
-
-    def start(self):
-        self._thread.start()
-
-    def stop(self):
-        self._server.shutdown()
-        self._server.server_close()
+    return (preferred if state == 'free' else free_port()), False
 
 
 def start_backend(preferred: int = None):
-    """Start (or find) the server. Returns (url, ServerThread or None).
-
-    BEETSGUI_PORT is set before server.py is imported, because server.py
-    reads it at import time to build LOCAL_ORIGINS — the Origin check
-    would otherwise refuse every POST from a window on a fallback port.
-    """
+    """Start (or find) the server. Returns (url, ServerProcess or None)."""
     if preferred is None:
         preferred = int(os.environ.get('BEETSGUI_PORT', DEFAULT_PORT))
     port, attach = choose_port(preferred)
-    url = f'http://localhost:{port}/'
     if attach:
-        return url, None
-    os.environ['BEETSGUI_PORT'] = str(port)
-    sys.path.insert(0, str(Path(__file__).parent.resolve()))
-    import server
-    # ServerThread() has already bound and is listening, so the window's
-    # first request just waits in the backlog — no readiness poll needed.
-    srv = ServerThread(server.app, port)
-    srv.start()
-    # What server.py's __main__ does at startup, which importing it skips:
-    # carry out "Needs you" answers given before the last shutdown (#141).
-    import importsession
-    threading.Thread(target=importsession.wake, daemon=True).start()
-    import analysis
-    analysis.start(server.get_library_db_path, server.resolve_item_path)
-    return url, srv
+        return f'http://localhost:{port}/', None
+    srv = ServerProcess(port)
+    return srv.url, srv
 
 
 def running_job_kind(srv):
     """Kind of the job in progress ('import', 'convert', ...) or None.
-    Only meaningful when this process owns the server — an attached
+    Only meaningful for a server this window started — an attached
     window closing doesn't stop the other process's job."""
     if srv is None:
         return None
-    import jobs
-    job = jobs.current()
-    return job.kind if job else None
-
-
-def stop_jobs(timeout: float = 10.0):
-    """Abort the running job (and drop the queue) before the process
-    exits, so an import the user chose to quit out of stops at a beets
-    checkpoint rather than wherever the interpreter happens to die."""
-    import jobs
-    for queued in jobs.queued():
-        jobs.dequeue(queued.id)
-    job = jobs.current()
-    if job is None:
-        return
-    job.abort()
-    job.done.wait(timeout=timeout)
+    try:
+        with urllib.request.urlopen(srv.url + 'jobs/current', timeout=2) as r:
+            data = json.loads(r.read())
+    except (OSError, ValueError):
+        return None
+    return data.get('kind') if data.get('id') else None
 
 
 # ── Window state ───────────────────────────────────────────────────────────────
@@ -345,7 +350,17 @@ def main():
 
     log_to_file_if_detached()
     os.environ['PATH'] = with_tool_paths(os.environ.get('PATH', ''))
-    url, srv = start_backend()
+    try:
+        url, srv = start_backend()
+    except (AlreadyOpen, RuntimeError) as e:
+        message = (f'{APP_NAME} is already open.' if isinstance(e, AlreadyOpen)
+                   else str(e))
+        print(message)
+        webview.create_window(
+            APP_NAME, html='<body style="font:15px -apple-system;padding:40px">'
+            f'{html.escape(message)}</body>', width=480, height=200)
+        webview.start()
+        return
     state = load_window_state()
     api = Api()
     window = webview.create_window(
@@ -381,12 +396,15 @@ def main():
         return True
 
     window.events.closing += on_closing
+    if srv is not None:
+        srv.on_died = lambda: window.load_html(
+            '<body style="font:15px -apple-system;padding:40px">'
+            f'{APP_NAME} stopped working. Quit and open it again.</body>')
 
     SUPPORT_DIR.mkdir(parents=True, exist_ok=True)
     webview.start(private_mode=False, storage_path=str(SUPPORT_DIR / 'WebKit'))
 
     if srv is not None:
-        stop_jobs()
         srv.stop()
 
 
