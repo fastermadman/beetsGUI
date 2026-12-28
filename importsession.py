@@ -1162,7 +1162,15 @@ def _run(job):
         raise
     finally:
         job.result['summary'] = ledger.end_run(job.run_id, status, error)
+        _request_identity()
     plugins.send('import', lib=lib, paths=paths)
+
+
+def _request_identity():
+    """Give what was just imported its identity (#159), also after an import
+    that stopped halfway."""
+    import identity   # here, because identity imports this module
+    identity.request()
 
 
 def _error_text(e):
@@ -1425,6 +1433,7 @@ def _run_resolve(job):
                 **after['vals'], 'error': _error_text(error) if error else '?'})
         job.result.update(entry=parked.public(after),
                           summary=store.summary(entry['run_id']))
+        _request_identity()
 
 
 def _apply_resolve_options(entry, answer, options):

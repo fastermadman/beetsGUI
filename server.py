@@ -34,6 +34,7 @@ try:
     import configwriter
     import duplicates
     import fingerprint
+    import identity
     import importsession
     import jobs
     import keynames
@@ -1840,6 +1841,8 @@ if __name__ == '__main__':
     threading.Thread(target=importsession.wake, daemon=True).start()
     # Waveforms for the library's tracks (#239).
     analysis.start(get_library_db_path, resolve_item_path)
+    # Track identity in segue.db (#159).
+    identity.start(get_library_db_path)
 
     try:
         app.run(

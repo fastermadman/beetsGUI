@@ -8,6 +8,9 @@
    and (if approved) an approval date.
 3. Every relative markdown link under docs/design resolves.
 4. docs/design/README.md mentions every document under docs/design.
+5. Every test that starts server.py gives it a throwaway app data folder, or
+   it would write to the user's real segue.db.
+6. The data-model design names the current segue.db schema version.
 """
 import re
 import sys
@@ -65,6 +68,17 @@ for md in sorted(design.rglob("*.md")):
         needle = rel if md.name != "README.md" else md.parent.relative_to(design).as_posix() + "/"
         if needle not in index and rel not in index:
             err(f"docs/design/README.md does not list {rel}")
+
+# 5. tests stay away from the real app data folder
+for t in sorted(ROOT.glob("test_*.py")):
+    text = t.read_text()
+    if re.search(r"Popen\([^)]*server\.py", text) and "BEETSGUI_SUPPORT_DIR" not in text:
+        err(f"{t.name}: starts server.py without setting BEETSGUI_SUPPORT_DIR")
+
+# 6. schema version vs design
+versions = re.findall(r"^    (\d+): \($", (ROOT / "seguedb.py").read_text(), re.M)
+if f"schema version {versions[-1]}" not in (design / "track-facts-data-model.md").read_text():
+    err(f"docs/design/track-facts-data-model.md: doesn't mention schema version {versions[-1]}")
 
 if errors:
     print("\n".join(errors))

@@ -30,6 +30,8 @@ import threading
 import time
 import uuid
 
+import appdata
+
 # ── Texts ─────────────────────────────────────────────────────────────────────
 
 MESSAGES = {
@@ -91,15 +93,6 @@ def message(code, values=None):
         def __missing__(self, key):
             return '?'
     return MESSAGES[code].format_map(_Values(values or {}))
-
-
-# ── Where it lives ────────────────────────────────────────────────────────────
-
-def support_dir():
-    """The app data folder. #159 owns this decision (appdata.py); same default
-    and override until that is merged, then this function goes away."""
-    return os.environ.get('BEETSGUI_SUPPORT_DIR') or os.path.expanduser(
-        '~/Library/Application Support/beetsGUI')
 
 
 STATES = ('imported', 'parked', 'skipped', 'failed')
@@ -586,7 +579,7 @@ def store():
     global _store
     with _store_lock:
         if _store is None:
-            _store = Store(support_dir())
+            _store = Store(str(appdata.support_dir()))
         return _store
 
 
