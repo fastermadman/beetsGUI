@@ -33,6 +33,7 @@ try:
     import beetspaths
     import configwriter
     import duplicates
+    import facts
     import fingerprint
     import identity
     import importsession
@@ -41,6 +42,7 @@ try:
     import libops
     import parked
     import retag
+    import seguedb
     import settings
     import sync
     import thumbs
@@ -568,14 +570,18 @@ def library_rows():
             SELECT id, album_id, title, artist, album, albumartist, length,
                    bpm, initial_key, format, disc, track FROM items
         ''').fetchall()
+        claims = dict(tuple(r) for r in con.execute(facts.CLAIMS, ('sg_uid',)))
     except sqlite3.Error as e:
         return jsonify({'ok': False, 'error': str(e)}), 500
     finally:
         con.close()
     tracks = [dict(r) for r in rows]
+    marked = facts.energies(claims)
     for t in tracks:
         t['bpm'] = t['bpm'] or 0
         t['camelot'] = keynames.camelot(t['initial_key'])
+        t['energy'], tier = marked.get(t['id'], (None, None))
+        t['energy_yours'] = tier == 'you'
     return jsonify({'ok': True, 'tracks': tracks})
 
 
@@ -589,6 +595,35 @@ def library_focus():
             ids = set(libops.matching_ids(q.strip())[0])
             found = ids if found is None else found & ids
     return jsonify({'ok': True, 'ids': None if found is None else sorted(found)})
+
+
+@app.route('/facts/energy', methods=['POST'])
+def facts_energy():
+    """Your energy (1-5, or null to take it away) on the tracks of a scope."""
+    data = request.get_json(silent=True) or {}
+    try:
+        ids = libops.matching_ids(libops.scope_query(data))[0]
+        return jsonify({'ok': True, **facts.set_energy(ids, data.get('value'))})
+    except libops.UserError as e:
+        return jsonify({'ok': False, 'error': str(e)}), 400
+    except seguedb.SegueError as e:
+        return _segue_error(e)
+
+
+@app.route('/facts/undo', methods=['POST'])
+def facts_undo():
+    change = (request.get_json(silent=True) or {}).get('change')
+    try:
+        facts.undo(change)
+    except seguedb.SegueError as e:
+        return _segue_error(e)
+    return jsonify({'ok': True})
+
+
+def _segue_error(e):
+    text = {**seguedb.MESSAGES, **facts.MESSAGES}[e.code]
+    return jsonify({'ok': False, 'code': e.code, 'values': e.params,
+                    'error': text.format(**e.params)}), 409
 
 
 @app.route('/library/artists')
@@ -1842,7 +1877,7 @@ if __name__ == '__main__':
     # Waveforms for the library's tracks (#239).
     analysis.start(get_library_db_path, resolve_item_path)
     # Track identity in segue.db (#159).
-    identity.start(get_library_db_path)
+    identity.start(get_library_db_path, facts.project_all)
 
     try:
         app.run(

@@ -11,5 +11,7 @@
   "format": "FLAC",
   "disc": 1,
   "track": 2,
-  "camelot": "8A"
+  "camelot": "8A",
+  "energy": 4,
+  "energy_yours": true
 }

@@ -4,6 +4,8 @@
 import { computed, effect, signal } from '@preact/signals'
 import type { Track } from './contracts'
 import { job } from './job'
+import { say } from './message'
+import { t } from './texts'
 import { where } from './router'
 
 export const tracks = signal<Track[] | null>(null)
@@ -18,7 +20,7 @@ export const tempo = signal<{ from: number | null; to: number | null }>({ from: 
 const matched = signal<ReadonlySet<number> | null>(null)
 export const queryProblem = signal<string | null>(null)
 
-export type Column = 'title' | 'artist' | 'album' | 'key' | 'bpm' | 'length' | 'format'
+export type Column = 'title' | 'artist' | 'album' | 'key' | 'bpm' | 'length' | 'energy' | 'format'
 export const sort = signal<{ by: Column; down: boolean }>({ by: 'artist', down: false })
 export const current = signal<number | null>(null)
 export const focusOpen = signal(false)
@@ -149,4 +151,26 @@ export function move(by: number, list = shown.value) {
   const at = list.findIndex((t) => t.id === current.value)
   const next = at < 0 ? 0 : Math.max(0, Math.min(list.length - 1, at + by))
   current.value = list[next]!.id
+}
+
+async function send(url: string, body: object): Promise<{ change: number | null }> {
+  const reply = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const got = await reply.json()
+  if (!got.ok) throw new Error(got.error ?? reply.statusText)
+  return got
+}
+
+/** Your energy on the chosen track, 1 to 5; null takes it away. */
+export async function markEnergy(level: number | null) {
+  const track = tracks.value?.find((one) => one.id === current.value)
+  if (!track) return
+  try {
+    const { change } = await send('/facts/energy', { scope: { ids: [track.id] }, value: level })
+    await load()
+    if (change === null) return
+    const text = level === null ? t('energy.cleared', { title: track.title }) : t('energy.marked', { level, title: track.title })
+    say(text, () => void send('/facts/undo', { change }).then(load, (error: Error) => say(error.message)))
+  } catch (error) {
+    say((error as Error).message)
+  }
 }

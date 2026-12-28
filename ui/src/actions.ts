@@ -1,7 +1,7 @@
 // Every action and its key, in one list. A screen never listens for keys itself.
 // `npm run check:actions` fails when two actions share a key.
 import { signal } from '@preact/signals'
-import { closeFocus, current, focusOpen, focusSearch, move, onLibrary } from './library'
+import { closeFocus, current, focusOpen, focusSearch, markEnergy, move, onLibrary } from './library'
 import { undo } from './message'
 import { play, toggle } from './player'
 import { look, record } from './records'
@@ -52,15 +52,22 @@ export const actions = (): Action[] => [
   { id: 'last', label: t('action.last'), key: 'end', run: () => onList(Infinity) },
   { id: 'skip', label: t('needs.skip'), key: 's', run: skip },
   { id: 'asis', label: t('needs.asis'), key: 'a', run: keepAsIs },
+  // 1 to 5 mark energy in the Library and pick a suggestion in Needs you.
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({
-    id: `pick${n}`, label: t('needs.pick', { number: n }), key: String(n), run: () => pick(n - 1),
+    id: `pick${n}`, label: t('needs.pick', { number: n }), key: String(n),
+    run: () => (n <= 5 && energy(n)) || pick(n - 1),
   })),
+  { id: 'noenergy', label: t('energy.clear'), key: '0', run: () => energy(null) },
   ...ROUTES.filter((r) => r.icon && r.path !== '/prefs').map((r) => ({
     id: r.path, label: t(r.title), found: true, run: () => go(r.path),
   })),
   { id: 'prefs', label: t('place.prefs'), key: 'mod+,', found: true, run: () => go('/prefs') },
   { id: 'old', label: t('place.old'), found: true, run: () => location.assign('/old') },
 ]
+
+/** False when no track is chosen on screen, so the key stays free. */
+const energy = (level: number | null) =>
+  !(look.value !== 'tracks' && !record.value) && current.value !== null && onLibrary(() => void markEnergy(level))
 
 /** The arrows move in the list on screen; among albums and artists they stay the browser's. */
 const onList = (by: number) =>

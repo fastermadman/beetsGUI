@@ -617,11 +617,12 @@ def _wait_for_jobs():
         time.sleep(0.5)
 
 
-def start(before=lambda: None):
+def start(before=lambda: None, after=lambda: None):
     """Start the background thread and ask for the first run.
 
     `before` runs first, on the thread. The server passes the function that
     says where the library is, so an unreadable config stops the run.
+    `after` runs once the items are matched.
     """
     def work():
         while True:
@@ -637,6 +638,7 @@ def start(before=lambda: None):
                 lib = get_library()
                 register_field()
                 log.info('reconciled: %s', reconcile(lib, _wait_for_jobs))
+                after()
             except Exception:
                 log.exception('could not match the library with segue.db')
 

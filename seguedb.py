@@ -122,6 +122,19 @@ MIGRATIONS = {
           for table in ('change_sets', 'change_rows')
           for verb in ('update', 'delete')),
     ),
+    # One answer per track, fact and source rank (#152).
+    2: (
+        '''CREATE TABLE facts (
+            track_uid   TEXT NOT NULL REFERENCES tracks(track_uid),
+            axis        TEXT NOT NULL,
+            tier        TEXT NOT NULL CHECK (tier IN
+                        ('guess', 'model', 'analysis', 'history', 'you')),
+            value       INTEGER NOT NULL,
+            producer    TEXT NOT NULL,
+            updated_at  INTEGER NOT NULL,
+            PRIMARY KEY (track_uid, axis, tier)
+        )''',
+    ),
 }
 
 

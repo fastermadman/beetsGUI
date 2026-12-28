@@ -1,8 +1,10 @@
 import { t } from '../texts'
 
+export type Level = 1 | 2 | 3 | 4 | 5 | null
+
 interface Props {
   /** 1 to 5, or null when nobody has said. Segue never fills in a number. */
-  level: 1 | 2 | 3 | 4 | 5 | null
+  level: Level
   /** White (black in light) is what you decided, grey is read from the file. */
   from?: 'yours' | 'file'
 }

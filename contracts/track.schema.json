@@ -18,6 +18,8 @@
     "format": { "type": "string" },
     "disc": { "type": ["integer", "null"] },
     "track": { "type": ["integer", "null"] },
+    "energy": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "description": "1 to 5; null when nobody has said. Only /library/rows sends it" },
+    "energy_yours": { "type": "boolean", "description": "true when you set it yourself" },
     "camelot": { "type": ["string", "null"], "description": "initial_key as a Camelot code such as 8A; null when unknown or unreadable" }
   }
 }

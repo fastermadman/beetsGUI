@@ -104,6 +104,12 @@ Milliseconds per 5-minute file, median, in the cloud container with the file alr
 
 AIFF misses the 50 ms goal, because the file is large and all of it is read. That happens once per file, in the background, and pauses while a beets job runs. On a real drive, reading the file will often take longer than hashing it. Reading only parts was rejected: a clean and an explicit edit can have the same length and differ for a fraction of a second.
 
+## Facts as built (#152, first slice)
+
+> Added in English with `segue.db` schema version 2. **Not yet reviewed by the user.**
+
+`facts(track_uid, axis, tier, value, producer, updated_at)`, one row per track, axis and tier. Only `energy` (1 to 5) is written, and only by `you`. `confidence` waits for the first writer that has one. The winner is the highest tier over `identity.members()`, then the newest. The copy in beets is `sg_energy`; it waits while a job runs and is redone after each reconcile. Not built yet: `sg_energy_src`, the fast query class (beets' own filter is slow on a large library) and reading energy from file tags.
+
 ## Fakta, kilder og rangorden
 
 `segue.db` gemmer ét svar pr. nummer, akse og kilde, og beets får kun vinderen. Det er ændringen i forhold til #152, som i dag kun har `sg_*`-felterne: et felt i beets kan holde ét svar, så når du fortryder dit eget, er analysens svar væk.

@@ -42,6 +42,14 @@ export interface Track {
   disc: number | null;
   track: number | null;
   /**
+   * 1 to 5; null when nobody has said. Only /library/rows sends it
+   */
+  energy?: number | null;
+  /**
+   * true when you set it yourself
+   */
+  energy_yours?: boolean;
+  /**
    * initial_key as a Camelot code such as 8A; null when unknown or unreadable
    */
   camelot: string | null;
