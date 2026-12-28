@@ -18,7 +18,7 @@ Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
 - `npm --prefix ui run check`: tokens, types, shared definitions, texts. Each
   fails with one line that says what to do. `test_parts.py` checks the Parts
   page (contrast and overflow, both themes, longer words) on the built page.
-- Raw values live in `ui/src/tokens.css`, parts in `ui/src/parts/` (each one on
+- Raw values live in `ui/src/tokens.css`, canvas drawing in `ui/src/draw/`, parts in `ui/src/parts/` (each one on
   the Parts page), texts in `ui/src/texts/en.json`.
 - **After changing a Python `MESSAGES` list or a schema in `contracts/`, run
   `npm --prefix ui run gen`** and commit the result.

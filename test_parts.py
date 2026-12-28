@@ -16,7 +16,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError, sync_playwright
 
 HERE = Path(__file__).resolve().parent
 PORT = 8347
@@ -55,6 +55,10 @@ PROBLEMS = '''() => {
   }
   return out
 }'''
+
+
+PAINTED = '''() => [...document.querySelectorAll('main canvas')].every(
+  (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v))'''
 
 
 def start_server(tmp):
@@ -100,6 +104,10 @@ def main():
                 if missing:
                     problems.append(f'not on the Parts page: {", ".join(missing)}')
                 problems += [f'{theme}: {x}' for x in page.evaluate(PROBLEMS)]
+                try:  # a canvas is drawn after layout, not with the page
+                    page.wait_for_function(PAINTED, timeout=5000)
+                except TimeoutError:
+                    problems.append(f'{theme}: a canvas is empty')
             problems += errors
             browser.close()
     finally:
