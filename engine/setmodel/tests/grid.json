@@ -1,0 +1,12 @@
+{
+  "markers": [
+    {"sound_ns": 41250000, "at": 0},
+    {"sound_ns": 92350113379, "at": 368640}
+  ],
+  "bpm_before": 124.98,
+  "bpm_after": 125.31,
+  "metres": [
+    {"from": 0, "groups": [2, 2, 2, 2]},
+    {"from": 368640, "groups": [2, 2, 3]}
+  ]
+}

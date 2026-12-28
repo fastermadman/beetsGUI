@@ -122,6 +122,29 @@ MIGRATIONS = {
           for table in ('change_sets', 'change_rows')
           for verb in ('update', 'delete')),
     ),
+    2: (
+        # Where the music is in the sound (#211): one answer per track and
+        # source, as for facts. `markers` is [{"sound_ns", "at"}] and `metres`
+        # [{"from", "groups"}]. `at` and `from` are ticks, 960 to an eighth
+        # note. The same shape as Grid in engine/setmodel/src/grid.rs.
+        #
+        # `audio_sig` is the file it was measured in: an MP3 and a FLAC of the
+        # same track can start some milliseconds apart.
+        '''CREATE TABLE grids (
+            track_uid   TEXT NOT NULL REFERENCES tracks(track_uid),
+            source      TEXT NOT NULL,
+            tier        TEXT NOT NULL
+                        CHECK (tier IN ('you', 'history', 'analysis')),
+            audio_sig   TEXT REFERENCES audio_sigs(audio_sig),
+            markers     TEXT NOT NULL CHECK (json_array_length(markers) > 0),
+            metres      TEXT NOT NULL DEFAULT '[]'
+                        CHECK (json_type(metres) = 'array'),
+            bpm_before  REAL NOT NULL CHECK (bpm_before > 0),
+            bpm_after   REAL NOT NULL CHECK (bpm_after > 0),
+            updated_at  INTEGER NOT NULL,
+            PRIMARY KEY (track_uid, source)
+        )''',
+    ),
 }
 
 

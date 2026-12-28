@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 .DS_Store
 *.bak
+engine/target/
 
 grid-check.txt
 grid-dump.txt

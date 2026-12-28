@@ -3,7 +3,8 @@
 `python3 scripts/check_repo.py`. Exits non-zero with one line per problem.
 
 1. Every root-level test_*.py has a step in .github/workflows/test.yml
-   (CLAUDE.md: otherwise it silently doesn't gate merges).
+   (CLAUDE.md: otherwise it silently doesn't gate merges), and so do the
+   Rust tests under engine/.
 2. Every docs/design/*.md has a header with a valid status, an `issues` list,
    and (if approved) an approval date.
 3. Every relative markdown link under docs/design resolves.
@@ -30,6 +31,9 @@ workflow = (ROOT / ".github/workflows/test.yml").read_text()
 for t in sorted(ROOT.glob("test_*.py")):
     if f"python {t.name}" not in workflow:
         err(f"{t.name}: no step in .github/workflows/test.yml")
+
+if "cargo test --locked --manifest-path engine/Cargo.toml" not in workflow:
+    err("engine/: no cargo test step in .github/workflows/test.yml")
 
 # 2. design headers
 design = ROOT / "docs/design"

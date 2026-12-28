@@ -188,6 +188,8 @@ Position gemmes både som tid og som takt i forhold til et grid. Tiden er sandhe
 
 **Beatgrid** følger samme mønster som fakta: `grids` har én række pr. nummer og kilde. Traktors grid (anker + BPM, som du selv har rettet til) er tier history. Analysens grid er tier analysis og kan være en fuld beat-liste for numre med variabelt tempo. Auto-cues regnes på det vindende grid, så et grid du har rettet i Traktor også flytter Segues forslag.
 
+> Added in English on 2026-12-26 with #211, `segue.db` schema version 2. **Not yet reviewed by the user.** A row in `grids` holds `markers` (points where a place in the sound is a certain step), the tempo before the first and after the last marker, and `metres` (time signatures as groups of eighth notes, which can change inside a track). One marker and a tempo is an ordinary grid; a full beat list is many markers. Places are counted in ticks, 960 to an eighth note. The row also names the `audio_sig` it was measured in, because an MP3 and a FLAC of the same track can start some milliseconds apart. Nothing fills the table yet. See [set-model.md](set-model.md).
+
 Skrivning tilbage til Traktor hører under Take it with you og er ikke med her. Tabellen har det den skal bruge (hotcue-plads, slags, navn).
 
 ## Spillehistorik

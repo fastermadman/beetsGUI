@@ -8,6 +8,7 @@ folder.
 
 Run: ~/.local/pipx/venvs/beets/bin/python test_seguedb.py
 """
+import json
 import os
 import re
 import shutil
@@ -354,6 +355,45 @@ def test_messages_cover_every_code():
     fields = [f for _, f, _, _ in string.Formatter().parse(
         seguedb.MESSAGES['change.undone']) if f]
     assert fields == ['change']
+
+
+# ── Grids ────────────────────────────────────────────────────────────────
+
+def test_version_1_gains_grids_and_keeps_its_tracks():
+    with fresh() as d:
+        later = {n: seguedb.MIGRATIONS.pop(n) for n in list(seguedb.MIGRATIONS) if n > 1}
+        with seguedb.session() as con:
+            add_tracks(con, 'x')
+        seguedb.MIGRATIONS.update(later)
+        with seguedb.session() as con:
+            assert count(con) == 1 and count(con, 'grids') == 0
+        assert len(list(d.glob('segue-v1-*.backup.db'))) == 1
+
+
+def test_a_grid_comes_back_as_the_engine_reads_it():
+    """The same file is read by engine/setmodel/tests/store.rs."""
+    grid = json.loads((HERE / 'engine/setmodel/tests/grid.json').read_text())
+    insert = ('INSERT INTO grids (track_uid, source, tier, markers, metres,'
+              ' bpm_before, bpm_after, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0)')
+    with fresh(), seguedb.session() as con:
+        add_tracks(con, 'x')
+        values = (json.dumps(grid['markers']), json.dumps(grid['metres']),
+                  grid['bpm_before'], grid['bpm_after'])
+        con.execute(insert, ('x', 'traktor', 'history', *values))
+        con.execute(insert, ('x', 'segue', 'you', *values))
+        row = con.execute("SELECT * FROM grids WHERE source = 'traktor'").fetchone()
+        assert {'markers': json.loads(row['markers']), 'metres': json.loads(row['metres']),
+                'bpm_before': row['bpm_before'], 'bpm_after': row['bpm_after']} == grid
+        for bad in (('x', 'segue', 'you', *values),              # one per source
+                    ('nobody', 'segue', 'you', *values),
+                    ('x', 'other', 'best', *values),
+                    ('x', 'other', 'you', '[]', *values[1:]),    # no marker, no grid
+                    ('x', 'other', 'you', *values[:2], 0, 120)):
+            try:
+                con.execute(insert, bad)
+                raise AssertionError(f'allowed: {bad[:3]}')
+            except sqlite3.IntegrityError:
+                pass
 
 
 def main():
