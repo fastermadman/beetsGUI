@@ -150,7 +150,7 @@ NEEDS_LIBRARY = ('/library', '/import/start', '/artwork/', '/convert/', '/sync/'
                  '/fingerprint/', '/retag/', '/traktor/', '/duplicates',
                  '/info/stats', '/info/fields', '/export/m3u', '/unimported',
                  '/playlists/resolve', '/stream/', '/reveal/', '/art/',
-                 '/waveform/')
+                 '/waveform/', '/keytempo/')
 
 
 @app.before_request
@@ -1874,7 +1874,7 @@ if __name__ == '__main__':
 
     # Answers given before the last shutdown but not carried out yet.
     threading.Thread(target=importsession.wake, daemon=True).start()
-    # Waveforms for the library's tracks (#239).
+    # Waveforms, key and tempo for the library's tracks (#239, #137).
     analysis.start(get_library_db_path, resolve_item_path)
     # Track identity in segue.db (#159).
     identity.start(get_library_db_path, facts.project_all)

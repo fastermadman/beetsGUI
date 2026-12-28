@@ -1,0 +1,11 @@
+[package]
+name = "keytempo"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+description = "Reads one audio file and prints its key and tempo"
+
+[dependencies]
+peaks = { path = "../peaks" }
+stratum-dsp = "=2.2.0"
