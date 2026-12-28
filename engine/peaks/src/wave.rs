@@ -109,7 +109,8 @@ struct Bin {
     peak: f32,
 }
 
-pub(crate) struct Builder {
+/// Takes the sound bit by bit and ends as both waveforms.
+pub struct Builder {
     rate: u32,
     frames: u64,
     low: Filter,
@@ -120,7 +121,7 @@ pub(crate) struct Builder {
 }
 
 impl Builder {
-    pub(crate) fn new(rate: u32) -> Builder {
+    pub fn new(rate: u32) -> Builder {
         Builder {
             rate,
             frames: 0,
@@ -132,7 +133,7 @@ impl Builder {
         }
     }
 
-    pub(crate) fn push(&mut self, interleaved: &[f32], channels: usize) {
+    pub fn push(&mut self, interleaved: &[f32], channels: usize) {
         for frame in interleaved.chunks_exact(channels) {
             // Bin i starts at sample i * rate / 150, so that the bins never drift.
             if self.frames >= self.bin_end {
@@ -155,7 +156,7 @@ impl Builder {
         }
     }
 
-    pub(crate) fn finish(self, mp3_case: Option<Mp3Case>) -> Option<Analysis> {
+    pub fn finish(self, mp3_case: Option<Mp3Case>) -> Option<Analysis> {
         if self.bins.is_empty() {
             return None;
         }

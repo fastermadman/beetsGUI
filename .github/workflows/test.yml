@@ -36,7 +36,8 @@ jobs:
           node-version: '22'
 
       - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        # libasound2-dev: the sound engine is built here too, and tested without a sound card.
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libasound2-dev
 
       - name: Install dependencies
         # Pinned to the version this app is actually developed/run against
@@ -174,6 +175,15 @@ jobs:
       # Fetches and builds three stretchers from GitHub at fixed commits (#209).
       - name: Run test_keylock.py
         run: python test_keylock.py
+
+      - name: Run test_drawing.py
+        run: python test_drawing.py
+
+      - name: Build the sound engine
+        run: cargo build --release --locked --manifest-path engine/Cargo.toml -p decks
+
+      - name: Run test_decks.py
+        run: python test_decks.py
 
       - name: Run test_smoke.py
         run: python test_smoke.py

@@ -34,6 +34,7 @@ try:
     import artwork
     import beetspaths
     import configwriter
+    import decks
     import duplicates
     import facts
     import fingerprint
@@ -85,6 +86,7 @@ SAFARI_APP_NAME = 'BeetsGUI'
 # ── Flask app ────────────────────────────────────────────────────────────────
 app = Flask(__name__)
 app.register_blueprint(analysis.routes)
+app.register_blueprint(decks.routes)
 
 
 LOCAL_ORIGINS = (f'http://localhost:{PORT}', f'http://127.0.0.1:{PORT}')
@@ -691,6 +693,19 @@ def stream(item_id):
         return jsonify({'ok': False, 'error': 'file is missing from disk'}), 404
     return send_file(path, conditional=True,
                      mimetype=AUDIO_MIMETYPES.get(Path(path).suffix.lower()))
+
+
+@app.route('/engine/track/<int:item_id>')
+def engine_track(item_id):
+    """Where a library file is, for the sound engine to read by itself."""
+    con = _library_con()
+    if con is None:
+        return jsonify({'ok': False, 'error': 'no library database'}), 404
+    row = con.execute('SELECT path, bpm FROM items WHERE id = ?', (item_id,)).fetchone()
+    con.close()
+    if not row:
+        return jsonify({'ok': False, 'error': 'no such track'}), 404
+    return jsonify({'ok': True, 'path': resolve_item_path(row['path']), 'bpm': row['bpm'] or 0})
 
 
 @app.route('/reveal/<int:item_id>', methods=['POST'])

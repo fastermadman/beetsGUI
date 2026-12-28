@@ -19,7 +19,7 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 
 pub use start::Mp3Case;
-pub use wave::{Column, DETAIL_PER_SECOND, OVERVIEW_COLUMNS, VERSION, Waveform};
+pub use wave::{Builder, Column, DETAIL_PER_SECOND, OVERVIEW_COLUMNS, VERSION, Waveform};
 
 pub struct Analysis {
     pub overview: Waveform,

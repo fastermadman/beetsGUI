@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "segue/engine_state/1",
+  "title": "EngineState",
+  "description": "What the sound engine tells the page: when something changes, and once a second. In between, the page works out the place itself. A binary message is a deck's number in one byte, then its waveform (waveform.md).",
+  "type": "object",
+  "required": ["decks", "sound", "key_lock", "snap", "through"],
+  "properties": {
+    "decks": {
+      "type": "array",
+      "items": {
+        "title": "EngineDeck",
+        "type": "object",
+        "required": ["path", "loading", "failed", "length", "at", "playing", "tempo", "bpm", "loop_from", "loop_to", "loop_beats", "cue"],
+        "properties": {
+          "path": { "type": ["string", "null"], "description": "the file on the deck, or on its way" },
+          "loading": { "type": "boolean" },
+          "failed": { "type": ["string", "null"], "description": "why the file could not be loaded" },
+          "length": { "type": "number", "description": "seconds" },
+          "at": { "type": "number", "description": "seconds into the track heard at this moment" },
+          "playing": { "type": "boolean" },
+          "tempo": { "type": "number", "description": "1.04 is 4 % faster" },
+          "bpm": { "type": ["number", "null"], "description": "measured in the track, before tempo" },
+          "loop_from": { "type": ["number", "null"], "description": "seconds; null when no loop is on" },
+          "loop_to": { "type": ["number", "null"], "description": "seconds" },
+          "loop_beats": { "type": "number", "description": "size of the loop, or of the last one" },
+          "cue": { "type": "number", "description": "seconds" }
+        }
+      }
+    },
+    "sound": {
+      "title": "EngineSound",
+      "type": "object",
+      "required": ["device", "rate", "buffer", "seconds", "slowest", "slow", "dropouts", "ready", "ready_slowest", "ready_slow", "late", "missing"],
+      "properties": {
+        "device": { "type": "string" },
+        "rate": { "type": "integer", "description": "Hz" },
+        "buffer": { "type": "integer", "description": "frames" },
+        "seconds": { "type": "number", "description": "since the figures began" },
+        "slowest": { "type": "number", "description": "ms the slowest buffer took" },
+        "slow": { "type": "integer", "description": "buffers that took over half their time" },
+        "dropouts": { "type": "integer", "description": "times the sound card got nothing to play" },
+        "ready": { "type": "integer", "description": "changes of place made ready with key lock on" },
+        "ready_slowest": { "type": "number", "description": "ms" },
+        "ready_slow": { "type": "integer", "description": "changes that took over 2.9 ms to make ready" },
+        "late": { "type": "integer", "description": "changes that came after their moment" },
+        "missing": { "type": "integer", "description": "times the pitch followed the tempo because key lock was late" }
+      }
+    },
+    "key_lock": { "type": "boolean" },
+    "snap": { "type": "boolean" },
+    "through": { "type": "boolean" }
+  }
+}

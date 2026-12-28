@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "segue/engine_command/1",
+  "title": "EngineCommand",
+  "description": "What the page asks of the sound engine (engine/decks), one text message each.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["do", "deck", "path", "bpm"],
+      "properties": {
+        "do": { "const": "load" },
+        "deck": { "type": "integer" },
+        "path": { "type": "string" },
+        "bpm": { "type": "number", "description": "as tagged, 0 when unknown" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["do", "deck"],
+      "properties": { "do": { "enum": ["play", "cue"], "description": "play also pauses; cue goes back and waits, or marks the place when the deck stands still" }, "deck": { "type": "integer" } }
+    },
+    {
+      "type": "object",
+      "required": ["do", "deck", "beats"],
+      "properties": { "do": { "enum": ["loop", "jump"], "description": "loop 0 turns it off; a jump backwards is negative" }, "deck": { "type": "integer" }, "beats": { "type": "number" } }
+    },
+    {
+      "type": "object",
+      "required": ["do", "deck", "ms"],
+      "properties": { "do": { "const": "nudge" }, "deck": { "type": "integer" }, "ms": { "type": "number" } }
+    },
+    {
+      "type": "object",
+      "required": ["do", "deck", "tempo"],
+      "properties": { "do": { "const": "tempo" }, "deck": { "type": "integer" }, "tempo": { "type": "number", "description": "1.04 is 4 % faster" } }
+    },
+    {
+      "type": "object",
+      "required": ["do", "on"],
+      "properties": { "do": { "enum": ["key_lock", "snap", "through"], "description": "snap: loops and jumps start on a beat. through: key lock hears a loop as one long sound" }, "on": { "type": "boolean" } }
+    },
+    {
+      "type": "object",
+      "required": ["do"],
+      "properties": { "do": { "const": "clear", "description": "start the figures again" } }
+    }
+  ]
+}

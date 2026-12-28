@@ -19,12 +19,12 @@ command -v npm >/dev/null || { echo "Node is missing. Install it with: brew inst
 npm --prefix ui ci --no-audit --no-fund
 npm --prefix ui run build
 
-# The analysis programs (#239, #137). Without them the app works, without
-# waveforms, key and tempo.
+# The waveform and analysis programs (#239, #137) and the sound engine for Two decks.
+# Without them the rest of the app works.
 if command -v cargo >/dev/null; then
-  cargo build --release --locked --manifest-path engine/Cargo.toml -p peaks -p keytempo
+  cargo build --release --locked --manifest-path engine/Cargo.toml -p peaks -p keytempo -p decks
 else
-  echo "No waveforms or analysis: Rust is missing. Install it with: brew install rust"
+  echo "No waveforms, analysis or sound engine: Rust is missing. Install it with: brew install rust"
 fi
 
 python="$HOME/.local/pipx/venvs/beets/bin/python"

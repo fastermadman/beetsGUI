@@ -1,0 +1,10 @@
+[package]
+name = "stretch"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+description = "Signalsmith Stretch (MIT, in vendor/) with its bass put in tune"
+
+[build-dependencies]
+cc = "1"

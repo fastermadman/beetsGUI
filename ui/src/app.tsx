@@ -14,6 +14,8 @@ import { Sidebar, type Link } from './parts/Sidebar'
 import { inSet, kept, match, ROUTES, where, type Where } from './router'
 import { t } from './texts'
 import { AddMusic } from './views/AddMusic'
+import { Decks } from './views/Decks'
+import { DrawingTest } from './views/DrawingTest'
 import { Library } from './views/Library'
 import { NeedsYou } from './views/NeedsYou'
 import { Placeholder } from './views/Placeholder'
@@ -25,6 +27,8 @@ const SIDE = ['/add', '/library', '/listen', '/health', '/history', '/export']
 
 function View({ at }: { at: Where }) {
   if (at.route?.path === '/parts') return <PartsPage />
+  if (at.route?.path === '/drawing') return <DrawingTest />
+  if (at.route?.path === '/decks') return <Decks />
   if (at.route?.path === '/library') return <Library />
   if (at.route?.path === '/add') return <AddMusic />
   if (at.route?.path === '/needs') return <NeedsYou />
