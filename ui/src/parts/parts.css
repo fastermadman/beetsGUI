@@ -102,6 +102,14 @@
 .banner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-2) var(--margin-side); background: var(--raise); border-bottom: var(--stroke-focus) solid var(--ink); }
 .banner small { display: block; color: var(--dim); font-size: var(--size-small); overflow-wrap: anywhere; }
 
+.player { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-2) var(--margin-side); background: var(--raise); border-top: var(--stroke) solid var(--line2); }
+.player-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.player-what small { display: block; color: var(--dim); font-size: var(--size-small); }
+.player audio { flex: 1; min-width: 0; max-width: var(--width-find); height: var(--height-control); }
+
+.cover { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--raise); color: var(--dim); font-size: var(--size-title); border-radius: var(--radius-cover); }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+
 .popover { width: fit-content; max-width: 100%; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); background: var(--raise); border: var(--stroke) solid var(--line2); border-radius: var(--radius-pop); box-shadow: var(--shadow); }
 .sheet { width: 100%; padding: var(--space-4) var(--margin-side); display: flex; flex-direction: column; gap: var(--space-3); background: var(--raise); border-top: var(--stroke) solid var(--line2); box-shadow: var(--shadow); }
 

@@ -35,13 +35,13 @@ safe() {
 command -v npm >/dev/null || die "Node is missing. Run: brew install node"
 ! curl -s -m 2 -o /dev/null "$url/status" || die "the test app is already open. Quit it first (Cmd+Q)."
 
-if [ ! -f "$sb/.ready" ]; then
+if [ ! -f "$sb/.ready2" ]; then   # 2: with cover pictures
   [ -d "$tracks" ] || die "no folder $tracks"
   [ ! -e "$sb" ] || [ -f "$sb/.segue-test" ] || die "$sb exists and was not made by this script."
   rm -rf "$sb"
   mkdir -p "$sb"/{home,beets,music,inbox,support,cache}
   touch "$sb/.segue-test"
-  printf 'directory: %s\nlibrary: %s\nimport:\n  copy: no\n  move: yes\n  write: no\n  duplicate_action: keep\n' \
+  printf 'directory: %s\nlibrary: %s\nimport:\n  copy: no\n  move: yes\n  write: no\n  duplicate_action: keep\nplugins: fetchart\nfetchart:\n  auto: yes\n  sources: filesystem\n' \
     "$sb/music" "$sb/beets/library.db" > "$sb/beets/config.yaml"
 
   echo "Copying your test tracks…"
@@ -53,6 +53,11 @@ if [ ! -f "$sb/.ready" ]; then
     n=$((n+1))
   done < <(find "$tracks" -type f \( -iname '*.aif*' -o -iname '*.wav' -o -iname '*.flac' -o -iname '*.mp3' -o -iname '*.m4a' \) -print0)
   [ "$n" -gt 0 ] || die "no audio files in $tracks"
+  while IFS= read -r -d '' f; do
+    to="$sb/inbox/${f#"$tracks"/}"
+    mkdir -p "$(dirname "$to")"
+    cp "$f" "$to"
+  done < <(find "$tracks" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) -print0)
 
   base="$real/.local/pipx/venvs/beets/bin/python"
   [ -x "$base" ] || base=python3
@@ -69,10 +74,10 @@ for key in ("library", "directory"):
         sys.exit("STOP: not inside the test folder: " + path)
 ' "$sb/")
 
-if [ ! -f "$sb/.ready" ]; then
+if [ ! -f "$sb/.ready2" ]; then
   echo "Adding them to the test library…"
   safe "$sb/venv/bin/beet" import -A -q "$sb/inbox"
-  touch "$sb/.ready"
+  touch "$sb/.ready2"
 fi
 
 (cd "$repo" && npm --prefix ui ci --no-audit --no-fund && npm --prefix ui run build)

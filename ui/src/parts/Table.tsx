@@ -19,11 +19,13 @@ interface Props<Row, Id extends string> {
   sort: { by: Id; down: boolean }
   onSort: (by: Id) => void
   onPick: (id: number) => void
+  /** A double click on a row. */
+  onOpen?: (id: number) => void
 }
 
 const AROUND = 6 // rows drawn above and below what is seen
 
-export function Table<Row, Id extends string>({ label, columns, rows, rowId, current, sort, onSort, onPick }: Props<Row, Id>) {
+export function Table<Row, Id extends string>({ label, columns, rows, rowId, current, sort, onSort, onPick, onOpen }: Props<Row, Id>) {
   const scroller = useRef<HTMLDivElement>(null)
   const top = useRef(0)
   const [view, setView] = useState({ top: 0, height: 0, row: 36 })
@@ -79,6 +81,7 @@ export function Table<Row, Id extends string>({ label, columns, rows, rowId, cur
               key={rowId(row)} role="row" aria-selected={rowId(row) === current}
               class={rowId(row) === current ? 'table-row current' : 'table-row'}
               style={{ top: `${(first + i) * view.row}px` }} onClick={() => onPick(rowId(row))}
+              onDblClick={() => onOpen?.(rowId(row))}
             >
               {columns.map((c) => cell(c, c.cell(row), 'gridcell'))}
             </div>

@@ -1,11 +1,13 @@
 import { useEffect } from 'preact/hooks'
 import { actions, finding, keycap, listen } from './actions'
 import { checkDrive, missingPath, watchDrive } from './drive'
+import { audio, explain, playing, playNext, playProblem } from './player'
 import { job, jobName, watchJobs } from './job'
 import { said, undo } from './message'
 import { Banner } from './parts/Banner'
 import { Find } from './parts/Find'
 import { Message } from './parts/Message'
+import { Player } from './parts/Player'
 import { PartsPage } from './parts/PartsPage'
 import { Sidebar, type Link } from './parts/Sidebar'
 import { inSet, kept, match, ROUTES, where, type Where } from './router'
@@ -51,6 +53,10 @@ function Shell() {
           ))}
           {!at.route?.keep && <View key={at.path} at={at} />}
         </main>
+        {playing.value && (
+          <Player title={playing.value.title} artist={playing.value.artist} src={`/stream/${playing.value.id}`}
+            problem={playProblem.value} audioRef={audio} onEnded={playNext} onError={explain} />
+        )}
       </div>
     </div>
   )
