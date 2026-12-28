@@ -92,7 +92,7 @@ def main():
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             for theme in ('dark', 'light'):
-                page.goto(f'{BASE}/next/?theme={theme}&longer#parts')
+                page.goto(f'{BASE}/?theme={theme}&longer#parts')
                 page.wait_for_selector('[data-part]')
                 shown = page.eval_on_selector_all(
                     '[data-part]', 'els => els.map(e => e.dataset.part)')

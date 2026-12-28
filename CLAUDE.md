@@ -11,8 +11,8 @@ Local web app for [beets](https://beets.io) as a Safari Web App on macOS.
 step, no npm).
 
 **The new app in `ui/` does have a build step** (Preact, signals, strict
-TypeScript, Vite; #237). It is served at `/next/` from `ui/dist`, which is not
-committed. `beetsgui.html` still has none. Start both with `scripts/start.sh`.
+TypeScript, Vite; #237). It is served at `/` from `ui/dist`, which is not
+committed; `beetsgui.html` is at `/old`. `beetsgui.html` still has none. Start both with `scripts/start.sh`.
 Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
 
 - `npm --prefix ui run check`: tokens, types, shared definitions, texts. Each
