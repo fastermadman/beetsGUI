@@ -13,6 +13,7 @@ import { Icon } from './Icon'
 import { Keycap } from './Keycap'
 import { KeyLabel } from './KeyLabel'
 import { Message } from './Message'
+import { Player } from './Player'
 import { Popover } from './Popover'
 import { Sheet } from './Sheet'
 import { Sidebar, type Link } from './Sidebar'
@@ -127,6 +128,9 @@ export function PartsPage() {
       </Part>
       <Part name="Banner">
         <Banner title={t('drive.missing')} detail={t('parts.sample.path')} onRetry={nothing} />
+      </Part>
+      <Part name="Player">
+        <Player title={t('parts.sample.message')} artist={t('app.name')} src="" />
       </Part>
       <Part name="Message">
         <Message text={t('parts.sample.message')} onUndo={nothing} />

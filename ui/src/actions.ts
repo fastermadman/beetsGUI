@@ -1,8 +1,9 @@
 // Every action and its key, in one list. A screen never listens for keys itself.
 // `npm run check:actions` fails when two actions share a key.
 import { signal } from '@preact/signals'
-import { closeFocus, focusOpen, focusSearch, move, onLibrary } from './library'
+import { closeFocus, current, focusOpen, focusSearch, move, onLibrary } from './library'
 import { undo } from './message'
+import { play, toggle } from './player'
 import { dismissNewest } from './parts/dismiss'
 import { go, ROUTES, where } from './router'
 import { t } from './texts'
@@ -36,6 +37,8 @@ export const actions = (): Action[] => [
   { id: 'play', label: t('place.play'), key: 'mod+4', run: inSet('play') },
   { id: 'search', label: t('library.search'), key: '/', run: () => onLibrary(focusSearch) },
   { id: 'focus', label: t('library.focus'), key: 'f', run: () => onLibrary(() => (focusOpen.value ? closeFocus() : (focusOpen.value = true))) },
+  { id: 'playpause', label: t('action.playpause'), key: ' ', run: () => onLibrary(toggle) },
+  { id: 'playrow', label: t('action.playrow'), key: 'enter', run: () => onLibrary(() => current.value !== null && play(current.value)) },
   { id: 'up', label: t('action.up'), key: 'arrowup', run: () => onLibrary(() => move(-1)) },
   { id: 'down', label: t('action.down'), key: 'arrowdown', run: () => onLibrary(() => move(1)) },
   { id: 'pageup', label: t('action.pageup'), key: 'pageup', run: () => onLibrary(() => move(-15)) },
@@ -62,6 +65,8 @@ export function listen() {
     const key = (event.metaKey || event.ctrlKey ? 'mod+' : '') + event.key.toLowerCase()
     const typing = (event.target as Element).matches('input, textarea, select, [contenteditable]')
     if (typing && !WHILE_TYPING.has(key)) return
+    // Space and Enter on a button or a link press it.
+    if ((key === ' ' || key === 'enter') && (event.target as Element).closest('button, a, audio, [role="button"]')) return
     const action = actions().find((a) => a.key === key)
     if (action && action.run() !== false) event.preventDefault()
   })

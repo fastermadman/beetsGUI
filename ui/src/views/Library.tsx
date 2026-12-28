@@ -5,6 +5,7 @@ import {
   clearFocus, closeFocus, current, focusOpen, keyCounts, keys, load, NO_KEY, problem, queryProblem, raw,
   search, searchBox, shown, sort, sortBy, tempo, toggleKey, tracks, type Column,
 } from '../library'
+import { play } from '../player'
 import { Button } from '../parts/Button'
 import { Chip } from '../parts/Chip'
 import { Field } from '../parts/Field'
@@ -93,7 +94,7 @@ export function Library() {
           : !list.length ? <div class="view"><h2>{t('library.nothing')}</h2><Button onClick={clearFocus}>{t('library.clear')}</Button></div>
             : (
               <Table label={t('library.list')} columns={columns()} rows={list} rowId={(r) => r.id} current={current.value}
-                sort={sort.value} onSort={sortBy} onPick={(id) => (current.value = id)} />
+                sort={sort.value} onSort={sortBy} onPick={(id) => (current.value = id)} onOpen={play} />
             )}
     </div>
   )
