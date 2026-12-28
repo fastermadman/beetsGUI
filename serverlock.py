@@ -13,7 +13,7 @@ import hashlib
 import os
 
 import beetspaths
-import parked
+import appdata
 
 ALREADY_OPEN = 'beetsGUI is already open with this library.'
 EXIT_ALREADY_OPEN = 75
@@ -32,7 +32,7 @@ def hold(library: str) -> None:
     if not _enabled:
         return
     name = hashlib.sha256(os.fsencode(os.path.realpath(library))).hexdigest()
-    path = os.path.join(parked.support_dir(), 'locks', name[:32] + '.lock')
+    path = os.path.join(str(appdata.support_dir()), 'locks', name[:32] + '.lock')
     if path in _held:
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)
