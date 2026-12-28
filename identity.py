@@ -56,24 +56,29 @@ LENGTH_TOLERANCE_MS = 200
 # A name shared by many versions would otherwise ask once per version.
 MAX_QUESTIONS = 5
 
-_BOTH = '{artist} – {title} / {other_artist} – {other_title}'
 MESSAGES = {
     'identity.link.same_audio':
-        f'Linked, because the sound is identical: {_BOTH}',
+        'Linked, because the sound is identical: {artist} – {title} / '
+        '{other_artist} – {other_title}',
     'identity.link.same_recording':
-        f'Linked, because artist, title and length agree: {_BOTH}',
+        'Linked, because artist, title and length agree: {artist} – {title}'
+        ' / {other_artist} – {other_title}',
     'identity.ask.same_name_and_length':
-        f'Same artist, title and length, but not the same file. '
-        f'Same recording? {_BOTH}',
+        'Same artist, title and length, but not the same file. Same '
+        'recording? {artist} – {title} / {other_artist} – {other_title}',
     'identity.ask.same_name':
-        f'Same artist and title, but another length. Same recording? {_BOTH}',
+        'Same artist and title, but another length. Same recording? '
+        '{artist} – {title} / {other_artist} – {other_title}',
     'identity.ask.same_length':
-        f'Same place and length, but another name. Same recording? {_BOTH}',
+        'Same place and length, but another name. Same recording? {artist} '
+        '– {title} / {other_artist} – {other_title}',
     'identity.ask.same_title':
-        f'Same title and length, but no artist to compare. '
-        f'Same recording? {_BOTH}',
-    'error.link_not_found': 'That question no longer exists.',
-    'error.already_linked': 'This track is already linked to another one.',
+        'Same title and length, but no artist to compare. Same recording? '
+        '{artist} – {title} / {other_artist} – {other_title}',
+    'error.link_not_found':
+        'That question no longer exists.',
+    'error.already_linked':
+        'This track is already linked to another one.',
 }
 
 Item = namedtuple('Item', 'id raw_path path artist title length_ms claimed')
