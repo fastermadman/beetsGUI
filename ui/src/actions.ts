@@ -8,6 +8,8 @@ import { go, ROUTES, where } from './router'
 import { t } from './texts'
 
 export const finding = signal(false)
+// A shortcut can change the place under Find; it closes rather than stay on top.
+where.subscribe(() => (finding.value = false))
 
 export interface Action {
   id: string

@@ -99,8 +99,11 @@ def main():
             page.keyboard.press('Escape')
             shows('Export')
             page.wait_for_selector('.find', state='detached')
+            page.keyboard.press('Control+k')
+            page.wait_for_selector('.find input:focus')
             page.keyboard.press('Control+,')
             shows('Preferences')
+            page.wait_for_selector('.find', state='detached')
 
             # A view that stays alive is the same element when you come back.
             page.click('.sidebar >> text=Library')
