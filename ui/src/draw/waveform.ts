@@ -37,10 +37,10 @@ const LAYERS = [
 ]
 
 /** The loudest column behind each of `width` points, so no beat is lost between two pixels. */
-function loudest(wave: Waveform, band: number, width: number): number[] {
+function loudest(wave: Waveform, band: number, width: number, first: number, count: number): number[] {
   return Array.from({ length: width }, (_, i) => {
-    const from = Math.floor((i * wave.columns) / width)
-    const to = Math.max(from + 1, Math.floor(((i + 1) * wave.columns) / width))
+    const from = first + Math.floor((i * count) / width)
+    const to = Math.max(from + 1, first + Math.floor(((i + 1) * count) / width))
     let level = 0
     for (let c = from; c < to; c++) level = Math.max(level, wave.data[c * 4 + band] ?? 0)
     return level / 255
@@ -67,8 +67,18 @@ export function drawWaveform(canvas: HTMLCanvasElement, wave: Waveform | null): 
     context.stroke()
     return
   }
+  paintLayers(context, tokens, wave, width, height, ratio)
+}
+
+/** The three layers of `count` columns from `first`, over `width` by `height` device pixels. */
+export function paintLayers(
+  context: CanvasRenderingContext2D, tokens: CSSStyleDeclaration, wave: Waveform,
+  width: number, height: number, ratio: number, first = 0, count = wave.columns,
+): void {
+  const middle = height / 2
   for (const layer of LAYERS) {
-    const half = loudest(wave, layer.band, width).map((level) => Math.max(ratio / 2, level * layer.share * middle))
+    const half = loudest(wave, layer.band, width, first, count)
+      .map((level) => Math.max(ratio / 2, level * layer.share * middle))
     context.fillStyle = tokens.getPropertyValue(layer.colour)
     context.beginPath()
     half.forEach((h, x) => context.lineTo(x + 0.5, middle - h))

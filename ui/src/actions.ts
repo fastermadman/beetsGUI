@@ -46,6 +46,7 @@ export const actions = (): Action[] => [
     id: r.path, label: t(r.title), found: true, run: () => go(r.path),
   })),
   { id: 'prefs', label: t('place.prefs'), key: 'mod+,', found: true, run: () => go('/prefs') },
+  { id: 'drawing', label: t('drawing.title'), found: true, run: () => go('/drawing') },
   { id: 'old', label: t('place.old'), found: true, run: () => location.assign('/old') },
 ]
 

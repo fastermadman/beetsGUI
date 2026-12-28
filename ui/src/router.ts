@@ -28,6 +28,7 @@ export const ROUTES: Route[] = [
   { path: '/set/:id/timeline', title: 'place.timeline' },
   { path: '/set/:id/play', title: 'place.play' },
   { path: '/parts', title: 'parts.title' },
+  { path: '/drawing', title: 'drawing.title' },
 ]
 
 const HOME = '/add' // first launch (approved 2026-11-17)
@@ -66,7 +67,7 @@ export const kept = signal<string[]>(where.value.route?.keep ? [where.value.path
 export const inSet = computed(() => where.value.id !== undefined)
 
 function remember(at: Where) {
-  if (at.route && at.path !== '/parts') localStorage.setItem(LAST, at.path)
+  if (at.route && at.path !== '/parts' && at.path !== '/drawing') localStorage.setItem(LAST, at.path)
 }
 
 remember(where.value)

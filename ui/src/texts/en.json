@@ -102,5 +102,14 @@
   "action.pageup": "A page up",
   "action.pagedown": "A page down",
   "action.first": "First row",
-  "action.last": "Last row"
+  "action.last": "Last row",
+  "drawing.title": "Drawing test",
+  "drawing.start": "Start (5 minutes, with sound)",
+  "drawing.stop": "Stop",
+  "drawing.help": "Keep this window in front and the sound on. Do not scroll while it runs.",
+  "drawing.status": "{seconds} s · {frames} frames · late {late} % · worst {worst} ms · table redrawn {redraws} times · clock off by at most {clock} ms",
+  "drawing.pass": "Passed",
+  "drawing.fail": "Failed",
+  "drawing.hidden": "Not valid: the window was hidden. Start again.",
+  "drawing.stopped": "Stopped before the end. No verdict."
 }

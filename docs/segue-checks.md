@@ -43,6 +43,17 @@ should contain MP3, M4A and some tracks that change tempo.
 
 Results: `gear-check.txt`, and every message in `gear-log.jsonl`. Note which pads lit up.
 
+## Drawing (engine test 5, 5 minutes)
+
+In the app: ⌘K, type "drawing", press Enter, then Start. You hear two click tracks and see
+them move. Keep the window in front and do not scroll. The page gives the verdict: under 1 %
+of frames later than 20 ms, the table redrawn 0 times, and the picture's clock within 17 ms
+of the sound's.
+
+The page cannot measure the screen's or the speaker's own delay. For that, film a few seconds
+on a phone in slow motion (240 frames a second, with sound) and count the frames between a
+click reaching the black line and hearing it: 4 frames are 17 ms.
+
 ## Results
 
 | Check | Goal | Result |
@@ -53,6 +64,8 @@ Results: `gear-check.txt`, and every message in `gear-log.jsonl`. Note which pad
 | Every control arrives | yes | not run |
 | Pad to sound | under 15 ms | not run |
 | Cue on 3-4 | works | not run |
+| Late frames over 5 minutes | under 1 % | not run |
+| Picture to sound (slow motion) | within 17 ms | not run |
 
 ## What the numbers do not cover
 
