@@ -93,9 +93,9 @@ export function Library() {
           {all && (list.length === all.length ? t('library.count', { count: all.length }) : t('library.count_of', { shown: list.length, count: all.length }))}
         </span>
       </header>
-      {focusOpen.value && <Focus />}
       {queryProblem.value && <p class="strip" role="alert">{t('library.bad_query', { why: queryProblem.value })}</p>}
       {failed && <p class="strip" role="alert">{t('library.failed', { why: failed })}</p>}
+      {focusOpen.value && <Focus />}
       {one ? <RecordPage record={one} />
         : !all ? !failed && <p class="strip">{t('library.loading')}</p>
         : !all.length ? <div class="view"><h2>{t('library.empty')}</h2><a href="#/add">{t('place.add')}</a></div>
