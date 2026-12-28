@@ -4,6 +4,8 @@
   "energy.level": "Energy {level} of 5",
   "energy.none": "Energy not marked",
   "key.none": "set",
+  "waveform.shown": "Waveform",
+  "waveform.none": "No waveform yet",
   "parts.title": "Parts",
   "parts.light": "Light theme",
   "parts.longer": "Longer words",

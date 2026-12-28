@@ -138,3 +138,6 @@
 .wheel [aria-pressed='true'] path, .wheel [aria-pressed='true'] circle { stroke: var(--hand); stroke-width: 3; }
 .wheel .segment:focus-visible { outline: none; }
 .wheel .segment:focus-visible path, .wheel .segment:focus-visible circle { stroke: var(--hand); }
+
+.wave { display: block; flex-basis: 100%; min-width: 0; width: 100%; height: var(--height-wave); }
+.wave.large { height: var(--height-wave-large); }

@@ -26,6 +26,11 @@
   --sound-4: oklch(0.72 0.115 236);
   --sound-5: oklch(0.7 0.125 292);
 
+  /* The three layers of a waveform, from the ramp */
+  --wave-low: var(--sound-1);
+  --wave-mid: oklch(0.782 0.123 114);
+  --wave-high: oklch(0.718 0.115 238);
+
   /* Camelot key colours, one hue per number, A stronger and B paler. Same in both themes. */
   --key-1a: oklch(0.76 0.125 175);
   --key-1b: oklch(0.86 0.09 175);
@@ -94,6 +99,8 @@
   --col-file: 72px;
   --width-pip: 5px;
   --height-pip: 12px;
+  --height-wave: 24px;
+  --height-wave-large: 72px;
   --gap-pip: 3px;
 
   --radius-small: 4px;
@@ -128,6 +135,8 @@
   --sound-3: oklch(0.6 0.115 146);
   --sound-4: oklch(0.56 0.12 240);
   --sound-5: oklch(0.52 0.15 292);
+  --wave-mid: oklch(0.636 0.125 114);
+  --wave-high: oklch(0.558 0.121 242);
 }
 
 @media (prefers-reduced-motion: reduce) {

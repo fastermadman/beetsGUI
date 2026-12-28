@@ -22,11 +22,15 @@ Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
 - Places are hash addresses in `ui/src/router.ts`; every action and key is in
   `ui/src/actions.ts`. `test_parts.py` checks the Parts
   page (contrast and overflow, both themes, longer words) on the built page.
-- Raw values live in `ui/src/tokens.css`, parts in `ui/src/parts/` (each one on
+- Raw values live in `ui/src/tokens.css`, canvas drawing in `ui/src/draw/`, parts in `ui/src/parts/` (each one on
   the Parts page), texts in `ui/src/texts/en.json`.
 - **After changing a Python `MESSAGES` list or a schema in `contracts/`, run
   `npm --prefix ui run gen`** and commit the result.
 - `test_contracts.py` also needs `jsonschema` (`pipx inject beets jsonschema`).
+
+**`engine/` is Rust.** `cargo test --manifest-path engine/Cargo.toml` (needs
+`ffmpeg`). `engine/peaks` reads one audio file and writes its waveform
+(`contracts/waveform.md`).
 
 `app.py` is the desktop shell: a pywebview (WKWebView,
 not Chromium — ALAC playback depends on that) window that runs
