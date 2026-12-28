@@ -1143,6 +1143,7 @@ def _run(job):
     """The import itself. jobs.start() owns the thread, the error handling
     and the final 'done' event."""
     lib = get_library()
+    _finish_half_placed(job)
     paths = [os.fsencode(p) for p in job.paths]
     label = job.paths[0] if len(job.paths) == 1 else f'{len(job.paths)} folders'
     job.emit('status', message=f'Importing {label} ({job.mode})')
@@ -1398,7 +1399,18 @@ def _roll_forward(job):
             'album': found[0].album or entry['vals']['album']})
 
 
+def _finish_half_placed(job):
+    """Every job that imports does this first. The one wake() starts is not
+    enough: an import or an answer can take the job slot before it does, and
+    would then meet the half-placed album and ask about it as a duplicate."""
+    try:
+        _roll_forward(job)
+    except Exception as e:      # that album stays listed as failed
+        job.emit('error', message=_error_text(e))
+
+
 def _run_resolve(job):
+    _finish_half_placed(job)
     store = parked.store()
     entry = store.get(job.entry_id)
     if not entry or entry['state'] not in parked.OPEN or not entry['answer']:

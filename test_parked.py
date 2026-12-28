@@ -728,7 +728,10 @@ def test_killed_and_restarted():
 def test_killed_while_placing_files():
     """One file is in the library folder, two are not, and the library may
     still point at the place the first one left."""
-    for handling in ('move', 'copy'):
+    # What runs first afterwards: the server's own start, or an import that
+    # gets the job slot before the server has looked (the second script alone).
+    for handling, first in (('move', 'server'), ('copy', 'server'),
+                            ('move', 'import'), ('copy', 'import')):
         with env() as e:
             make_album(e.src / 'a', 'A', 'Sure A', ['One', 'Two', 'Three'])
             e.stop()
@@ -746,11 +749,20 @@ def send(event, **k):
 plugins.send = send
 importsession.start(os.environ['SRC'], 'auto', handling=os.environ['HOW']).done.wait(60)
 '''
-            done = subprocess.run([os.sys.executable, '-c', code], cwd=HERE, env={
-                **os.environ, 'BEETSDIR': str(e.beetsdir), 'SRC': str(e.src), 'HOW': handling,
-                'BEETSGUI_SUPPORT_DIR': str(e.support)}, capture_output=True, text=True)
+            def script(code):
+                return subprocess.run([os.sys.executable, '-c', code], cwd=HERE, env={
+                    **os.environ, 'BEETSDIR': str(e.beetsdir), 'SRC': str(e.src),
+                    'HOW': handling, 'BEETSGUI_SUPPORT_DIR': str(e.support)},
+                    capture_output=True, text=True)
+            done = script(code)
             assert done.returncode == -signal.SIGKILL, done
             assert len(list(e.library.rglob('*.mp3'))) == 2
+            if first == 'import':
+                done = script("""
+import os, importsession, server
+importsession.start(os.environ['SRC'], 'auto', handling=os.environ['HOW']).done.wait(60)
+""")
+                assert done.returncode == 0, done
             e.start()
             for _ in range(100):
                 if not get('/parked')['failed']:
