@@ -1,0 +1,128 @@
+/*
+ * Every colour, size, space, corner and duration in Segue (docs/design/look.md).
+ * Nothing else may hold a raw value: npm run check:tokens.
+ * Colour means sound; key colours are the one exception.
+ */
+:root {
+  color-scheme: dark;
+  --bg: #171614;
+  --raise: #201e1c;
+  --line: #2a2825;
+  --line2: #45413b;
+  --plan: #7d776c;   /* the plan, unknown. Never text */
+  --dim: #a39d91;    /* second text */
+  --ink: #ece8e0;    /* text */
+  --hand: #ffffff;   /* what you decided, focus */
+  --inv: #f2eee6;    /* the one filled button per group */
+  --invink: #171614;
+  --lens: #ffffff09;
+  --lens2: #ffffff12;
+  --shadow: 0 12px 40px #0009;
+
+  /* Sound ramp, low to high */
+  --sound-1: oklch(0.655 0.185 31);
+  --sound-2: oklch(0.77 0.135 72);
+  --sound-3: oklch(0.79 0.115 142);
+  --sound-4: oklch(0.72 0.115 236);
+  --sound-5: oklch(0.7 0.125 292);
+
+  /* Camelot key colours, one hue per number, A stronger and B paler. Same in both themes. */
+  --key-1a: oklch(0.76 0.125 175);
+  --key-1b: oklch(0.86 0.09 175);
+  --key-2a: oklch(0.76 0.125 145);
+  --key-2b: oklch(0.86 0.09 145);
+  --key-3a: oklch(0.76 0.125 115);
+  --key-3b: oklch(0.86 0.09 115);
+  --key-4a: oklch(0.76 0.125 85);
+  --key-4b: oklch(0.86 0.09 85);
+  --key-5a: oklch(0.76 0.125 55);
+  --key-5b: oklch(0.86 0.09 55);
+  --key-6a: oklch(0.76 0.125 25);
+  --key-6b: oklch(0.86 0.09 25);
+  --key-7a: oklch(0.76 0.125 355);
+  --key-7b: oklch(0.86 0.09 355);
+  --key-8a: oklch(0.76 0.125 325);
+  --key-8b: oklch(0.86 0.09 325);
+  --key-9a: oklch(0.76 0.125 295);
+  --key-9b: oklch(0.86 0.09 295);
+  --key-10a: oklch(0.76 0.125 265);
+  --key-10b: oklch(0.86 0.09 265);
+  --key-11a: oklch(0.76 0.125 235);
+  --key-11b: oklch(0.86 0.09 235);
+  --key-12a: oklch(0.76 0.125 205);
+  --key-12b: oklch(0.86 0.09 205);
+  --on-key: #171614;
+
+  --font: 'Instrument Sans', 'Helvetica Neue', sans-serif;
+  --size-title: 26px;
+  --size-track: 20px;
+  --size-bar: 16px;
+  --size-group: 14px;
+  --size-body: 13px;
+  --size-small: 12px;
+  --size-drawing: 11px;
+  --size-play: 56px;
+  --weight-body: 450;
+  --weight-medium: 550;
+  --weight-strong: 600;
+  --leading: 1.35;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 28px;
+  --space-7: 40px;
+  --margin-side: 20px;
+  --height-bar: 52px;
+  --height-row: 36px;
+  --height-control: 32px;
+  --height-chip: 28px;
+  --height-keycap: 16px;
+  --width-key: 32px;
+  --width-side: 212px;
+  --width-side-narrow: 58px;
+  --width-find: 560px;
+  --height-find: 430px;
+  --width-pip: 5px;
+  --height-pip: 12px;
+  --gap-pip: 3px;
+
+  --radius-small: 4px;
+  --radius-control: 7px;
+  --radius-pop: 10px;
+  --radius-cover: 2px;
+  --stroke: 1px;
+  --stroke-focus: 2px;
+
+  --move-line: 460ms cubic-bezier(.2, .8, .2, 1);
+  --move: 160ms ease-out;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #eeebe4;
+  --raise: #f8f6f1;
+  --line: #dcd7cc;
+  --line2: #b9b2a4;
+  --plan: #8a8375;
+  --dim: #5f594e;
+  --ink: #24211d;
+  --hand: #000000;
+  --inv: #24211d;
+  --invink: #f7f5f0;
+  --lens: #0000000a;
+  --lens2: #ffffff80;
+  --shadow: 0 12px 34px #4a402a33;
+
+  --sound-1: oklch(0.57 0.19 31);
+  --sound-2: oklch(0.66 0.14 66);
+  --sound-3: oklch(0.6 0.115 146);
+  --sound-4: oklch(0.56 0.12 240);
+  --sound-5: oklch(0.52 0.15 292);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --move-line: 0ms; --move: 0ms; }
+}

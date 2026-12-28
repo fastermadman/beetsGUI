@@ -87,6 +87,17 @@ pipx inject beets pywebview
 The server still runs on its own, for a browser, `curl`, or the older
 Safari Web App setup:
 
+The new app (Segue) is being built beside today's page. To fetch, build and start both
+(needs Node: `brew install node`):
+
+```bash
+bash scripts/start.sh
+```
+
+The new app is at http://localhost:1612/ and today's page at
+http://localhost:1612/old ("Old tools" in the sidebar). Without a build, `/` shows
+today's page. To run without building:
+
 ```bash
 # If Flask is in beets' pipx environment:
 ~/.local/pipx/venvs/beets/bin/python server.py

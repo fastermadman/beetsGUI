@@ -28,6 +28,7 @@ import shutil
 import threading
 import uuid
 
+import confuse
 from beets import config, context, plugins, ui
 from beets import logging as beets_logging
 try:
@@ -42,6 +43,8 @@ from beets.importer import Action, ImportAbortError, ImportSession
 from beets.dbcore.query import PathQuery
 from beets.library import Item, ReadError
 from beets.util import MoveOperation, displayable_path, get_most_common_tags
+
+import beetspaths
 
 # Local-only fingerprint comparison (#90) — acoustid.compare_fingerprints()
 # never touches the network, unlike the AcoustID *lookup* the chroma
@@ -1070,8 +1073,14 @@ def get_library():
     global _lib
     with _lib_lock:
         if _lib is None:
+            # The paths come from a strict, fresh read: beets' global config
+            # tolerates a broken include and would open another library
+            # (#193). This raises instead, and matches what the list shows.
+            paths = {key: beetspaths.read_key(key)
+                     for key in ('library', 'directory')}
             plugins.load_plugins()
-            _lib = ui._open_library(config)
+            _lib = ui._open_library(confuse.RootView(
+                [confuse.ConfigSource.of(paths)]))
             _Hooks()
             plugins.send('library_opened', lib=_lib)
     context.set_music_dir(_lib.directory)

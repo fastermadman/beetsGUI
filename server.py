@@ -4,7 +4,7 @@ BeetsGUI Server — local Flask API
 Run: python3 server.py
 Stop: Ctrl+C
 
-Serves beetsgui.html on http://localhost:1612.
+Serves the new app on http://localhost:1612 and the old page on /old.
 """
 import functools
 import json
@@ -20,8 +20,8 @@ from pathlib import Path
 
 
 try:
-    from flask import (Flask, Response, request, send_file, send_from_directory,
-                       jsonify)
+    from flask import (Flask, Response, redirect, request, send_file,
+                       send_from_directory, jsonify)
 except ImportError:
     print("Flask not found.")
     print("Install: pip install flask   (or: pip3 install flask)")
@@ -29,6 +29,7 @@ except ImportError:
 
 try:
     import artwork
+    import beetspaths
     import configwriter
     import duplicates
     import fingerprint
@@ -68,6 +69,7 @@ PORT       = int(os.environ.get('BEETSGUI_PORT', 1612))
 OPEN_APP   = os.environ.get('BEETSGUI_NO_OPEN') != '1'
 SCRIPT_DIR = Path(__file__).parent.resolve()
 HTML_FILE  = 'beetsgui.html'
+NEXT_DIR   = SCRIPT_DIR / 'ui' / 'dist'
 
 # Name of the Safari Web App (File → Add to Dock)
 # Change this if you gave the app a different name
@@ -119,6 +121,14 @@ def _bad_query(e):
     Endpoints that catch UserError themselves still do; this catches the ones
     that don't, so an unbalanced quote is a 400 instead of a 500."""
     return jsonify({'ok': False, 'error': str(e)}), 400
+
+
+@app.errorhandler(beetspaths.ConfigError)
+def _bad_config(e):
+    """No library is better than the wrong one (#193). `code` and `values`
+    let the UI translate the message."""
+    return jsonify({'ok': False, 'error': str(e),
+                    'code': e.code, 'values': e.values}), 500
 
 
 # ── Helper functions ──────────────────────────────────────────────────────────
@@ -196,95 +206,32 @@ def list_volumes() -> list:
 
 @functools.lru_cache(maxsize=1)
 def _resolve_config_path() -> str:
-    """The real work behind get_config_path() — raises on any failure so
-    lru_cache never remembers a bad answer (see get_config_path() for why
-    that matters). Only a path this function actually returns is trusted
-    enough to cache for the process's lifetime.
-    """
-    r = subprocess.run(
-        [find_beet(), 'config', '--path'],
-        capture_output=True, text=True, timeout=5
-    )
-    # beets >= 2.13 can run one-time schema migrations as a side effect of
-    # ANY invocation against a library that hasn't been opened this way
-    # before (including a brand-new one — every fresh beetsGUI install hits
-    # this on its very first request) — and prints "Created database
-    # backup at: ..." lines to *stdout*, not stderr, ahead of the path.
-    # `.strip()` alone doesn't drop them; take the first line only, and
-    # verify it's a real file before trusting it (#12).
-    lines = r.stdout.splitlines()
-    path = lines[0].strip() if lines else ''
-    if r.returncode != 0 or not path or not os.path.isfile(path):
-        raise RuntimeError(
-            f'beet config --path did not return a usable path: '
-            f'rc={r.returncode} stdout={r.stdout!r} stderr={r.stderr!r}')
-    return path
-
-
-def get_config_path() -> str:
-    """Find the beets config file via 'beet config --path'.
-
-    The successful result is cached for the life of the process: this used
-    to shell out on every /library request (~700ms measured — `beet` is a
-    Python CLI wrapper that imports the whole beets package plus every
-    enabled plugin on each invocation), which dwarfed the actual query time
-    (~6ms) by two orders of magnitude. The config path doesn't move while
-    this server is running, same assumption `importsession.get_library()`
-    already makes about the Library object itself.
-
-    A *failed* resolution is deliberately never cached (see
-    _resolve_config_path()) — retried on every call instead, at the ~700ms
-    cost, until it succeeds. The alternative (this app's actual behavior
-    until #12 found it live) is worse: one noisy first call permanently
-    misdirects every /library-family read to ~/.config/beets — the user's
-    real library — for the rest of the server's life, with no error, just
-    quietly wrong or empty results.
-    """
-    try:
-        return _resolve_config_path()
-    except Exception:
-        return os.path.expanduser('~/.config/beets/config.yaml')
+    return beetspaths.config_file()
 
 
 @functools.lru_cache(maxsize=2)  # two keys read this way: library, directory
 def _resolve_config_key(key: str) -> str:
-    """A top-level `key: value` line from config.yaml — raises on failure,
-    same contract as _resolve_config_path() and for the same reason: this
-    reads *through* _resolve_config_path() directly, never through
-    get_config_path()'s swallowed fallback, so a config.yaml that hasn't
-    resolved correctly yet can't get misread as `~/.config/beets/config.yaml`
-    (which may well exist, parse fine, and contain a real — but wrong —
-    `library:`/`directory:` line of its own) and have *that* wrong answer
-    cached forever by this function's own lru_cache.
-    """
-    config_path = _resolve_config_path()
-    for line in Path(config_path).read_text().splitlines():
-        m = re.match(rf'^{key}:\s*(.+)$', line.strip())
-        if m:
-            return os.path.expanduser(m.group(1).strip().strip('\'"'))
-    raise ValueError(f'no {key}: key in {config_path}')
+    return beetspaths.read_key(key)
+
+
+def get_config_path() -> str:
+    """The beets config.yaml, which need not exist yet (see beetspaths)."""
+    return _resolve_config_path()
 
 
 def get_library_db_path() -> str:
-    """Find the beets library.db path from the 'library:' key in config.yaml.
+    """The library.db beets would open. Raises beetspaths.ConfigError.
 
-    Retried until _resolve_config_key() actually succeeds, same as
-    get_config_path() — see that docstring for why a failure must never be
-    cached here.
+    Never falls back to a guessed path. Only a successful answer is cached
+    (lru_cache does not remember exceptions), so a failure is retried on the
+    next request (#12).
     """
-    try:
-        return _resolve_config_key('library')
-    except Exception:
-        return os.path.expanduser('~/.config/beets/library.db')
+    return _resolve_config_key('library')
 
 
 def get_library_directory() -> str:
-    """The beets `directory:` key from config.yaml — same parse as
-    get_library_db_path(), same cache lifetime assumption."""
-    try:
-        return _resolve_config_key('directory')
-    except Exception:
-        return os.path.expanduser('~/Music')
+    """beets' `directory:`, with the same rules as get_library_db_path()."""
+    return _resolve_config_key('directory')
 
 
 def resolve_item_path(raw) -> str:
@@ -1237,6 +1184,20 @@ def export_playlists():
 
 @app.route('/')
 def index():
+    """The new app, built from ui/ by scripts/start.sh. Until it is built,
+    today's page answers, so a checkout without Node still works."""
+    if not (NEXT_DIR / 'index.html').is_file():
+        return redirect('/old')
+    return send_from_directory(str(NEXT_DIR), 'index.html')
+
+
+@app.route('/app/<path:filename>')
+def app_files(filename):
+    return send_from_directory(str(NEXT_DIR / 'app'), filename)
+
+
+@app.route('/old')
+def old_tools():
     return send_from_directory(str(SCRIPT_DIR), HTML_FILE)
 
 
@@ -1250,38 +1211,25 @@ def status():
     """Server status, beet path, mounted volumes and the active config's
     resolved paths. Polled by the test suite for server readiness, and by
     the Preferences tab to show which library/config is actually active."""
+    paths = {'config_path': None, 'directory': None, 'library_db': None}
+    error = None
+    try:
+        paths['config_path'] = get_config_path()
+        paths['directory'] = get_library_directory()
+        paths['library_db'] = get_library_db_path()
+    except beetspaths.ConfigError as e:
+        error = {'error': str(e), 'code': e.code, 'values': e.values}
     return jsonify({
-        'ok':          True,
-        'beet':        find_beet(),
-        'volumes':     list_volumes(),
-        'port':        PORT,
-        'config_path': get_config_path(),
-        'directory':   get_library_directory(),
-        'library_db':  get_library_db_path(),
+        'ok':           True,
+        'beet':         find_beet(),
+        'volumes':      list_volumes(),
+        'port':         PORT,
+        'config_error': error,
+        **paths,
     })
 
 
 _config_save_lock = threading.Lock()
-
-
-def _editable_config_path() -> str:
-    """The config file Preferences may write. Never get_config_path()'s
-    ~/.config/beets guess: if beets can't say where its config is, writing
-    somewhere likely is how the wrong file gets replaced."""
-    try:
-        return _resolve_config_path()
-    except Exception:
-        # A fresh install has no file yet. beets still names it, after any
-        # database migration messages.
-        r = subprocess.run([find_beet(), 'config', '--path'],
-                           capture_output=True, text=True, timeout=30)
-        for line in r.stdout.splitlines():
-            path = line.strip()
-            if (r.returncode == 0 and os.path.isabs(path)
-                    and os.path.basename(path) == 'config.yaml'):
-                return path
-        raise configwriter.ConfigError(
-            'beets did not say where its config file is')
 
 
 def _read_config(path):
@@ -1302,7 +1250,7 @@ def config_form():
     """The current config as Preferences should show it. Passwords and tokens
     are never included."""
     try:
-        path = _editable_config_path()
+        path = get_config_path()
         return jsonify({'ok': True, 'path': path,
                         **configwriter.form(_read_config(path), path)})
     except (ValueError, OSError, subprocess.SubprocessError) as e:
@@ -1326,7 +1274,7 @@ def config_save():
         return _config_error('reload the page and try again')
     try:
         with _config_save_lock:
-            path = _editable_config_path()
+            path = get_config_path()
             raw = _read_config(path)
             if body.get('revision') != configwriter.revision(raw):
                 return _config_error(

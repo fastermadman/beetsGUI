@@ -1,0 +1,105 @@
+import type { ComponentChildren } from 'preact'
+import { keyName, notation } from '../keys'
+import { longer, t } from '../texts'
+import { choose, theme } from '../theme'
+import { Button } from './Button'
+import { Chip } from './Chip'
+import { Energy } from './Energy'
+import { Find } from './Find'
+import { Icon } from './Icon'
+import { Keycap } from './Keycap'
+import { KeyLabel } from './KeyLabel'
+import { Message } from './Message'
+import { Popover } from './Popover'
+import { Sheet } from './Sheet'
+import { Sidebar, type Link } from './Sidebar'
+
+const KEYS = Array.from({ length: 12 }, (_, i) => [`${i + 1}A`, `${i + 1}B`]).flat()
+
+// data-part names the file in parts/, so test_parts.py can tell that none is missing.
+function Part({ name, children }: { name: string; children: ComponentChildren }) {
+  return (
+    <section data-part={name}>
+      <h2>{name}</h2>
+      <div class="row">{children}</div>
+    </section>
+  )
+}
+
+export function PartsPage() {
+  const nothing = () => {}
+  // Columns run 1 to 12 in whichever notation is shown.
+  const keys = [...KEYS].sort((a, b) => parseInt(keyName(a, notation.value), 10) - parseInt(keyName(b, notation.value), 10))
+  const links: Link[] = [
+    { href: '#/add', title: 'place.add', icon: 'add' },
+    { href: '#/library', title: 'place.library', icon: 'library', on: true },
+  ]
+  const foot: Link[] = [{ href: '#/prefs', title: 'place.prefs', icon: 'prefs', keycap: '⌘,' }]
+  const job = { text: t('job.running', { job: t('jobkind.import') }), detail: t('job.queued', { count: 2 }), href: '#/parts' }
+  return (
+    <div class="view">
+      <h1>{t('parts.title')}</h1>
+      <div class="row">
+        <Button on={theme.value === 'light'} onClick={() => choose(theme.value === 'light' ? 'dark' : 'light')}>
+          {t('parts.light')}
+        </Button>
+        <Button on={longer.value} onClick={() => (longer.value = !longer.value)}>{t('parts.longer')}</Button>
+        <Button on={notation.value === 'camelot'} onClick={() => (notation.value = notation.value === 'camelot' ? 'openkey' : 'camelot')}>
+          {t('parts.camelot')}
+        </Button>
+      </div>
+      <Part name="Button">
+        <Button kind="primary" keycap="↵">{t('parts.sample.primary')}</Button>
+        <Button>{t('parts.sample.plain')}</Button>
+        <Button on>{t('parts.sample.on')}</Button>
+        <Button kind="quiet">{t('parts.sample.quiet')}</Button>
+        <Button disabled>{t('parts.sample.disabled')}</Button>
+      </Part>
+      <Part name="Chip">
+        <Chip label={t('parts.sample.word')} onRemove={nothing} />
+      </Part>
+      <Part name="Keycap">
+        <Keycap name="⌘K" />
+        <Keycap name="E" />
+      </Part>
+      <Part name="Energy">
+        <Energy level={4} />
+        <Energy level={2} from="file" />
+        <Energy level={null} />
+      </Part>
+      <Part name="KeyLabel">
+        <KeyLabel code="8A" />
+        <KeyLabel code={null} />
+        {/* Relative keys share a number: minor (A) above its major (B). */}
+        <div class="pairs">
+          {keys.map((code) => <KeyLabel key={code} code={code} coloured />)}
+        </div>
+      </Part>
+      <Part name="Icon">
+        <Icon name="add" />
+        <Icon name="library" />
+      </Part>
+      <Part name="Sidebar">
+        <Sidebar links={links} foot={foot} job={job} onFind={nothing} />
+        <Sidebar narrow links={links} foot={foot} job={job} onFind={nothing} />
+      </Part>
+      <Part name="Find">
+        <Find items={[{ id: 'a', label: t('place.library'), run: nothing }, { id: 'b', label: t('place.prefs'), keycap: '⌘,', run: nothing }]} onClose={nothing} />
+      </Part>
+      <Part name="Message">
+        <Message text={t('parts.sample.message')} onUndo={nothing} />
+      </Part>
+      <Part name="Popover">
+        <Popover>
+          <p>{t('parts.sample.message')}</p>
+          <Button kind="quiet">{t('parts.sample.quiet')}</Button>
+        </Popover>
+      </Part>
+      <Part name="Sheet">
+        <Sheet title={t('parts.sample.plain')} actions={<><Button kind="primary">{t('parts.sample.primary')}</Button><Button>{t('parts.sample.quiet')}</Button></>}>
+          <p>{t('parts.sample.message')}</p>
+        </Sheet>
+      </Part>
+    </div>
+  )
+}

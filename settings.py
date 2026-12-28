@@ -15,7 +15,7 @@ change is a worse trade than the file read.
 import json
 import os
 
-from beets import config
+import beetspaths
 
 DEFAULTS = {
     'dedup_fingerprint_threshold': 0.95,
@@ -23,7 +23,7 @@ DEFAULTS = {
 
 
 def _path():
-    return os.path.join(os.path.dirname(config['library'].as_filename()),
+    return os.path.join(os.path.dirname(beetspaths.read_key('library')),
                         'beetsgui_settings.json')
 
 

@@ -1,0 +1,68 @@
+import { useEffect } from 'preact/hooks'
+import { actions, finding, keycap, listen } from './actions'
+import { job, jobName, watchJobs } from './job'
+import { said, undo } from './message'
+import { Find } from './parts/Find'
+import { Message } from './parts/Message'
+import { PartsPage } from './parts/PartsPage'
+import { Sidebar, type Link } from './parts/Sidebar'
+import { inSet, kept, match, ROUTES, where, type Where } from './router'
+import { t } from './texts'
+import { Placeholder } from './views/Placeholder'
+import { Prefs } from './views/Prefs'
+
+listen()
+
+const SIDE = ['/add', '/library', '/listen', '/health', '/history', '/export']
+
+function View({ at }: { at: Where }) {
+  if (at.route?.path === '/parts') return <PartsPage />
+  return <div class="view">{at.route?.path === '/prefs' ? <Prefs /> : <Placeholder at={at} />}</div>
+}
+
+function Shell() {
+  const at = where.value
+  const links: Link[] = ROUTES.filter((r) => SIDE.includes(r.path)).map((r) => ({
+    href: `#${r.path}`, title: r.title, icon: r.icon!, on: at.path === r.path,
+  }))
+  const foot: Link[] = [
+    { href: '/old', title: 'place.old', icon: 'tools' },
+    { href: '#/prefs', title: 'place.prefs', icon: 'prefs', keycap: keycap('mod+,'), on: at.path === '/prefs' },
+  ]
+  const running = job.value
+  const line = running && {
+    text: running.waiting ? t('job.waiting') : t('job.running', { job: jobName(running.kind) }),
+    detail: running.queued ? t('job.queued', { count: running.queued }) : undefined,
+    // Aborting and answering still happen on the old page.
+    href: '/old',
+  }
+  return (
+    <div class="shell">
+      <Sidebar narrow={inSet.value} links={links} foot={foot} job={line} onFind={() => (finding.value = true)} />
+      <main>
+        {kept.value.map((path) => (
+          <div key={path} data-kept={path} hidden={path !== at.path}><View at={match(path)} /></div>
+        ))}
+        {!at.route?.keep && <View key={at.path} at={at} />}
+      </main>
+    </div>
+  )
+}
+
+export function App() {
+  useEffect(watchJobs, [])
+  return (
+    <>
+      <Shell />
+      <div class="layer">
+        {said.value && <Message text={said.value.text} onUndo={said.value.undo && undo} />}
+        {finding.value && (
+          <Find
+            items={actions().filter((a) => a.found).map((a) => ({ id: a.id, label: a.label, keycap: a.key && keycap(a.key), run: a.run }))}
+            onClose={() => (finding.value = false)}
+          />
+        )}
+      </div>
+    </>
+  )
+}

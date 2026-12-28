@@ -5,11 +5,17 @@ on:
   push:
     branches: [master]
 
+# A new push to a PR cancels that PR's older run. Runs on master are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   # Instant (stdlib only): every test_*.py is wired into this workflow and the
   # design docs under docs/design/ have valid headers and links.
   guards:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Repo guards
@@ -17,6 +23,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -26,7 +33,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -37,13 +44,35 @@ jobs:
         # was removed upstream) — a red run here should mean "this PR broke
         # something," not "beets shipped a new release." See
         # .github/workflows/beets-canary.yml for the latter.
-        run: pip install beets==2.14.1 flask playwright pyacoustid pywebview
+        run: pip install beets==2.14.1 flask playwright pyacoustid pywebview jsonschema
 
       - name: Install Playwright's Chromium
         # --with-deps pulls the system libraries Chromium needs on a bare
         # runner (fonts, codecs, etc.) — without it, test_smoke.py fails
         # to launch the browser, not to find a bug.
         run: playwright install --with-deps chromium
+
+      # The checks in docs/building.md, for ui/ (#237).
+      - name: Install the page's packages
+        run: npm --prefix ui ci
+      - name: Check tokens
+        run: npm --prefix ui run check:tokens
+      - name: Check types
+        run: npm --prefix ui run check:types
+      - name: Check shared definitions
+        run: npm --prefix ui run check:shared
+      - name: Check texts
+        run: npm --prefix ui run check:texts
+      - name: Check actions and keys
+        run: npm --prefix ui run check:actions
+      - name: Build the page
+        run: npm --prefix ui run build
+      - name: Check the Parts page (test_parts.py)
+        run: python test_parts.py
+      - name: Check the new app's frame (test_frame.py)
+        run: python test_frame.py
+      - name: Run test_contracts.py
+        run: python test_contracts.py
 
       # Cheapest/most self-contained first; test_smoke.py (real browser,
       # real import, real server) last since it's the slowest by far.
