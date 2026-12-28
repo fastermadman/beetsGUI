@@ -4,14 +4,16 @@
 #   bash scripts/try.sh            everything on this branch
 #   bash scripts/try.sh 258        one pull request alone, in ../segue-one
 #   bash scripts/try.sh keep       keep the test library from last time
+#   bash scripts/try.sh web        in the browser instead of the Mac window
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 sb="$(dirname "$repo")/segue-test-library"
-pr= keep=
+pr= keep= web=
 for arg in "$@"; do
   case "$arg" in
     keep) keep=1 ;;
-    *[!0-9]*|'') echo "STOP: use a pull request number or keep" >&2; exit 1 ;;
+    web) web=web ;;
+    *[!0-9]*|'') echo "STOP: use a pull request number, keep or web" >&2; exit 1 ;;
     *) pr="$arg" ;;
   esac
 done
@@ -35,4 +37,4 @@ fi
 
 # A fresh library each time: an older build cannot read a newer build's data.
 if [ -z "$keep" ] && [ -f "$sb/.segue-test" ]; then rm -rf "$sb"; fi
-exec bash "$repo/scripts/test-library.sh"
+exec bash "$repo/scripts/test-library.sh" $web
