@@ -56,6 +56,9 @@ jobs:
       - name: Run the engine's tests
         run: cargo test --locked --manifest-path engine/Cargo.toml
 
+      - name: Build the waveform reader
+        run: cargo build --release --locked --manifest-path engine/Cargo.toml -p peaks
+
       # The checks in docs/building.md, for ui/ (#237).
       - name: Install the page's packages
         run: npm --prefix ui ci
@@ -93,6 +96,9 @@ jobs:
 
       - name: Run test_config_save.py
         run: python test_config_save.py
+
+      - name: Run test_analysis.py
+        run: python test_analysis.py
 
       - name: Run test_drive_missing.py
         run: python test_drive_missing.py
