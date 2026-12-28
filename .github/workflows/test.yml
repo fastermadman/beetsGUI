@@ -44,7 +44,7 @@ jobs:
         # was removed upstream) — a red run here should mean "this PR broke
         # something," not "beets shipped a new release." See
         # .github/workflows/beets-canary.yml for the latter.
-        run: pip install beets==2.14.1 flask playwright pyacoustid jsonschema
+        run: pip install beets==2.14.1 flask playwright pyacoustid pywebview jsonschema
 
       - name: Install Playwright's Chromium
         # --with-deps pulls the system libraries Chromium needs on a bare
@@ -91,6 +91,9 @@ jobs:
 
       - name: Run test_config_save.py
         run: python test_config_save.py
+
+      - name: Run test_drive_missing.py
+        run: python test_drive_missing.py
 
       - name: Run test_checks.py
         run: python test_checks.py
@@ -142,6 +145,9 @@ jobs:
 
       - name: Run test_usb_mirror.py
         run: python test_usb_mirror.py
+
+      - name: Run test_desktop.py
+        run: python test_desktop.py
 
       # Fetches and builds three stretchers from GitHub at fixed commits (#209).
       - name: Run test_keylock.py

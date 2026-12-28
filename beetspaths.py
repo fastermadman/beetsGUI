@@ -13,9 +13,13 @@ import os
 import confuse
 from beets import IncludeLazyConfig
 
+VOLUMES = '/Volumes'   # where macOS mounts external drives
+
 MESSAGES = {
     'config.unreadable': 'Could not read the beets configuration, so no '
                          'library was opened. Check {path}. Details: {detail}',
+    'library.unavailable': "Your music drive isn't connected. Could not find "
+                           '{path}',
 }
 
 
@@ -24,6 +28,35 @@ class ConfigError(Exception):
         self.code = code
         self.values = {'path': path, 'detail': str(detail)}
         super().__init__(MESSAGES[code].format(**self.values))
+
+
+class LibraryUnavailable(Exception):
+    """The library is configured, but not there right now (#181)."""
+    code = 'library.unavailable'
+
+    def __init__(self, path):
+        self.values = {'path': path}
+        super().__init__(MESSAGES[self.code].format(**self.values))
+
+
+def check_available(library: str, directory: str) -> None:
+    """Raise LibraryUnavailable if the drive holding the library is missing.
+
+    Checked on every use, never cached. Call it before beets opens the
+    library: with the database's folder missing, beets asks "Create it
+    (Y/n)?" on stdin and waits.
+
+    Of the music folder only its drive is checked. The folder itself may
+    well not exist: a new library has none yet, and one whose files were
+    imported in place never gets one.
+    """
+    parent = os.path.dirname(library)
+    if parent and not os.path.isdir(parent):
+        raise LibraryUnavailable(parent)
+    parts = os.path.relpath(directory, VOLUMES).split(os.sep)
+    if parts[0] not in ('.', '..') and \
+            not os.path.isdir(os.path.join(VOLUMES, parts[0])):
+        raise LibraryUnavailable(directory)
 
 
 class _StrictConfig(IncludeLazyConfig):

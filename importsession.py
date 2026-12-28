@@ -1078,11 +1078,15 @@ def get_library():
             # (#193). This raises instead, and matches what the list shows.
             paths = {key: beetspaths.read_key(key)
                      for key in ('library', 'directory')}
+            beetspaths.check_available(**paths)
             plugins.load_plugins()
             _lib = ui._open_library(confuse.RootView(
                 [confuse.ConfigSource.of(paths)]))
             _Hooks()
             plugins.send('library_opened', lib=_lib)
+    # Every time: the drive can be unplugged after the library was opened.
+    beetspaths.check_available(os.fsdecode(_lib.path),
+                               os.fsdecode(_lib.directory))
     context.set_music_dir(_lib.directory)
     return _lib
 
