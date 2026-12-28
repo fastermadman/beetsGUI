@@ -10,7 +10,7 @@ import { formatDuration, t } from '../texts'
 export const columns = (): TableColumn<Track, Column>[] => [
   {
     id: 'title', title: t('library.title_col'),
-    cell: (r) => <span class="titled"><Cover key={r.album_id ?? r.id} albumId={r.album_id} title={r.album || r.title} size={200} />{r.title}</span>,
+    cell: (r) => <span class="titled"><Cover key={r.album_id ?? r.id} albumId={r.album_id} title={r.album || r.title} size={200} /><span class="name">{r.title}</span></span>,
   },
   { id: 'artist', title: t('library.artist_col'), cell: (r) => r.artist },
   { id: 'album', title: t('library.record_col'), cell: (r) => r.album },

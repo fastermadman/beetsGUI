@@ -95,7 +95,7 @@ def main():
                 't => document.querySelector(".library .count")?.textContent === t',
                 arg=text, timeout=10000)
             rows = lambda: page.locator('.library .table-row').count()
-            current = lambda: page.locator('.table-row.current .col-title').inner_text()
+            current = lambda: page.locator('.table-row.current .col-title .name').inner_text()
 
             page.goto(f'{BASE}/#/add')
             page.wait_for_selector('.sidebar')

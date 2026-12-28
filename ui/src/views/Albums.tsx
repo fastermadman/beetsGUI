@@ -1,4 +1,3 @@
-import { keyColours } from '../keys'
 import { current } from '../library'
 import { Button } from '../parts/Button'
 import { Cover } from '../parts/Cover'
