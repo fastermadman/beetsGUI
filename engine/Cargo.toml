@@ -1,5 +1,5 @@
 [workspace]
-members = ["peaks"]
+members = ["peaks", "keytempo"]
 resolver = "3"
 
 # The decoder is slow unoptimized, and the tests run it.
