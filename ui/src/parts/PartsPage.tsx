@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact'
+import type { Waveform as WaveformData } from '../draw/waveform'
 import { CAMELOT as KEYS, keyName, notation } from '../keys'
 import { longer, t } from '../texts'
 import { choose, theme } from '../theme'
@@ -17,6 +18,23 @@ import { Sheet } from './Sheet'
 import { Sidebar, type Link } from './Sidebar'
 import { Table } from './Table'
 import { Wheel } from './Wheel'
+import { Waveform } from './Waveform'
+
+// A made-up track: a kick on every beat, hats between, and a break in the middle.
+const SAMPLE: WaveformData = {
+  sampleRate: 44100,
+  frames: 44100 * 8,
+  mp3Case: 0,
+  columns: 1000,
+  data: new Uint8Array(Array.from({ length: 1000 }, (_, i) => {
+    const beat = (i % 25) / 25
+    const quiet = i > 450 && i < 600
+    const low = quiet ? 20 : 230 * (1 - beat) ** 2 + 20
+    const mid = 90 + 50 * Math.sin(i / 37)
+    const high = beat > 0.45 && beat < 0.65 ? 190 : 50
+    return [low, mid, high, Math.max(low, mid, high)]
+  }).flat()),
+}
 
 // data-part names the file in parts/, so test_parts.py can tell that none is missing.
 function Part({ name, children }: { name: string; children: ComponentChildren }) {
@@ -68,6 +86,11 @@ export function PartsPage() {
         <Energy level={4} />
         <Energy level={2} from="file" />
         <Energy level={null} />
+      </Part>
+      <Part name="Waveform">
+        <Waveform wave={SAMPLE} size="large" />
+        <Waveform wave={SAMPLE} />
+        <Waveform wave={null} />
       </Part>
       <Part name="KeyLabel">
         <KeyLabel code="8A" />
