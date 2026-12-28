@@ -688,6 +688,9 @@ def test_killed_and_restarted():
                 break
         e.kill()
         e.start()
+        # The server settles what the killed run left behind when it first
+        # opens its store, which may be after /status answers. So ask first.
+        waiting()
         run = sqlite3.connect(e.support / 'imports.db').execute(
             'SELECT id, status FROM runs').fetchall()
         assert len(run) == 1 and run[0][1] == 'interrupted', run
