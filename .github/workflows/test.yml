@@ -5,11 +5,17 @@ on:
   push:
     branches: [master]
 
+# A new push to a PR cancels that PR's older run. Runs on master are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   # Instant (stdlib only): every test_*.py is wired into this workflow and the
   # design docs under docs/design/ have valid headers and links.
   guards:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Repo guards
@@ -17,6 +23,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -60,10 +67,14 @@ jobs:
         run: npm --prefix ui run check:shared
       - name: Check texts
         run: npm --prefix ui run check:texts
+      - name: Check actions and keys
+        run: npm --prefix ui run check:actions
       - name: Build the page
         run: npm --prefix ui run build
       - name: Check the Parts page (test_parts.py)
         run: python test_parts.py
+      - name: Check the new app's frame (test_frame.py)
+        run: python test_frame.py
       - name: Run test_contracts.py
         run: python test_contracts.py
 

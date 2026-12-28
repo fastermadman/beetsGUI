@@ -89,6 +89,8 @@
   .job-queue-badge { align-self:center; margin-left:auto; font-size:11px; color:var(--text3); border:1px solid var(--border); border-radius:999px; padding:0.15rem 0.6rem; }
   .prefs-btn { align-self:center; background:none; border:none; color:var(--text3); cursor:pointer; font-size:15px; margin-left:auto; padding:0.2rem 0.3rem; transition:color 0.1s,transform 160ms var(--ease-out); }
   .prefs-btn:active { transform:scale(0.97); }
+  .back-link { font-size:12px; text-decoration:none; }
+  .back-link + .prefs-btn { margin-left:0; }
   .job-queue-panel { padding:0.4rem 1.25rem; border-top:1px solid var(--border); font-size:11px; color:var(--text3); flex-shrink:0; max-height:45vh; overflow-y:auto; }
   .job-queue-row { display:flex; align-items:center; gap:0.4rem; padding:0.15rem 0; }
   .job-queue-row .kind { flex:1; }
@@ -354,6 +356,7 @@
     <span class="app-title" id="app-title"><span class="shadow" aria-hidden="true">BeetsGUI</span><span class="face">BeetsGUI</span></span>
     <span class="app-sub">beets music library assistant</span>
     <span class="job-queue-badge" id="job-queue-badge" style="display:none"></span>
+    <a class="prefs-btn back-link" href="/">← Segue</a>
     <button class="prefs-btn" onclick="openPrefs()" title="Preferences (⌘,)">⚙</button>
   </div>
 

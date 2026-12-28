@@ -57,5 +57,55 @@
 
 .pairs { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; justify-content: start; gap: var(--space-1) var(--space-2); flex-basis: 100%; }
 
+.icon { width: var(--size-bar); height: var(--size-bar); flex: none; }
+
+.sidebar {
+  width: var(--width-side);
+  min-height: 0;
+  padding: var(--space-3) var(--space-2) 0;
+  display: flex;
+  flex-direction: column;
+  border-right: var(--stroke) solid var(--line);
+  background: var(--bg);
+}
+.sidebar a { display: flex; align-items: center; gap: var(--space-2); min-height: var(--height-control); padding: 0 var(--space-2); border-radius: var(--radius-control); color: var(--dim); text-decoration: none; }
+.sidebar a:hover { color: var(--ink); }
+.sidebar a.on { background: var(--raise); color: var(--ink); }
+.sidebar .label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sidebar .brand { font-size: var(--size-bar); font-weight: var(--weight-strong); color: var(--ink); }
+.find-button { min-height: var(--height-control); margin-bottom: var(--space-2); padding: 0 var(--space-2); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font: inherit; text-align: left; color: var(--dim); background: none; border: var(--stroke) solid var(--line2); border-radius: var(--radius-control); cursor: pointer; }
+.sidebar .places { flex: 1; min-height: 0; overflow: auto; }
+.sidebar h4 { margin: var(--space-4) var(--space-2) var(--space-1); font-size: var(--size-small); font-weight: var(--weight-medium); color: var(--dim); }
+.sidebar .empty { margin: 0 var(--space-2); font-size: var(--size-small); }
+.sidebar .foot { padding: var(--space-2) 0; border-top: var(--stroke) solid var(--line); }
+.sidebar .job { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; margin: 0 calc(-1 * var(--space-2)); padding: var(--space-2) var(--space-4); color: var(--ink); border-radius: 0; border-top: var(--stroke-focus) solid var(--ink); }
+.sidebar .job small { color: var(--dim); font-size: var(--size-small); }
+.sidebar.narrow { width: var(--width-side-narrow); }
+.sidebar.narrow :is(.label, h4, .empty, .keycap, .find-button) { display: none; }
+.sidebar.narrow a { justify-content: center; }
+.sidebar.narrow .job { min-height: var(--height-control); }
+
+.find { display: flex; justify-content: center; align-items: flex-start; }
+.find-box { width: var(--width-find); max-width: 100%; background: var(--raise); border: var(--stroke) solid var(--line2); border-radius: var(--radius-pop); box-shadow: var(--shadow); overflow: hidden; }
+.find input { width: 100%; height: var(--height-bar); padding: 0 var(--space-4); font: inherit; font-size: var(--size-bar); color: var(--ink); background: none; border: 0; border-bottom: var(--stroke) solid var(--line2); outline: none; }
+.find input:focus-visible { border-color: var(--hand); outline: none; }
+.find input::placeholder { color: var(--dim); }
+.find ul { margin: 0; padding: var(--space-2); list-style: none; max-height: var(--height-find); overflow: auto; }
+.find li button { width: 100%; min-height: var(--height-row); padding: 0 var(--space-3); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font: inherit; text-align: left; color: var(--ink); background: none; border: 0; border-radius: var(--radius-control); cursor: pointer; }
+.find li button:is(.on, :hover) { background: var(--line); }
+.find li.none { padding: var(--space-3); color: var(--dim); }
+
+.message { width: fit-content; max-width: 100%; min-height: var(--height-bar); padding: var(--space-2) var(--space-4); display: flex; align-items: center; gap: var(--space-4); background: var(--inv); color: var(--invink); border-radius: var(--radius-pop); box-shadow: var(--shadow); }
+.message button { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; font: inherit; font-weight: var(--weight-strong); color: inherit; background: none; border: 0; cursor: pointer; }
+.message .keycap { color: inherit; border-color: currentColor; }
+
+.popover { width: fit-content; max-width: 100%; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); background: var(--raise); border: var(--stroke) solid var(--line2); border-radius: var(--radius-pop); box-shadow: var(--shadow); }
+.sheet { width: 100%; padding: var(--space-4) var(--margin-side); display: flex; flex-direction: column; gap: var(--space-3); background: var(--raise); border-top: var(--stroke) solid var(--line2); box-shadow: var(--shadow); }
+
+/* Where the floating parts sit in the app. On the Parts page they lie in the flow. */
+.layer > .find { position: fixed; inset: 0; z-index: 3; padding: var(--height-bar) var(--margin-side); background: var(--lens); }
+.layer > .message { position: fixed; z-index: 4; left: 50%; top: var(--space-4); transform: translateX(-50%); animation: rise var(--move); }
+.layer > .sheet { position: fixed; z-index: 2; left: var(--width-side); right: 0; bottom: 0; width: auto; animation: rise var(--move); }
+@keyframes rise { from { opacity: 0; } }
 .wave { display: block; flex-basis: 100%; min-width: 0; width: 100%; height: var(--height-wave); }
 .wave.large { height: var(--height-wave-large); }

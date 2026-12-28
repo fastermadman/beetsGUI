@@ -11,12 +11,15 @@ Local web app for [beets](https://beets.io) as a Safari Web App on macOS.
 step, no npm).
 
 **The new app in `ui/` does have a build step** (Preact, signals, strict
-TypeScript, Vite; #237). It is served at `/next/` from `ui/dist`, which is not
-committed. `beetsgui.html` still has none. Start both with `scripts/start.sh`.
+TypeScript, Vite; #237). It is served at `/` from `ui/dist`, which is not
+committed; `beetsgui.html` is at `/old`. `beetsgui.html` still has none. Start both with `scripts/start.sh`.
 Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
 
-- `npm --prefix ui run check`: tokens, types, shared definitions, texts. Each
-  fails with one line that says what to do. `test_parts.py` checks the Parts
+- `npm --prefix ui run check`: tokens, types, shared definitions, texts, actions.
+  Each fails with one line that says what to do. `test_frame.py` drives the new
+  app's frame: places, keys, job line.
+- Places are hash addresses in `ui/src/router.ts`; every action and key is in
+  `ui/src/actions.ts`. `test_parts.py` checks the Parts
   page (contrast and overflow, both themes, longer words) on the built page.
 - Raw values live in `ui/src/tokens.css`, canvas drawing in `ui/src/draw/`, parts in `ui/src/parts/` (each one on
   the Parts page), texts in `ui/src/texts/en.json`.

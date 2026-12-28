@@ -86,6 +86,10 @@
   --height-chip: 28px;
   --height-keycap: 16px;
   --width-key: 32px;
+  --width-side: 212px;
+  --width-side-narrow: 58px;
+  --width-find: 560px;
+  --height-find: 430px;
   --width-pip: 5px;
   --height-pip: 12px;
   --height-wave: 24px;

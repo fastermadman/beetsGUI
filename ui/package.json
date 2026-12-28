@@ -13,10 +13,12 @@
     "check:types": "tsc --noEmit",
     "check:shared": "node checks/generate.mjs --check && node checks/waveform.mjs",
     "check:texts": "node checks/texts.mjs",
-    "check": "npm run check:tokens && npm run check:types && npm run check:shared && npm run check:texts"
+    "check:actions": "node checks/actions.mjs",
+    "check": "npm run check:tokens && npm run check:types && npm run check:shared && npm run check:texts && npm run check:actions"
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",
+    "lucide-preact": "^1.96.0",
     "preact": "^11.3.0"
   },
   "devDependencies": {

@@ -21,5 +21,5 @@ npm --prefix ui run build
 
 python="$HOME/.local/pipx/venvs/beets/bin/python"
 [ -x "$python" ] || python=python3
-echo "New app: http://localhost:$port/next/"
+echo "Segue: http://localhost:$port/"
 exec "$python" server.py
