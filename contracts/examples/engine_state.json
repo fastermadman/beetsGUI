@@ -1,0 +1,10 @@
+{
+  "decks": [
+    { "path": "/music/one.flac", "loading": false, "failed": null, "length": 372.5, "at": 61.25, "playing": true, "tempo": 1.04, "bpm": 124.37, "loop_from": 60.0, "loop_to": 61.93, "loop_beats": 4.0, "cue": 0.12 },
+    { "path": null, "loading": false, "failed": null, "length": 0.0, "at": 0.0, "playing": false, "tempo": 1.0, "bpm": null, "loop_from": null, "loop_to": null, "loop_beats": 4.0, "cue": 0.0 }
+  ],
+  "sound": { "device": "MacBook Air Speakers", "rate": 44100, "buffer": 256, "seconds": 61.5, "slowest": 0.31, "slow": 0, "dropouts": 0, "ready": 12, "ready_slowest": 1.4, "ready_slow": 0, "late": 0, "missing": 0 },
+  "key_lock": true,
+  "snap": false,
+  "through": true
+}

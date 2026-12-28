@@ -81,6 +81,11 @@ if [ ! -f "$sb/.ready2" ]; then
 fi
 
 (cd "$repo" && npm --prefix ui ci --no-audit --no-fund && npm --prefix ui run build)
+if command -v cargo >/dev/null; then
+  cargo build --release --locked --manifest-path "$repo/engine/Cargo.toml" -p decks
+else
+  echo "No sound engine for the Two decks page: run brew install rust"
+fi
 cd "$repo"
 if [ "${1:-}" = web ]; then
   echo "Open $url/#/library   Stop with Ctrl+C."

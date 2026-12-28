@@ -1,6 +1,8 @@
 // Every action and its key, in one list. A screen never listens for keys itself.
 // `npm run check:actions` fails when two actions share a key.
 import { signal } from '@preact/signals'
+import * as deck from './engine'
+import { onDecks } from './engine'
 import { closeFocus, current, focusOpen, focusSearch, move, onLibrary } from './library'
 import { undo } from './message'
 import { play, toggle } from './player'
@@ -53,6 +55,21 @@ export const actions = (): Action[] => [
   })),
   { id: 'prefs', label: t('place.prefs'), key: 'mod+,', found: true, run: () => go('/prefs') },
   { id: 'drawing', label: t('drawing.title'), found: true, run: () => go('/drawing') },
+  { id: 'decks', label: t('decks.title'), found: true, run: () => go('/decks') },
+  { id: 'play_a', label: t('decks.play'), key: 'q', run: () => onDecks(() => deck.play(0)) },
+  { id: 'cue_a', label: t('decks.cue'), key: 'w', run: () => onDecks(() => deck.cue(0)) },
+  { id: 'loop_a', label: t('decks.loop_key'), key: 'e', run: () => onDecks(() => deck.loop(0)) },
+  { id: 'back_a', label: t('decks.jump_back'), key: 'a', run: () => onDecks(() => deck.jump(0, -1)) },
+  { id: 'on_a', label: t('decks.jump_on'), key: 's', run: () => onDecks(() => deck.jump(0, 1)) },
+  { id: 'slower_a', label: t('decks.nudge_back'), key: 'z', run: () => onDecks(() => deck.nudge(0, -1)) },
+  { id: 'faster_a', label: t('decks.nudge_on'), key: 'x', run: () => onDecks(() => deck.nudge(0, 1)) },
+  { id: 'play_b', label: t('decks.play'), key: 'u', run: () => onDecks(() => deck.play(1)) },
+  { id: 'cue_b', label: t('decks.cue'), key: 'i', run: () => onDecks(() => deck.cue(1)) },
+  { id: 'loop_b', label: t('decks.loop_key'), key: 'o', run: () => onDecks(() => deck.loop(1)) },
+  { id: 'back_b', label: t('decks.jump_back'), key: 'j', run: () => onDecks(() => deck.jump(1, -1)) },
+  { id: 'on_b', label: t('decks.jump_on'), key: 'k', run: () => onDecks(() => deck.jump(1, 1)) },
+  { id: 'slower_b', label: t('decks.nudge_back'), key: 'n', run: () => onDecks(() => deck.nudge(1, -1)) },
+  { id: 'faster_b', label: t('decks.nudge_on'), key: 'm', run: () => onDecks(() => deck.nudge(1, 1)) },
   { id: 'old', label: t('place.old'), found: true, run: () => location.assign('/old') },
 ]
 

@@ -19,6 +19,13 @@ command -v npm >/dev/null || { echo "Node is missing. Install it with: brew inst
 npm --prefix ui ci --no-audit --no-fund
 npm --prefix ui run build
 
+# The sound engine for the Two decks page. Without it the rest of the app works.
+if command -v cargo >/dev/null; then
+  cargo build --release --locked --manifest-path engine/Cargo.toml -p decks
+else
+  echo "No sound engine: Rust is missing. Install it with: brew install rust"
+fi
+
 python="$HOME/.local/pipx/venvs/beets/bin/python"
 [ -x "$python" ] || python=python3
 echo "Segue: http://localhost:$port/"

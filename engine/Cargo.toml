@@ -1,7 +1,11 @@
 [workspace]
-members = ["peaks"]
+members = ["decks", "peaks", "stretch"]
 resolver = "3"
 
 # The decoder is slow unoptimized, and the tests run it.
+# Sound is worked on sample by sample, so our own tests need it too.
+[profile.dev]
+opt-level = 1
+
 [profile.dev.package."*"]
 opt-level = 2

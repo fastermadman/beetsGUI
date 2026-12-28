@@ -6,8 +6,15 @@ const TILE = 512 // points
 const SPEED = 100 // points for one second of sound
 const COLUMNS = 150 // a second, as in contracts/waveform.md
 
+/** Seconds into the sound, drawn over it. */
+export interface Marks {
+  loop_from: number | null
+  loop_to: number | null
+  cue: number
+}
+
 /** Returns the function that draws one frame, `seconds` into the sound. */
-export function movingWaveform(canvas: HTMLCanvasElement, wave: Waveform): (seconds: number) => void {
+export function movingWaveform(canvas: HTMLCanvasElement, wave: Waveform): (seconds: number, marks?: Marks) => void {
   const context = canvas.getContext('2d')!
   const tiles = new Map<number, HTMLCanvasElement>()
   const perTile = (TILE / SPEED) * COLUMNS
@@ -27,7 +34,7 @@ export function movingWaveform(canvas: HTMLCanvasElement, wave: Waveform): (seco
     return made
   }
 
-  return (seconds) => {
+  return (seconds, marks) => {
     const scale = devicePixelRatio || 1
     const width = Math.round(canvas.clientWidth * scale)
     const tall = Math.round(canvas.clientHeight * scale)
@@ -49,6 +56,19 @@ export function movingWaveform(canvas: HTMLCanvasElement, wave: Waveform): (seco
     }
     for (const i of tiles.keys()) if (start + (i + 2) * wide < 0) tiles.delete(i)
     context.fillStyle = tokens.getPropertyValue('--hand')
+    if (marks) {
+      const x = (at: number) => Math.round(start + at * SPEED * ratio)
+      const line = Math.max(1, Math.round(ratio))
+      if (marks.loop_from !== null && marks.loop_to !== null) {
+        const [from, to] = [x(marks.loop_from), x(marks.loop_to)]
+        context.globalAlpha = 0.16
+        context.fillRect(from, 0, to - from, tall)
+        context.globalAlpha = 1
+        context.fillRect(from, 0, line, tall)
+        context.fillRect(to, 0, line, tall)
+      }
+      context.fillRect(x(marks.cue) - 3 * line, 0, 7 * line, 4 * line)
+    }
     context.fillRect(Math.round(width / 2), 0, Math.max(1, Math.round(ratio)), tall)
   }
 }

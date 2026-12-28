@@ -29,8 +29,13 @@ Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
 - `test_contracts.py` also needs `jsonschema` (`pipx inject beets jsonschema`).
 
 **`engine/` is Rust.** `cargo test --manifest-path engine/Cargo.toml` (needs
-`ffmpeg`). `engine/peaks` reads one audio file and writes its waveform
-(`contracts/waveform.md`).
+`ffmpeg`, and on Linux `libasound2-dev`). `engine/peaks` reads one audio file and writes its waveform
+(`contracts/waveform.md`). `engine/decks` is the sound engine: two decks with key lock,
+loops and jumps (page `#/decks`, started by `decks.py`). Its two rules: `mixer.rs` runs on
+the sound card's thread and never waits or asks for memory (`tests/realtime.rs`), and
+`planner.rs` makes everything ready ahead of time. `DECKS_NO_CARD=1` runs it without a
+sound card. `engine/stretch/vendor` is Signalsmith Stretch with one fix, marked "Segue";
+keep it when updating.
 
 `app.py` is the desktop shell: a pywebview (WKWebView,
 not Chromium — ALAC playback depends on that) window that runs

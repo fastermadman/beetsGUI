@@ -42,6 +42,9 @@ section > h2 { margin-bottom: var(--space-2); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: var(--height-bar); padding: var(--space-2) var(--margin-side); }
 .count { margin-left: auto; color: var(--dim); }
 .drawing-wave { display: block; flex: none; width: 100%; height: var(--height-wave-large); margin-bottom: var(--space-2); }
+.deck { flex: none; display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--margin-side) var(--space-3); }
+.deck .drawing-wave { margin-bottom: 0; }
+.deck .field input { width: var(--width-figure); }
 .drawing-line { flex: none; min-height: calc(1lh + 2 * var(--space-2)); overflow: hidden; white-space: nowrap; }
 .strip { padding: var(--space-2) var(--margin-side); }
 /* No height of its own: it lies over the list, below a bar of any height. */

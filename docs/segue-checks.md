@@ -54,6 +54,30 @@ The page cannot measure the screen's or the speaker's own delay. For that, film 
 on a phone in slow motion (240 frames a second, with sound) and count the frames between a
 click reaching the black line and hearing it: 4 frames are 17 ms.
 
+## Loops, jumps and dropouts (engine tests 4 and 6)
+
+Needs Rust once: `brew install rust`.
+
+**By itself, 30 minutes, silent:**
+
+```bash
+bash scripts/dropout-test.sh
+```
+
+Two decks play 4 % fast and slow with key lock. One of them loops, jumps, is nudged or
+changes tempo every second, while beets imports the test tracks over and over into a
+throwaway library. It ends with a verdict on each test. `--minutes 2` is a quick look, and
+`--aloud` lets you hear it.
+
+**By ear:** ⌘K, type "decks", press Enter. Load a track, set Tempo to 4 and loop from
+1/8 beat up to 32 bars with Half and Double. Then jump. Listen for a click where a round
+ends, on tracks with a long bass note above all. Try the same at 0 %, and with
+**Smooth loops** off: then key lock starts afresh at each round, instead of hearing the
+loop as one long sound.
+
+The tempo is measured in the track and assumed steady, so a loop in a track that drifts is
+off the beat. That is not what is tested. The real grids come later.
+
 ## Results
 
 | Check | Goal | Result |
@@ -66,6 +90,10 @@ click reaching the black line and hearing it: 4 frames are 17 ms.
 | Cue on 3-4 | works | not run |
 | Late frames over 5 minutes | under 1 % | not run |
 | Picture to sound (slow motion) | within 17 ms | not run |
+| Dropouts in 30 minutes, during imports | none | not run |
+| Slowest buffer | under 2.9 ms | not run |
+| Loops and jumps ready in time | under 2.9 ms in 999 of 1,000 | not run |
+| A click in loops or jumps | none | not listened to |
 
 ## What the numbers do not cover
 
