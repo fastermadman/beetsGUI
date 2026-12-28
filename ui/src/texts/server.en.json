@@ -42,6 +42,7 @@
   "import.skipped.skipped_before": "{album} was skipped before and has not changed.",
   "import.skipped.stopped": "You stopped the import before {album} was handled.",
   "import.skipped.superseded": "A later import took over {album}.",
+  "library.unavailable": "Your music drive isn't connected. Could not find {path}",
   "mix.energy.at_bottom": "The energy stays low, with little room to go lower.",
   "mix.energy.at_top": "The energy stays near the top, with little room to go higher.",
   "mix.energy.breather": "The energy comes down, as you asked.",

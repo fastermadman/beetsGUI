@@ -484,6 +484,37 @@ def main():
           'same-origin POST passes the CSRF guard, Preferences cards toggle - ok')
 
 
+def test_missing_drive():
+    """#181: the banner and its Retry, with the drive "plugged in" in between
+    and no restart."""
+    tmp, beetsdir = _setup()
+    drive = tmp / 'drive'
+    config = beetsdir / 'config.yaml'
+    config.write_text(config.read_text().replace(
+        f'library: {beetsdir / "library.db"}', f'library: {drive / "library.db"}'))
+    proc = start_server(beetsdir)
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            page.goto(BASE, wait_until='networkidle')
+            banner = page.locator('#drive-banner')
+            assert banner.is_visible()
+            assert "Your music drive isn't connected" in banner.inner_text()
+            assert str(drive) in banner.inner_text()
+
+            drive.mkdir()
+            banner.locator('button', has_text='Retry').click()
+            banner.wait_for(state='hidden')
+            page.locator('.tab-btn', has_text='Library').click()
+            page.locator('#lib-results', has_text='import some music').wait_for()
+            browser.close()
+    finally:
+        stop_server(proc)
+        shutil.rmtree(tmp, ignore_errors=True)
+    print('missing drive: banner shows, Retry loads the library - ok')
+
+
 def test_connection_lost():
     """#97: reproduces the reported incident directly — kill the server
     while a real import is mid-stream and confirm the browser shows a
@@ -541,4 +572,5 @@ def test_connection_lost():
 
 if __name__ == '__main__':
     main()
+    test_missing_drive()
     test_connection_lost()

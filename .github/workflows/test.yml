@@ -81,6 +81,9 @@ jobs:
       - name: Run test_config_save.py
         run: python test_config_save.py
 
+      - name: Run test_drive_missing.py
+        run: python test_drive_missing.py
+
       - name: Run test_checks.py
         run: python test_checks.py
 

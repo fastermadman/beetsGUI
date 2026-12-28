@@ -183,6 +183,8 @@
   .btn-sm { font-size:10px; padding:0.3rem 0.55rem; }
   .alert { border-radius:var(--radius); padding:0.5rem 0.75rem; font-size:11px; margin-bottom:0.6rem; line-height:1.5; }
   .alert-red { background:var(--red-bg); border:1px solid var(--red); color:var(--red); }
+  #drive-banner { margin:0.6rem 1rem; }
+  .drive-path { font-size:10px; opacity:0.8; margin:0.2rem 0 0.4rem; word-break:break-all; }
   .alert-yellow { background:var(--yellow-bg); border:1px solid var(--yellow); color:var(--yellow); }
   .alert-green { background:var(--green-bg); border:1px solid var(--green); color:var(--green); }
   .tip-wrap { position:relative; display:inline-block; }
@@ -358,6 +360,12 @@
     <span class="job-queue-badge" id="job-queue-badge" style="display:none"></span>
     <a class="prefs-btn back-link" href="/">← Segue</a>
     <button class="prefs-btn" onclick="openPrefs()" title="Preferences (⌘,)">⚙</button>
+  </div>
+
+  <div class="alert alert-red" id="drive-banner" role="alert" hidden>
+    <strong>Your music drive isn't connected</strong>
+    <div class="drive-path" id="drive-path"></div>
+    <button class="btn btn-sm" onclick="retryDrive()">Retry</button>
   </div>
 
   <div class="tabs" role="tablist">
@@ -1756,6 +1764,36 @@ document.addEventListener('keydown',function(e){
 // Only one job runs server-side at a time, so one runner here is enough.
 let jobRunner={es:null,id:null,onDone:null};
 
+// The music drive is missing (#181). Every request goes through here, so any
+// of them can raise the banner; /status says so when the page loads.
+const plainFetch=window.fetch;
+window.fetch=function(){
+  return plainFetch.apply(this,arguments).then(r=>{
+    if(r.status===503)r.clone().json().then(d=>{
+      if(d.code==='library.unavailable')showDrive(d);
+    }).catch(()=>{});
+    return r;
+  });
+};
+function showDrive(missing){
+  document.getElementById('drive-banner').hidden=!missing;
+  document.getElementById('drive-path').textContent=missing?missing.values.path:'';
+}
+function checkDrive(){
+  return fetch('/status').then(r=>r.json()).then(data=>{
+    showDrive(data.library_unavailable);
+    return !data.library_unavailable;
+  }).catch(()=>false);
+}
+function retryDrive(){
+  checkDrive().then(ok=>{
+    if(!ok)return;
+    allItemColumns=null;
+    fillLibSorts();
+    loadLibrary();
+  });
+}
+document.addEventListener('DOMContentLoaded',checkDrive);
 function postJSON(url,payload){
   return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
                     body:JSON.stringify(payload)}).then(r=>r.json());
