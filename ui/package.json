@@ -1,0 +1,28 @@
+{
+  "name": "segue-ui",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "gen": "node checks/generate.mjs",
+    "check:tokens": "node checks/tokens.mjs",
+    "check:types": "tsc --noEmit",
+    "check:shared": "node checks/generate.mjs --check",
+    "check:texts": "node checks/texts.mjs",
+    "check": "npm run check:tokens && npm run check:types && npm run check:shared && npm run check:texts"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "json-schema-to-typescript": "^17.0.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

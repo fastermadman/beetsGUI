@@ -30,7 +30,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -41,13 +41,31 @@ jobs:
         # was removed upstream) — a red run here should mean "this PR broke
         # something," not "beets shipped a new release." See
         # .github/workflows/beets-canary.yml for the latter.
-        run: pip install beets==2.14.1 flask playwright pyacoustid
+        run: pip install beets==2.14.1 flask playwright pyacoustid jsonschema
 
       - name: Install Playwright's Chromium
         # --with-deps pulls the system libraries Chromium needs on a bare
         # runner (fonts, codecs, etc.) — without it, test_smoke.py fails
         # to launch the browser, not to find a bug.
         run: playwright install --with-deps chromium
+
+      # The checks in docs/building.md, for ui/ (#237).
+      - name: Install the page's packages
+        run: npm --prefix ui ci
+      - name: Check tokens
+        run: npm --prefix ui run check:tokens
+      - name: Check types
+        run: npm --prefix ui run check:types
+      - name: Check shared definitions
+        run: npm --prefix ui run check:shared
+      - name: Check texts
+        run: npm --prefix ui run check:texts
+      - name: Build the page
+        run: npm --prefix ui run build
+      - name: Check the Parts page (test_parts.py)
+        run: python test_parts.py
+      - name: Run test_contracts.py
+        run: python test_contracts.py
 
       # Cheapest/most self-contained first; test_smoke.py (real browser,
       # real import, real server) last since it's the slowest by far.

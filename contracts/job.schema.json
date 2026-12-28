@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "segue/job/1",
+  "title": "Job",
+  "description": "A background job as /jobs/current reports it. Each kind may add its own fields.",
+  "type": "object",
+  "required": ["id", "kind", "aborting", "queued_behind"],
+  "properties": {
+    "id": { "type": "string" },
+    "kind": { "type": "string" },
+    "aborting": { "type": "boolean" },
+    "queued_behind": { "type": ["string", "null"], "description": "kind of the job it waits for" }
+  }
+}

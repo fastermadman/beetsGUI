@@ -1,0 +1,6 @@
+{
+  "sidecar.ready": "Segue is ready.",
+  "sidecar.already_running": "Segue is already open with this library ({library}).",
+  "sidecar.parent_gone": "The window closed, so the engine stopped.",
+  "spike.non_latin": "Ærøskøbing · 音楽 · Музыка"
+}

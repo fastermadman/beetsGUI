@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "segue/track/1",
+  "title": "Track",
+  "description": "One track as the server sends it. Further beets fields may come along; these are the ones screens may rely on.",
+  "type": "object",
+  "required": ["id", "album_id", "title", "artist", "album", "albumartist", "length", "bpm", "initial_key", "format"],
+  "properties": {
+    "id": { "type": "integer" },
+    "album_id": { "type": ["integer", "null"], "description": "null for a single track" },
+    "title": { "type": "string" },
+    "artist": { "type": "string" },
+    "album": { "type": "string" },
+    "albumartist": { "type": "string" },
+    "length": { "type": "number", "description": "seconds" },
+    "bpm": { "type": "integer", "description": "0 when unknown" },
+    "initial_key": { "type": ["string", "null"], "description": "as tagged; null or empty when unknown" },
+    "format": { "type": "string" }
+  }
+}

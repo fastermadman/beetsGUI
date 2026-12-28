@@ -49,6 +49,15 @@ cd beetsgui
 
 ### 2. Start the server
 
+The new app is being built beside today's page. To fetch, build and start both
+(needs Node: `brew install node`):
+
+```bash
+bash scripts/start.sh
+```
+
+The new one is at http://localhost:1612/next/. To run only today's page:
+
 ```bash
 # If Flask is in beets' pipx environment:
 ~/.local/pipx/venvs/beets/bin/python server.py
