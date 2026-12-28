@@ -24,7 +24,8 @@ a { color: var(--ink); text-underline-offset: var(--space-1); }
 
 html, body, #app { height: 100%; }
 .shell { height: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-main { min-height: 0; overflow: auto; }
+.stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+main { flex: 1; min-height: 0; overflow: auto; }
 .view[hidden] { display: none; }
 .view {
   display: flex;
@@ -37,13 +38,23 @@ main { min-height: 0; overflow: auto; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 section > h2 { margin-bottom: var(--space-2); }
 
-.library { height: 100%; display: flex; flex-direction: column; position: relative; }
+.library { height: 100%; display: flex; flex-direction: column; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: var(--height-bar); padding: var(--space-2) var(--margin-side); }
 .count { margin-left: auto; color: var(--dim); }
 .strip { padding: var(--space-2) var(--margin-side); }
-.focus { position: absolute; z-index: 1; top: var(--height-bar); left: var(--margin-side); right: var(--margin-side); }
+/* No height of its own: it lies over the list, below a bar of any height. */
+.focus { position: relative; z-index: 1; height: 0; margin: 0 var(--margin-side); }
 .focus .popover { flex-direction: row; flex-wrap: wrap; gap: var(--space-6); width: fit-content; max-width: 100%; }
 .focus-keys, .focus-rest { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
 .focus-rest .field input[type='text'] { width: var(--width-wheel); }
+.covers { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: var(--space-3) var(--margin-side); list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--width-cover), 1fr)); gap: var(--space-4); align-content: start; }
+.covers li { content-visibility: auto; contain-intrinsic-size: auto calc(var(--width-cover) * 1.3); }
+.covers button { display: flex; flex-direction: column; gap: var(--space-1); width: 100%; padding: 0; font: inherit; text-align: left; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.cover-title, .cover-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cover-artist { color: var(--dim); font-size: var(--size-small); }
+.record-head { display: flex; flex-wrap: wrap; gap: var(--space-4); padding: var(--space-3) var(--margin-side); }
+.record-head .cover { width: var(--width-cover); }
+.record-what { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+.sample-cover { width: var(--width-cover); }
 .sample-table { display: flex; width: var(--width-find); height: var(--height-find); }
 [data-kept] { height: 100%; }

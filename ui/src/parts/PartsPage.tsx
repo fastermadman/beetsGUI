@@ -3,8 +3,10 @@ import type { Waveform as WaveformData } from '../draw/waveform'
 import { CAMELOT as KEYS, keyName, notation } from '../keys'
 import { longer, t } from '../texts'
 import { choose, theme } from '../theme'
+import { Banner } from './Banner'
 import { Button } from './Button'
 import { Chip } from './Chip'
+import { Cover } from './Cover'
 import { Energy } from './Energy'
 import { Field } from './Field'
 import { Find } from './Find'
@@ -12,6 +14,7 @@ import { Icon } from './Icon'
 import { Keycap } from './Keycap'
 import { KeyLabel } from './KeyLabel'
 import { Message } from './Message'
+import { Player } from './Player'
 import { Popover } from './Popover'
 import { Sheet } from './Sheet'
 import { Sidebar, type Link } from './Sidebar'
@@ -123,6 +126,15 @@ export function PartsPage() {
       </Part>
       <Part name="Find">
         <Find items={[{ id: 'a', label: t('place.library'), run: nothing }, { id: 'b', label: t('place.prefs'), keycap: '⌘,', run: nothing }]} onClose={nothing} />
+      </Part>
+      <Part name="Banner">
+        <Banner title={t('drive.missing')} detail={t('parts.sample.path')} onRetry={nothing} />
+      </Part>
+      <Part name="Player">
+        <Player title={t('parts.sample.message')} artist={t('app.name')} src="" />
+      </Part>
+      <Part name="Cover">
+        <div class="sample-cover"><Cover albumId={null} title={t('app.name')} size={200} /></div>
       </Part>
       <Part name="Message">
         <Message text={t('parts.sample.message')} onUndo={nothing} />
