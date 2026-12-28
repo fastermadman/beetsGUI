@@ -11,7 +11,7 @@
     "gen": "node checks/generate.mjs",
     "check:tokens": "node checks/tokens.mjs",
     "check:types": "tsc --noEmit",
-    "check:shared": "node checks/generate.mjs --check",
+    "check:shared": "node checks/generate.mjs --check && node checks/waveform.mjs",
     "check:texts": "node checks/texts.mjs",
     "check:actions": "node checks/actions.mjs",
     "check": "npm run check:tokens && npm run check:types && npm run check:shared && npm run check:texts && npm run check:actions"
