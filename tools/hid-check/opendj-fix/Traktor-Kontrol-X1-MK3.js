@@ -4,7 +4,7 @@
 // report layout (input report 0x01, LED report 0x80) and Native
 // Instruments' manual. The five displays show deck and effect state (report
 // layout from the MIT-licensed Encdr project; effect names are not available
-// to a script, so effects show as numbers).
+// to a script, so effects show as numbers). screens.js is appended by run.sh.
 //
 // Input report 0x01 (byte 0 is the ID), measured on an X1 MK3 (17cc:2200):
 //   byte 1  SHIFT 01, PLAY L 02, SYNC L 04, PLAY R 08, SYNC R 10, CUE L 20,
@@ -80,7 +80,7 @@ TraktorX1MK3.init = function() {
 TraktorX1MK3.shutdown = function() {
     engine.stopTimer(this.timer);
     for (var i = 0; i < 5; i++) {
-        this.show(i, new Uint8Array(1024));
+        NIScreens.show(this.sent, i, new Uint8Array(1024));
     }
     this.leds = new Uint8Array(49);
     this.send();
@@ -457,61 +457,6 @@ TraktorX1MK3.lightAll = function() {
 // effects, mode, right effects), 0xE3-0xE4 the bottom (left and right deck). Each takes four reports of two 8-pixel
 // pages: x, page, width, pages (16 bits each), then 256 column bytes, top
 // pixel in bit 0.
-TraktorX1MK3.FONT = {
-    "0": [62, 81, 73, 69, 62], "1": [0, 66, 127, 64, 0], "2": [66, 97, 81, 73, 70],
-    "3": [33, 65, 69, 75, 49], "4": [24, 20, 18, 127, 16], "5": [39, 69, 69, 69, 57],
-    "6": [60, 74, 73, 73, 48], "7": [1, 113, 9, 5, 3], "8": [54, 73, 73, 73, 54],
-    "9": [6, 73, 73, 41, 30], "A": [126, 17, 17, 17, 126], "B": [127, 73, 73, 73, 54],
-    "C": [62, 65, 65, 65, 34], "D": [127, 65, 65, 34, 28], "E": [127, 73, 73, 73, 65],
-    "F": [127, 9, 9, 9, 1], "K": [127, 8, 20, 34, 65], "L": [127, 64, 64, 64, 64],
-    "M": [127, 2, 12, 2, 127], "O": [62, 65, 65, 65, 62], "P": [127, 9, 9, 9, 6],
-    "W": [63, 64, 56, 64, 63], "X": [99, 20, 8, 20, 99], "Y": [7, 8, 112, 8, 7],
-    "/": [32, 16, 8, 4, 2], "-": [8, 8, 8, 8, 8], ".": [0, 96, 96, 0, 0],
-    ":": [0, 54, 54, 0, 0], "+": [8, 8, 62, 8, 8], " ": [0, 0, 0, 0, 0],
-};
-
-TraktorX1MK3.pixel = function(buf, x, y) {
-    if (x >= 0 && x < 128 && y >= 0 && y < 64) {
-        buf[(y >> 3) * 128 + x] |= 1 << (y & 7);
-    }
-};
-
-TraktorX1MK3.box = function(buf, x, y, w, h) {
-    for (var i = 0; i < w; i++) {
-        for (var j = 0; j < h; j++) {
-            this.pixel(buf, x + i, y + j);
-        }
-    }
-};
-
-TraktorX1MK3.text = function(buf, x, y, size, str) {
-    for (var c = 0; c < str.length; c++) {
-        var glyph = this.FONT[str[c]] || this.FONT[" "];
-        for (var i = 0; i < 5; i++) {
-            for (var j = 0; j < 7; j++) {
-                if (glyph[i] & (1 << j)) {
-                    this.box(buf, x + (c * 6 + i) * size, y + j * size, size, size);
-                }
-            }
-        }
-    }
-};
-
-// Sends the parts of a screen that changed.
-TraktorX1MK3.show = function(screen, buf) {
-    for (var part = 0; part < 4; part++) {
-        var report = new Uint8Array(264);
-        report.set([0, 0, part * 2, 0, 128, 0, 2, 0]);
-        report.set(buf.subarray(part * 256, part * 256 + 256), 8);
-        var key = screen * 4 + part;
-        var now = report.join();
-        if (this.sent[key] !== now) {
-            this.sent[key] = now;
-            controller.sendOutputReport(0xE0 + screen, report.buffer, true);
-        }
-    }
-};
-
 TraktorX1MK3.remaining = function(deck) {
     return engine.getValue(deck, "duration") * (1 - engine.getValue(deck, "playposition"));
 };
@@ -521,18 +466,18 @@ TraktorX1MK3.fxScreen = function(side) {
     var unit = this.unit(side);
     var effect = unit.slice(0, -1) + "_Effect";
     var self = this;
-    this.text(buf, 0, 0, 1, "FX" + unit.slice(-2, -1) + (engine.getValue(unit, "enabled") ? " ON" : " OFF"));
+    NIScreens.text(buf, 0, 0, 1, "FX" + unit.slice(-2, -1) + (engine.getValue(unit, "enabled") ? " ON" : " OFF"));
     // One column per knob: its name, a bar and its value.
     ["D/W", "1", "2", "3"].forEach(function(name, k) {
         var x = k * 32;
         var value = k === 0 ? engine.getParameter(unit, "mix") : engine.getParameter(effect + k + "]", "meta");
         var lit = k === 0 || engine.getValue(effect + k + "]", "enabled");
         var height = Math.round(value * 34);
-        self.text(buf, x + (k === 0 ? 4 : 12), 12, 1, name);
-        self.box(buf, x + 4, 56 - height, 20, lit ? height : 1);
-        self.box(buf, x + 4, 56, 20, 1);
+        NIScreens.text(buf, x + (k === 0 ? 4 : 12), 12, 1, name);
+        NIScreens.box(buf, x + 4, 56 - height, 20, lit ? height : 1);
+        NIScreens.box(buf, x + 4, 56, 20, 1);
         var percent = String(Math.round(value * 100));
-        self.text(buf, x + 14 - percent.length * 3, 57, 1, percent);
+        NIScreens.text(buf, x + 14 - percent.length * 3, 57, 1, percent);
     });
     return buf;
 };
@@ -540,41 +485,41 @@ TraktorX1MK3.fxScreen = function(side) {
 TraktorX1MK3.deckScreen = function(side) {
     var buf = new Uint8Array(1024);
     var deck = this.deck(side);
-    this.text(buf, 0, 0, 2, "ABCD"[side + (this.cd ? 2 : 0)]);
+    NIScreens.text(buf, 0, 0, 2, "ABCD"[side + (this.cd ? 2 : 0)]);
     if (!engine.getValue(deck, "track_loaded")) {
-        this.text(buf, 40, 28, 1, "EMPTY");
+        NIScreens.text(buf, 40, 28, 1, "EMPTY");
         return buf;
     }
     var left = Math.max(0, Math.round(this.remaining(deck)));
     var time = "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
-    this.text(buf, 128 - time.length * 12, 0, 2, time);
+    NIScreens.text(buf, 128 - time.length * 12, 0, 2, time);
     var size = engine.getValue(deck, "beatloop_size");
     var loop = size < 1 ? "1/" + Math.round(1 / size) : String(size);
-    this.text(buf, 64 - loop.length * 12 + 2, 21, 4, loop);
+    NIScreens.text(buf, 64 - loop.length * 12 + 2, 21, 4, loop);
     if (engine.getValue(deck, "loop_enabled")) {
-        this.box(buf, 0, 52, 128, 1);
-        this.text(buf, 2, 56, 1, "LOOP");
+        NIScreens.box(buf, 0, 52, 128, 1);
+        NIScreens.text(buf, 2, 56, 1, "LOOP");
     }
     var bpm = engine.getValue(deck, "bpm").toFixed(1);
-    this.text(buf, 128 - bpm.length * 6, 56, 1, bpm);
+    NIScreens.text(buf, 128 - bpm.length * 6, 56, 1, bpm);
     return buf;
 };
 
 TraktorX1MK3.modeScreen = function() {
     var buf = new Uint8Array(1024);
-    this.text(buf, 31, 8, 3, this.cd ? "C D" : "A B");
-    this.text(buf, 40, 46, 1, this.cd ? "FX 3+4" : "FX 1+2");
+    NIScreens.text(buf, 31, 8, 3, this.cd ? "C D" : "A B");
+    NIScreens.text(buf, 40, 46, 1, this.cd ? "FX 3+4" : "FX 1+2");
     return buf;
 };
 
 // Ten times a second: redraw what changed, and blink the underglow.
 TraktorX1MK3.tick = function() {
     this.ticks++;
-    this.show(0, this.fxScreen(0));
-    this.show(1, this.modeScreen());
-    this.show(2, this.fxScreen(1));
-    this.show(3, this.deckScreen(0));
-    this.show(4, this.deckScreen(1));
+    NIScreens.show(this.sent, 0, this.fxScreen(0));
+    NIScreens.show(this.sent, 1, this.modeScreen());
+    NIScreens.show(this.sent, 2, this.fxScreen(1));
+    NIScreens.show(this.sent, 3, this.deckScreen(0));
+    NIScreens.show(this.sent, 4, this.deckScreen(1));
     if (this.ticks % 5 === 0) {
         this.lightAll();
     }

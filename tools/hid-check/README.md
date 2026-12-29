@@ -22,11 +22,11 @@ underglow red near a track's end, and draws on the five screens.  Nudge works wh
 
 ## Run openDJ with the fix
 
-Quit openDJ first. The installed app is not changed; `/tmp` is emptied on reboot,
-so run all of it again after one.
+`run.sh` starts openDJ with these scripts; the installed app is not changed.
+Quit openDJ first.
 
 ```bash
-cd /Users/valdefar/Developer/beetsGUI && git fetch origin claude/project-thread-2c30v3 && APP="$(ls -d /Applications/openDJ*.app | head -1)" && rm -rf /tmp/hidcheck/controllers && mkdir -p /tmp/hidcheck && cp -R "$APP/Contents/Resources/controllers" /tmp/hidcheck/controllers && git show FETCH_HEAD:tools/hid-check/opendj-fix/Traktor-Kontrol-X1-MK3.js > /tmp/hidcheck/controllers/Traktor-Kontrol-X1-MK3.js && open -n --env OPENDJ_CONTROLLERS=/tmp/hidcheck/controllers "$APP"
+cd /Users/valdefar/Developer/beetsGUI && git fetch origin claude/project-thread-2c30v3 && rm -rf /tmp/hidcheck/src && mkdir -p /tmp/hidcheck/src && git archive FETCH_HEAD tools/hid-check | tar -x -C /tmp/hidcheck/src && sh /tmp/hidcheck/src/tools/hid-check/run.sh
 ```
 
 ## Tools
@@ -43,7 +43,8 @@ All need `pip install hidapi` and openDJ and Traktor closed.
 - **X1 screens** work (seen on the device): E0 E1 E2 are the top row, E3 E4
   the bottom. The script's content and lights are not yet confirmed.
 - **Z1 MK2 screens:** the device takes `E0`-`E2` at 264 bytes, the same as the
-  X1. Run `screen_probe.py` to see where they are.
+  X1. They are one row,
+  left to right. `z1-screens.js` draws on them; not yet seen in openDJ.
 - **Map mode skips HID controllers** (`!p.hid` in `crates/app/src/map_mode.rs`
   and `controller_editor.rs`). Supporting them is a Rust change in openDJ.
 - Also seen by reading: the Z1 MK2 script loses the first press too, and holding
