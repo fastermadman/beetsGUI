@@ -77,17 +77,6 @@ TraktorX1MK3.init = function() {
     this.touched = [null, null];
     this.view = [null, null];
     this.knobs = [[], []];
-    // When each deck last flashed a beat, for the phase meter.
-    this.flashed = {};
-    var self = this;
-    [1, 2, 3, 4].forEach(function(d) {
-        var deck = "[Channel" + d + "]";
-        self.connections.push(engine.makeConnection(deck, "beat_active", function(value) {
-            if (value > 0) {
-                self.flashed[deck] = Date.now();
-            }
-        }));
-    });
     // Where the effect knobs stand, for the pickup arrows.
     if (this.last) {
         for (var side = 0; side < 2; side++) {
@@ -490,7 +479,7 @@ TraktorX1MK3.lightAll = function() {
             self.setLed(at.fx[n], fxOn(lit));
             var set = engine.getValue(deck, "hotcue_" + (n + 1) + "_status") > 0;
             var rgb = engine.getValue(deck, "hotcue_" + (n + 1) + "_color");
-            self.setLed(at.hotcue[n], set ? (rgb > 0 ? self.nearest(rgb) : color) + 2 : self.DIM);
+            self.setLed(at.hotcue[n], set ? (rgb > 0 ? self.nearest(rgb) : color) + 2 : 0);
         }
         var unitNo = side + 1 + (self.shift || self.mode === self.MODE_FX34 ? 2 : 0);
         at.assign.forEach(function(led, to) {

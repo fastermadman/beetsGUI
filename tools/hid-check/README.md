@@ -21,7 +21,8 @@ The scripts also light idle buttons dim and active ones bright, and draw on
 the screens (white on black, Spleen font; `make_font.py` writes `font.js`).
 
 - **X1:** effect faders (solid on, dotted off), pickup arrows, deck title, time,
-  key and a phrase counter; the middle screen has master BPM and a phase meter.
+  key and a phrase counter; the middle screen has master BPM and a phase meter per
+  deck (needs a build with `beat_position`). Empty hot cues are dark.
   MODE steps through A+B, C+D and a mixer (HIGH, MID, LOW, VOL). SHIFT + browse
   turn shifts the key, SHIFT + push resets it.
 - **Z1:** GAIN/HIGH/MID/LOW faders, the Mixer FX and Beat FX in the middle;

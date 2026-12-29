@@ -47,6 +47,19 @@ TraktorX1MK3.fxScreen = function(side) {
     return buf;
 };
 
+// The deck's key in Open Key. openDJ 0.9.8 shares no key text, so it is worked
+// out from the key control: 1-12 is C to B major, 13-24 C to B minor.
+TraktorX1MK3.key = function(deck) {
+    var text = engine.getText(deck, "key");
+    var n = Math.round(engine.getValue(deck, "key"));
+    if (text || n < 1 || n > 24) {
+        return text;
+    }
+    var minor = n > 12;
+    var tonic = (n - 1) % 12;
+    return (((tonic + (minor ? 3 : 0)) * 7) % 12 + 1) + (minor ? "m" : "d");
+};
+
 TraktorX1MK3.loopText = function(deck) {
     var size = engine.getValue(deck, "beatloop_size");
     // A fraction shows its lower number, with a line over it.
@@ -99,7 +112,7 @@ TraktorX1MK3.deckScreen = function(side) {
         if (view.kind === "key") {
             var shift = Math.round(engine.getValue(deck, "pitch"));
             return NIScreens.titled("KEY " + (shift > 0 ? "+" : "") + shift,
-                engine.getText(deck, "key") || "-");
+                this.key(deck) || "-");
         }
         var big = NIScreens.titled("LOOP", blink ? "" : loop.text);
         if (looping) {
@@ -121,60 +134,55 @@ TraktorX1MK3.deckScreen = function(side) {
     var count = this.counter(deck);
     var number = String(count.number).slice(0, 3);
     for (var dx = 0; dx < 3; dx++) {
-        NIScreens.text(buf, 49 - NIScreens.width("16x32", number) + dx, 17, "16x32", number);
+        NIScreens.text(buf, 49 - NIScreens.width("16x32", number) + dx, 14, "16x32", number);
     }
-    NIScreens.text(buf, 55, 21, "8x16", count.name.slice(0, 5));
+    NIScreens.text(buf, 55, 18, "8x16", count.name.slice(0, 5));
     var beat = this.beat(deck);
     var inBar = Math.floor(((beat % 4) + 4) % 4);
     for (var i = 0; i < 4; i++) {
-        NIScreens.frame(buf, 55 + i * 10, 38, 8, 7);
+        NIScreens.frame(buf, 55 + i * 9, 34, 7, 6);
         if (i === inBar) {
-            NIScreens.box(buf, 55 + i * 10, 38, 8, 7);
+            NIScreens.box(buf, 55 + i * 9, 34, 7, 6);
         }
     }
     if (looping) {
-        NIScreens.box(buf, 96, 22, 32, 19);
-        this.loopIcon(buf, 97, 26, 0);
+        NIScreens.box(buf, 96, 18, 32, 19);
+        this.loopIcon(buf, 97, 22, 0);
         if (!blink) {
-            NIScreens.text(buf, 111, 23, "8x16", loop.text, 0);
+            NIScreens.text(buf, 111, 19, "8x16", loop.text, 0);
             if (loop.fraction) {
-                NIScreens.box(buf, 112, 24, loop.text.length * 8 - 2, 1, 0);
+                NIScreens.box(buf, 112, 20, loop.text.length * 8 - 2, 1, 0);
             }
         }
     }
     var left = Math.max(0, Math.round(this.remaining(deck)));
-    NIScreens.text(buf, 2, 47, "8x16", "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2));
-    var key = engine.getText(deck, "key").slice(0, 3);
-    NIScreens.text(buf, 126 - NIScreens.width("12x24", key), 39, "12x24", key);
-    NIScreens.frame(buf, 0, 61, 128, 3);
-    NIScreens.box(buf, 0, 61, Math.round(128 * engine.getValue(deck, "playposition")), 3);
+    NIScreens.text(buf, 2, 41, "8x16", "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2));
+    var key = this.key(deck).slice(0, 3);
+    NIScreens.text(buf, 126 - NIScreens.width("12x24", key), 35, "12x24", key);
+    NIScreens.frame(buf, 0, 55, 128, 9);
+    NIScreens.box(buf, 0, 55, Math.round(128 * engine.getValue(deck, "playposition")), 9);
     return buf;
 };
 
-// How far the right deck's beat is ahead of the left's, -0.5 to 0.5 beats, or
-// null unless both play. Without beat_position the times of beat_active's
-// flashes are compared.
-TraktorX1MK3.phase = function() {
-    var left = this.deck(0), right = this.deck(1);
-    if (!engine.getValue(left, "play") || !engine.getValue(right, "play")) {
+// How far a deck's beat is ahead of the reference deck's, -0.5 to 0.5 beats,
+// or null unless both play. The reference is the sync leader, else the other
+// shown deck. Needs beat_position, which openDJ 0.9.8 does not have.
+TraktorX1MK3.phase = function(side) {
+    var deck = this.deck(side);
+    var leader = [1, 2, 3, 4].map(function(d) { return "[Channel" + d + "]"; })
+        .filter(function(d) { return engine.getValue(d, "sync_leader") > 0; })[0];
+    var other = leader || this.deck(0);
+    if (!engine.getValue(deck, "play") || !engine.getValue(other, "play")) {
         return null;
     }
-    var a = engine.getValue(left, "beat_position"), b = engine.getValue(right, "beat_position");
-    var d;
-    if (a && b) {
-        d = b - a;
-    } else {
-        var ta = this.flashed[left], tb = this.flashed[right];
-        var bpm = engine.getValue(left, "bpm");
-        if (!ta || !tb || !bpm) {
-            return null;
-        }
-        d = (ta - tb) * bpm / 60000;
+    var a = engine.getValue(other, "beat_position"), b = engine.getValue(deck, "beat_position");
+    if (!a || !b) {
+        return null;
     }
-    return d - Math.round(d);
+    return (b - a) - Math.round(b - a);
 };
 
-// The middle screen: master tempo, and a phase meter between the two decks.
+// The middle screen: master tempo, and a slim phase meter for each deck.
 TraktorX1MK3.pairScreen = function() {
     var buf = NIScreens.buffer();
     var bpm = NIScreens.masterBpm();
@@ -182,15 +190,15 @@ TraktorX1MK3.pairScreen = function() {
     if (this.mode === this.MODE_MIXER) {
         NIScreens.text(buf, 0, 0, "8x16", "MIX");
     }
-    NIScreens.text(buf, 0, 40, "12x24", this.cd ? "C" : "A");
-    NIScreens.text(buf, 116, 40, "12x24", this.cd ? "D" : "B");
-    NIScreens.frame(buf, 15, 45, 98, 14);
-    NIScreens.box(buf, 63, 41, 2, 22);
-    var phase = this.phase();
-    if (phase !== null) {
-        var at = Math.round(phase * 92);
-        NIScreens.box(buf, at > 0 ? 64 : 64 + at, 48, Math.abs(at), 8);
-        NIScreens.box(buf, 61 + at, 46, 6, 12);
+    for (var side = 0; side < 2; side++) {
+        var y = 37 + side * 14;
+        NIScreens.text(buf, 0, y - 3, "8x16", "ABCD"[side + (this.cd ? 2 : 0)]);
+        NIScreens.frame(buf, 14, y + 2, 114, 6);
+        NIScreens.box(buf, 70, y, 2, 10);
+        var phase = this.phase(side);
+        if (phase !== null) {
+            NIScreens.box(buf, 68 + Math.round(phase * 108), y + 1, 6, 8);
+        }
     }
     return buf;
 };
