@@ -32,7 +32,8 @@ TraktorX1MK3.MODE_FX34 = 1;
 TraktorX1MK3.MODE_MIXER = 2;
 
 TraktorX1MK3.ON = 0x7F;
-TraktorX1MK3.DIM = 0x0A;
+// Low values show orange on these lights, so "off" is really off.
+TraktorX1MK3.DIM = 0;
 
 TraktorX1MK3.init = function() {
     this.mode = this.MODE_FX12;
@@ -410,7 +411,7 @@ TraktorX1MK3.lightAll = function() {
             }
             self.setLed(at.fx[n], on(lit));
             var set = engine.getValue(deck, "hotcue_" + (n + 1) + "_status") > 0;
-            self.setLed(at.hotcue[n], color + (set ? 2 : 0));
+            self.setLed(at.hotcue[n], set ? color + 2 : 0);
         }
         var unitNo = side + 1 + (self.shift || self.mode === self.MODE_FX34 ? 2 : 0);
         at.assign.forEach(function(led, to) {
