@@ -17,10 +17,17 @@ The fixed script also adds: MODE switches decks A+B (effects 1+2) and C+D
 (effects 3+4), replacing the mixer page. SHIFT + MODE is the controller's own
 MIDI mode and is left alone.
 
-The script also lights idle buttons dim and active ones bright, blinks the
-underglow red near a track's end, and draws on the five screens.  Nudge works when two tracks play.
+The scripts also light idle buttons dim and active ones bright, and draw on
+the screens (white on black, Spleen font; `make_font.py` writes `font.js`).
 
-## Run openDJ with the fix
+- **X1:** effect faders (solid on, dotted off), pickup arrows, deck title, time,
+  key and a phrase counter; knob, loop and key take over while touched.
+  SHIFT + browse turn shifts the key, SHIFT + push resets it.
+- **Z1:** GAIN/HIGH/MID/LOW faders, master BPM; FX 1-4 pressed again go back to
+  the filter; FILTER is Beat FX on/off, held it switches every effect off.
+- The counter shows openDJ's part name and number if `[ChannelN]` has the texts
+  `part` and `part_count`. openDJ does not share those yet, so it shows bars to
+  the next 16.
 
 `run.sh` starts openDJ with these scripts; the installed app is not changed.
 Quit openDJ first.
@@ -40,11 +47,7 @@ All need `pip install hidapi` and openDJ and Traktor closed.
 
 ## Open
 
-- **X1 screens** work (seen on the device): E0 E1 E2 are the top row, E3 E4
-  the bottom. The script's content and lights are not yet confirmed.
-- **Z1 MK2 screens:** the device takes `E0`-`E2` at 264 bytes, the same as the
-  X1. They are one row,
-  left to right. `z1-screens.js` draws on them; not yet seen in openDJ.
+- **Not yet seen on the devices:** the new screen layouts and Z1 buttons.
 - **Map mode skips HID controllers** (`!p.hid` in `crates/app/src/map_mode.rs`
   and `controller_editor.rs`). Supporting them is a Rust change in openDJ.
 - Also seen by reading: the Z1 MK2 script loses the first press too, and holding

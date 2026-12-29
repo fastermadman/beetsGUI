@@ -1,50 +1,171 @@
 
-// Drawing on the one-bit 128x64 screens of the X1 MK3 and Z1 MK2; run.sh
-// appends this to both scripts. Each screen takes four reports of two 8-pixel
-// pages: x, page, width, pages (16 bits each), then 256 column bytes, top
-// pixel in bit 0.
+// Drawing on the 128x64 one-bit screens of the X1 MK3 and Z1 MK2; run.sh
+// appends font.js and this to both scripts. A buffer holds 1024 bytes, one lit
+// pixel per 1 bit. Each screen takes four reports of two 8-pixel pages: x,
+// page, width, pages (16 bits each), then 256 column bytes, top pixel in bit 0.
 var NIScreens = {};
-NIScreens.FONT = {
-    "0": [62, 81, 73, 69, 62], "1": [0, 66, 127, 64, 0], "2": [66, 97, 81, 73, 70],
-    "3": [33, 65, 69, 75, 49], "4": [24, 20, 18, 127, 16], "5": [39, 69, 69, 69, 57],
-    "6": [60, 74, 73, 73, 48], "7": [1, 113, 9, 5, 3], "8": [54, 73, 73, 73, 54],
-    "9": [6, 73, 73, 41, 30], "A": [126, 17, 17, 17, 126], "B": [127, 73, 73, 73, 54],
-    "C": [62, 65, 65, 65, 34], "D": [127, 65, 65, 34, 28], "E": [127, 73, 73, 73, 65],
-    "F": [127, 9, 9, 9, 1], "K": [127, 8, 20, 34, 65], "L": [127, 64, 64, 64, 64],
-    "M": [127, 2, 12, 2, 127], "O": [62, 65, 65, 65, 62], "P": [127, 9, 9, 9, 6],
-    "I": [0, 65, 127, 65, 0], "N": [127, 4, 8, 16, 127], "R": [127, 9, 25, 41, 70],
-    "S": [70, 73, 73, 73, 49], "T": [1, 1, 127, 1, 1],
-    "H": [127, 8, 8, 8, 127], "%": [35, 19, 8, 100, 98],
-    "W": [63, 64, 56, 64, 63], "X": [99, 20, 8, 20, 99], "Y": [7, 8, 112, 8, 7],
-    "/": [32, 16, 8, 4, 2], "-": [8, 8, 8, 8, 8], ".": [0, 96, 96, 0, 0],
-    ":": [0, 54, 54, 0, 0], "+": [8, 8, 62, 8, 8], " ": [0, 0, 0, 0, 0],
+// How long a screen shows what you touched, in ticks of 100 ms.
+NIScreens.HOLD = 8;
+
+NIScreens.EFFECTS = ["Echo", "Reverb", "Filter", "Flanger", "Bitcrusher", "Phaser", "Gate", "Roll",
+    "Echo Out", "Brake", "Noise", "Spiral", "Drive", "Chorus", "Ladder", "Hall", "Rev Roll",
+    "Filter Echo", "Tape Echo", "Ducker", "Rhythm", "Solo", "Resonator", "Stretch", "Shepard",
+    "Reverse Echo", "Multi Tap", "Reverb Up", "Reverb Down", "Spiral Up", "Spiral Down", "Echo Up",
+    "Echo Down", "Pan", "Helix", "Slip Roll", "Pitch Echo", "Robot"];
+
+// The name of the effect in a slot ("[EffectRack1_EffectUnitN_EffectK]").
+NIScreens.effectName = function(group) {
+    var n = Math.round(engine.getValue(group, "loaded_effect"));
+    return n < 1 ? "-" : this.EFFECTS[n - 1] || "Plugin";
 };
 
-NIScreens.pixel = function(buf, x, y) {
+NIScreens.buffer = function() {
+    return new Uint8Array(1024);
+};
+
+NIScreens.pixel = function(buf, x, y, on) {
     if (x >= 0 && x < 128 && y >= 0 && y < 64) {
-        buf[(y >> 3) * 128 + x] |= 1 << (y & 7);
-    }
-};
-
-NIScreens.box = function(buf, x, y, w, h) {
-    for (var i = 0; i < w; i++) {
-        for (var j = 0; j < h; j++) {
-            this.pixel(buf, x + i, y + j);
+        if (on === 0) {
+            buf[(y >> 3) * 128 + x] &= ~(1 << (y & 7));
+        } else {
+            buf[(y >> 3) * 128 + x] |= 1 << (y & 7);
         }
     }
 };
 
-NIScreens.text = function(buf, x, y, size, str) {
+NIScreens.lit = function(buf, x, y) {
+    return (buf[(y >> 3) * 128 + x] >> (y & 7)) & 1;
+};
+
+NIScreens.box = function(buf, x, y, w, h, on) {
+    for (var i = 0; i < w; i++) {
+        for (var j = 0; j < h; j++) {
+            this.pixel(buf, x + i, y + j, on);
+        }
+    }
+};
+
+NIScreens.frame = function(buf, x, y, w, h) {
+    this.box(buf, x, y, w, 1);
+    this.box(buf, x, y + h - 1, w, 1);
+    this.box(buf, x, y, 1, h);
+    this.box(buf, x + w - 1, y, 1, h);
+};
+
+NIScreens.width = function(size, str) {
+    return str.length * parseInt(size, 10);
+};
+
+// Calls fn(x, y) for every lit pixel of a text.
+NIScreens.each = function(x, y, size, str, fn) {
+    var width = parseInt(size, 10);
+    var digits = Math.ceil(width / 8) * 2;
+    var font = NIFont[size];
     for (var c = 0; c < str.length; c++) {
-        var glyph = this.FONT[str[c]] || this.FONT[" "];
-        for (var i = 0; i < 5; i++) {
-            for (var j = 0; j < 7; j++) {
-                if (glyph[i] & (1 << j)) {
-                    this.box(buf, x + (c * 6 + i) * size, y + j * size, size, size);
+        var rows = font[str.charCodeAt(c)] || font[63] || "";
+        for (var j = 0; j * digits < rows.length; j++) {
+            var bits = parseInt(rows.substr(j * digits, digits), 16);
+            for (var i = 0; i < width; i++) {
+                if ((bits >>> (digits * 4 - 1 - i)) & 1) {
+                    fn(x + c * width + i, y + j);
                 }
             }
         }
     }
+};
+
+// on = 0 draws dark text on a lit box.
+NIScreens.text = function(buf, x, y, size, str, on) {
+    var self = this;
+    this.each(x, y, size, str, function(px, py) { self.pixel(buf, px, py, on); });
+};
+
+NIScreens.centre = function(buf, cx, y, size, str, on) {
+    this.text(buf, cx - Math.floor(this.width(size, str) / 2), y, size, str, on);
+};
+
+// Two stacked chevrons, moving the way the knob has to be turned.
+NIScreens.chevrons = function(buf, x, y, up, frame, k) {
+    y += (up ? -frame : frame) * k;
+    for (var o = 0; o < 2; o++) {
+        for (var t = 0; t < 2 * k; t++) {
+            for (var i = 0; i <= 4 * k; i++) {
+                var rise = Math.round(i * 3 / 4);
+                var row = y + o * 4 * k + t + (up ? 3 * k - rise : rise);
+                this.pixel(buf, x + i, row);
+                this.pixel(buf, x + 8 * k - i, row);
+            }
+        }
+    }
+};
+
+// A row as a fader with its name inside: solid when on, dotted when off.
+// pick: true to turn the knob clockwise, false the other way, null for none.
+NIScreens.fader = function(buf, y, name, value, on, pick, frame) {
+    this.frame(buf, 0, y, 128, 15);
+    var end = Math.round(126 * Math.max(0, Math.min(1, value)));
+    var self = this;
+    if (on) {
+        this.box(buf, 1, y + 1, end, 13);
+        this.each(4, y - 1, "8x16", name, function(px, py) {
+            if (py > y && py < y + 14) {
+                self.pixel(buf, px, py, self.lit(buf, px, py) ? 0 : 1);
+            }
+        });
+    } else {
+        for (var i = 2; i < end; i += 3) {
+            for (var j = y + 2 + Math.floor(i / 3) % 2; j < y + 13; j += 3) {
+                this.pixel(buf, i, j);
+            }
+        }
+        this.each(4, y - 1, "8x16", name, function(px, py) {
+            for (var a = -1; a <= 1; a++) {
+                for (var b = -1; b <= 1; b++) {
+                    if (py + b > y && py + b < y + 14) {
+                        self.pixel(buf, px + a, py + b, 0);
+                    }
+                }
+            }
+        });
+        this.text(buf, 4, y - 1, "8x16", name);
+    }
+    if (pick !== null) {
+        this.box(buf, 110, y + 1, 14, 13, 0);
+        this.chevrons(buf, 113, y + 3 + (pick ? 1 : -1), pick, frame, 1);
+    }
+};
+
+// Which way to turn a knob whose position differs from the software's value.
+NIScreens.pick = function(knob, value) {
+    if (knob === undefined || Math.abs(knob - value) < 0.04) {
+        return null;
+    }
+    return knob < value;
+};
+
+// A name and a value, as large as they fit.
+NIScreens.big = function(name, value, pick, frame) {
+    var buf = this.buffer();
+    var size = name.length <= 8 ? "16x32" : name.length <= 10 ? "12x24" : "8x16";
+    this.centre(buf, 64, size === "16x32" ? 0 : 4, size, name.slice(0, 16));
+    if (pick === null) {
+        this.centre(buf, 64, 30, "16x32", value);
+    } else {
+        this.centre(buf, 74, 30, "16x32", value);
+        this.chevrons(buf, 8, 37, pick, frame, 2);
+    }
+    return buf;
+};
+
+// A word in a bar on top and something huge under it.
+NIScreens.titled = function(title, value) {
+    var buf = this.buffer();
+    this.box(buf, 0, 0, 128, 15);
+    this.centre(buf, 64, -1, "8x16", title.slice(0, 16), 0);
+    var size = value.length <= 4 && /^[ 0-9ABCDm\/.-]*$/.test(value) ? "32x64" :
+        value.length <= 8 ? "16x32" : "8x16";
+    this.centre(buf, 64, size === "32x64" ? 9 : 26, size, value.slice(0, 16));
+    return buf;
 };
 
 // Sends the parts of a screen that changed.
@@ -52,10 +173,7 @@ NIScreens.show = function(sent, screen, buf) {
     for (var part = 0; part < 4; part++) {
         var report = new Uint8Array(264);
         report.set([0, 0, part * 2, 0, 128, 0, 2, 0]);
-        // Inverted: dark text on a lit screen.
-        for (var i = 0; i < 256; i++) {
-            report[8 + i] = ~buf[part * 256 + i];
-        }
+        report.set(buf.subarray(part * 256, part * 256 + 256), 8);
         var key = screen * 4 + part;
         var now = report.join();
         if (sent[key] !== now) {
@@ -63,13 +181,4 @@ NIScreens.show = function(sent, screen, buf) {
             controller.sendOutputReport(0xE0 + screen, report.buffer, true);
         }
     }
-};
-
-// Text centred on x.
-NIScreens.centre = function(buf, x, y, size, str) {
-    NIScreens.text(buf, x - Math.floor((str.length * 6 - 1) * size / 2), y, size, str);
-};
-// All lit before inverting, so the screen goes dark.
-NIScreens.blank = function() {
-    return new Uint8Array(1024).fill(0xFF);
 };

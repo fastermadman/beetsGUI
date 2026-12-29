@@ -1,0 +1,144 @@
+
+// X1 MK3 displays, appended by run.sh. Reports 0xE0-0xE2 are the top row (left
+// effects, deck pair, right effects), 0xE3-0xE4 the deck screens.
+
+TraktorX1MK3.remaining = function(deck) {
+    return engine.getValue(deck, "duration") * (1 - engine.getValue(deck, "playposition"));
+};
+
+TraktorX1MK3.fxScreen = function(side) {
+    var unit = this.unit(side);
+    var effect = unit.slice(0, -1) + "_Effect";
+    var frame = Math.floor(this.ticks / 3) % 3 - 1;
+    var rows = [["Dry/Wet", engine.getParameter(unit, "mix"), engine.getValue(unit, "enabled")]];
+    for (var n = 1; n <= 3; n++) {
+        rows.push([NIScreens.effectName(effect + n + "]"), engine.getParameter(effect + n + "]", "meta"),
+            engine.getValue(effect + n + "]", "enabled")]);
+    }
+    var self = this;
+    var pick = function(k) { return NIScreens.pick(self.knobs[side][k], rows[k][1]); };
+    var touched = this.touched[side];
+    if (touched && this.ticks < touched.until) {
+        var k = touched.k;
+        return NIScreens.big(rows[k][0], Math.round(rows[k][1] * 100) + "%", pick(k), frame);
+    }
+    var buf = NIScreens.buffer();
+    for (var r = 0; r < 4; r++) {
+        NIScreens.fader(buf, r * 16, rows[r][0], rows[r][1], rows[r][2], pick(r), frame);
+    }
+    return buf;
+};
+
+TraktorX1MK3.loopText = function(deck) {
+    var size = engine.getValue(deck, "beatloop_size");
+    // A fraction shows its lower number, with a line over it.
+    return size < 1 ? {text: String(Math.round(1 / size)), fraction: true}
+        : {text: String(size), fraction: false};
+};
+
+TraktorX1MK3.loopIcon = function(buf, x, y, on) {
+    NIScreens.box(buf, x + 2, y + 2, 9, 2, on);
+    NIScreens.box(buf, x + 2, y + 10, 9, 2, on);
+    NIScreens.box(buf, x, y + 4, 2, 6, on);
+    NIScreens.box(buf, x + 11, y + 4, 2, 6, on);
+    NIScreens.box(buf, x + 5, y, 3, 6, on === 0 ? 1 : 0);
+    for (var i = 0; i < 4; i++) {
+        NIScreens.box(buf, x + 5 + i, y + i, 1, 7 - 2 * i, on);
+    }
+};
+
+// Where the track is in its phrase. A build of openDJ that shares its smart
+// counter gives the part and the number; otherwise bars to the next 16.
+TraktorX1MK3.counter = function(deck) {
+    var part = engine.getText(deck, "part");
+    if (part) {
+        return {number: engine.getText(deck, "part_count"), name: part.toUpperCase()};
+    }
+    var beat = engine.getValue(deck, "beat_position");
+    var bar = Math.floor(Math.max(0, beat) / 4);
+    return {number: String(16 - bar % 16), name: "BARS"};
+};
+
+TraktorX1MK3.deckScreen = function(side) {
+    var deck = this.deck(side);
+    var letter = "ABCD"[side + (this.cd ? 2 : 0)];
+    var view = this.view[side];
+    var looping = engine.getValue(deck, "loop_enabled");
+    var blink = looping && this.ticks % 6 >= 4;
+    var loop = this.loopText(deck);
+    if (view && this.ticks < view.until) {
+        if (view.kind === "key") {
+            var shift = Math.round(engine.getValue(deck, "pitch"));
+            return NIScreens.titled("KEY " + (shift > 0 ? "+" : "") + shift,
+                engine.getText(deck, "key") || "-");
+        }
+        var big = NIScreens.titled("LOOP", blink ? "" : loop.text);
+        if (looping) {
+            this.loopIcon(big, 28, 1, 0);
+        }
+        if (loop.fraction && !blink) {
+            NIScreens.box(big, 64 - loop.text.length * 16, 16, loop.text.length * 32, 2);
+        }
+        return big;
+    }
+    var buf = NIScreens.buffer();
+    NIScreens.box(buf, 0, 0, 20, 22);
+    NIScreens.text(buf, 4, -1, "12x24", letter, 0);
+    if (!engine.getValue(deck, "track_loaded")) {
+        NIScreens.centre(buf, 74, 24, "8x16", "EMPTY");
+        return buf;
+    }
+    NIScreens.text(buf, 24, 3, "8x16", engine.getText(deck, "title").slice(0, 13));
+    var count = this.counter(deck);
+    var number = String(count.number).slice(0, 3);
+    for (var dx = 0; dx < 3; dx++) {
+        NIScreens.text(buf, 49 - NIScreens.width("16x32", number) + dx, 17, "16x32", number);
+    }
+    NIScreens.text(buf, 55, 21, "8x16", count.name.slice(0, 5));
+    var beat = engine.getValue(deck, "beat_position");
+    var inBar = Math.floor(((beat % 4) + 4) % 4);
+    for (var i = 0; i < 4; i++) {
+        NIScreens.frame(buf, 55 + i * 10, 38, 8, 7);
+        if (i === inBar) {
+            NIScreens.box(buf, 55 + i * 10, 38, 8, 7);
+        }
+    }
+    if (looping) {
+        NIScreens.box(buf, 96, 22, 32, 19);
+        this.loopIcon(buf, 97, 26, 0);
+        if (!blink) {
+            NIScreens.text(buf, 111, 23, "8x16", loop.text, 0);
+            if (loop.fraction) {
+                NIScreens.box(buf, 112, 24, loop.text.length * 8 - 2, 1, 0);
+            }
+        }
+    }
+    var left = Math.max(0, Math.round(this.remaining(deck)));
+    NIScreens.text(buf, 2, 47, "8x16", "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2));
+    var key = engine.getText(deck, "key").slice(0, 3);
+    NIScreens.text(buf, 126 - NIScreens.width("12x24", key), 39, "12x24", key);
+    NIScreens.frame(buf, 0, 61, 128, 3);
+    NIScreens.box(buf, 0, 61, Math.round(128 * engine.getValue(deck, "playposition")), 3);
+    return buf;
+};
+
+TraktorX1MK3.pairScreen = function() {
+    var buf = NIScreens.buffer();
+    NIScreens.centre(buf, 32, 0, "32x64", this.cd ? "C" : "A");
+    NIScreens.centre(buf, 96, 0, "32x64", this.cd ? "D" : "B");
+    NIScreens.box(buf, 63, 8, 2, 48);
+    return buf;
+};
+
+// Ten times a second: redraw what changed, and blink the underglow.
+TraktorX1MK3.tick = function() {
+    this.ticks++;
+    NIScreens.show(this.sent, 0, this.fxScreen(0));
+    NIScreens.show(this.sent, 1, this.pairScreen());
+    NIScreens.show(this.sent, 2, this.fxScreen(1));
+    NIScreens.show(this.sent, 3, this.deckScreen(0));
+    NIScreens.show(this.sent, 4, this.deckScreen(1));
+    if (this.ticks % 5 === 0) {
+        this.lightAll();
+    }
+};

@@ -8,6 +8,6 @@ out=/tmp/hidcheck/controllers
 rm -rf "$out"
 mkdir -p /tmp/hidcheck
 cp -R "$app/Contents/Resources/controllers" "$out"
-cat "$here/Traktor-Kontrol-X1-MK3.js" "$here/screens.js" > "$out/Traktor-Kontrol-X1-MK3.js"
-cat "$here/screens.js" "$here/z1-screens.js" >> "$out/Traktor-Kontrol-Z1-MK2.js"
+cat "$here/Traktor-Kontrol-X1-MK3.js" "$here/font.js" "$here/screens.js" "$here/x1-screens.js" > "$out/Traktor-Kontrol-X1-MK3.js"
+cat "$here/font.js" "$here/screens.js" "$here/z1-screens.js" >> "$out/Traktor-Kontrol-Z1-MK2.js"
 open -n --env "OPENDJ_CONTROLLERS=$out" "$app"
