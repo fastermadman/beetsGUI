@@ -98,3 +98,14 @@ seeks). Idea, not agreed: left half is deck A, right half deck B, the middle
 light (11 of 21, the ones beside it sit above the printed markers) as divider,
 10 lights a side showing each deck's position. Position is 0-1023 in bytes
 27-28 of the input report.
+
+## Double-click launcher (Mac)
+
+`install-mac.sh` puts `Start openDJ.app` in Applications. It keeps a copy of the
+scripts in `~/Library/Application Support/openDJ-controllers` and rebuilds the
+controller folder from the installed openDJ on every start, so it survives
+reboots and openDJ updates. Run it again to update the scripts.
+
+```bash
+cd /Users/valdefar/Developer/beetsGUI && git fetch origin claude/project-thread-56x7fv && d="$(mktemp -d)" && git archive FETCH_HEAD tools/hid-check | tar -x -C "$d" && sh "$d/tools/hid-check/install-mac.sh"
+```
