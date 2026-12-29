@@ -6,15 +6,33 @@ TraktorX1MK3.remaining = function(deck) {
     return engine.getValue(deck, "duration") * (1 - engine.getValue(deck, "playposition"));
 };
 
-TraktorX1MK3.fxScreen = function(side) {
+// The mixer mode's screen: the deck's EQ and volume, in knob order.
+TraktorX1MK3.mixerRows = function(side) {
+    var deck = this.deck(side);
+    var eq = "[EqualizerRack1_" + deck + "_Effect1]";
+    var rows = ["HIGH", "MID", "LOW"].map(function(name, n) {
+        // Lit while the band is in, dotted while its button kills it.
+        return [name + " " + "AB"[side], engine.getParameter(eq, "parameter" + (3 - n)),
+            !engine.getValue(eq, "button_parameter" + (3 - n))];
+    });
+    rows.push(["VOL " + "AB"[side], engine.getParameter(deck, "volume"), true]);
+    return rows;
+};
+
+TraktorX1MK3.effectRows = function(side) {
     var unit = this.unit(side);
     var effect = unit.slice(0, -1) + "_Effect";
-    var frame = Math.floor(this.ticks / 3) % 3 - 1;
     var rows = [["Dry/Wet", engine.getParameter(unit, "mix"), engine.getValue(unit, "enabled")]];
     for (var n = 1; n <= 3; n++) {
         rows.push([NIScreens.effectName(effect + n + "]"), engine.getParameter(effect + n + "]", "meta"),
             engine.getValue(effect + n + "]", "enabled")]);
     }
+    return rows;
+};
+
+TraktorX1MK3.fxScreen = function(side) {
+    var frame = Math.floor(this.ticks / 3) % 3 - 1;
+    var rows = this.mode === this.MODE_MIXER ? this.mixerRows(side) : this.effectRows(side);
     var self = this;
     var pick = function(k) { return NIScreens.pick(self.knobs[side][k], rows[k][1]); };
     var touched = this.touched[side];
@@ -47,6 +65,17 @@ TraktorX1MK3.loopIcon = function(buf, x, y, on) {
     }
 };
 
+// The beat the track is at. openDJ 0.9.8 has no beat_position, so there it
+// is counted from the start of the file, which ignores where the grid starts.
+TraktorX1MK3.beat = function(deck) {
+    var beat = engine.getValue(deck, "beat_position");
+    if (beat) {
+        return beat;
+    }
+    var bpm = engine.getValue(deck, "file_bpm") || engine.getValue(deck, "bpm");
+    return engine.getValue(deck, "playposition") * engine.getValue(deck, "duration") * bpm / 60;
+};
+
 // Where the track is in its phrase. A build of openDJ that shares its smart
 // counter gives the part and the number; otherwise bars to the next 16.
 TraktorX1MK3.counter = function(deck) {
@@ -54,7 +83,7 @@ TraktorX1MK3.counter = function(deck) {
     if (part) {
         return {number: engine.getText(deck, "part_count"), name: part.toUpperCase()};
     }
-    var beat = engine.getValue(deck, "beat_position");
+    var beat = this.beat(deck);
     var bar = Math.floor(Math.max(0, beat) / 4);
     return {number: String(16 - bar % 16), name: "BARS"};
 };
@@ -95,7 +124,7 @@ TraktorX1MK3.deckScreen = function(side) {
         NIScreens.text(buf, 49 - NIScreens.width("16x32", number) + dx, 17, "16x32", number);
     }
     NIScreens.text(buf, 55, 21, "8x16", count.name.slice(0, 5));
-    var beat = engine.getValue(deck, "beat_position");
+    var beat = this.beat(deck);
     var inBar = Math.floor(((beat % 4) + 4) % 4);
     for (var i = 0; i < 4; i++) {
         NIScreens.frame(buf, 55 + i * 10, 38, 8, 7);
@@ -122,11 +151,47 @@ TraktorX1MK3.deckScreen = function(side) {
     return buf;
 };
 
+// How far the right deck's beat is ahead of the left's, -0.5 to 0.5 beats, or
+// null unless both play. Without beat_position the times of beat_active's
+// flashes are compared.
+TraktorX1MK3.phase = function() {
+    var left = this.deck(0), right = this.deck(1);
+    if (!engine.getValue(left, "play") || !engine.getValue(right, "play")) {
+        return null;
+    }
+    var a = engine.getValue(left, "beat_position"), b = engine.getValue(right, "beat_position");
+    var d;
+    if (a && b) {
+        d = b - a;
+    } else {
+        var ta = this.flashed[left], tb = this.flashed[right];
+        var bpm = engine.getValue(left, "bpm");
+        if (!ta || !tb || !bpm) {
+            return null;
+        }
+        d = (ta - tb) * bpm / 60000;
+    }
+    return d - Math.round(d);
+};
+
+// The middle screen: master tempo, and a phase meter between the two decks.
 TraktorX1MK3.pairScreen = function() {
     var buf = NIScreens.buffer();
-    NIScreens.centre(buf, 32, 0, "32x64", this.cd ? "C" : "A");
-    NIScreens.centre(buf, 96, 0, "32x64", this.cd ? "D" : "B");
-    NIScreens.box(buf, 63, 8, 2, 48);
+    var bpm = NIScreens.masterBpm();
+    NIScreens.centre(buf, 64, 0, "16x32", bpm > 0 ? bpm.toFixed(1) : "-");
+    if (this.mode === this.MODE_MIXER) {
+        NIScreens.text(buf, 0, 0, "8x16", "MIX");
+    }
+    NIScreens.text(buf, 0, 40, "12x24", this.cd ? "C" : "A");
+    NIScreens.text(buf, 116, 40, "12x24", this.cd ? "D" : "B");
+    NIScreens.frame(buf, 15, 45, 98, 14);
+    NIScreens.box(buf, 63, 41, 2, 22);
+    var phase = this.phase();
+    if (phase !== null) {
+        var at = Math.round(phase * 92);
+        NIScreens.box(buf, at > 0 ? 64 : 64 + at, 48, Math.abs(at), 8);
+        NIScreens.box(buf, 61 + at, 46, 6, 12);
+    }
     return buf;
 };
 

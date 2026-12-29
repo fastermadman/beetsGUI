@@ -168,12 +168,30 @@ NIScreens.titled = function(title, value) {
     return buf;
 };
 
+// Everything lit before inverting, so the screen goes dark.
+NIScreens.blank = function() {
+    return new Uint8Array(1024).fill(0xFF);
+};
+
+// The tempo of the sync leader, else of a playing or loaded deck.
+NIScreens.masterBpm = function() {
+    var decks = [1, 2, 3, 4].map(function(d) { return "[Channel" + d + "]"; });
+    var find = function(key) {
+        return decks.filter(function(deck) { return engine.getValue(deck, key) > 0; })[0];
+    };
+    var deck = find("sync_leader") || find("play") || find("track_loaded");
+    return deck ? engine.getValue(deck, "bpm") : 0;
+};
+
 // Sends the parts of a screen that changed.
 NIScreens.show = function(sent, screen, buf) {
     for (var part = 0; part < 4; part++) {
         var report = new Uint8Array(264);
         report.set([0, 0, part * 2, 0, 128, 0, 2, 0]);
-        report.set(buf.subarray(part * 256, part * 256 + 256), 8);
+        // Lit background, dark text.
+        for (var i = 0; i < 256; i++) {
+            report[8 + i] = ~buf[part * 256 + i];
+        }
         var key = screen * 4 + part;
         var now = report.join();
         if (sent[key] !== now) {

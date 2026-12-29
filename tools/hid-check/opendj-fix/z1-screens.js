@@ -1,10 +1,13 @@
 
 // Z1 MK2 displays and the extra buttons, appended by run.sh (after font.js and
-// screens.js) to openDJ's own script. Screens 0xE0-0xE2: deck A or C, master
-// BPM, deck B or D. FX 1-4 pick a Mixer FX and pressed again go back to the
+// screens.js) to openDJ's own script. Screens 0xE0-0xE2: deck A or C, the
+// effects, deck B or D. FX 1-4 pick a Mixer FX and pressed again go back to the
 // filter; FILTER switches the Beat FX on and off, and held, every effect off.
 
 TraktorZ1MK2.MIXER_FX = ["Filter", "Space", "Dub Echo", "Noise", "Crush", "Pitch", "Jet"];
+// Filter, Space, Dub Echo, Noise, Crush, Pitch, Jet: red, green, blue,
+// yellow, orange, purple, white.
+TraktorZ1MK2.FX_COLOURS = [0x04, 0x1C, 0x2C, 0x14, 0x0C, 0x30, 0x44];
 TraktorZ1MK2.BEAT_FX = "[EffectRack1_EffectUnit5_Effect1]";
 
 // Where the knobs of one side are, from an input report.
@@ -79,28 +82,17 @@ TraktorZ1MK2.sideScreen = function(side) {
     return buf;
 };
 
-// The tempo of the sync leader, else of a playing or loaded deck.
-TraktorZ1MK2.masterBpm = function() {
-    var decks = [1, 2, 3, 4].map(function(d) { return "[Channel" + d + "]"; });
-    var find = function(key) {
-        return decks.filter(function(deck) { return engine.getValue(deck, key) > 0; })[0];
-    };
-    var deck = find("sync_leader") || find("play") || find("track_loaded");
-    return deck ? engine.getValue(deck, "bpm") : 0;
-};
-
+// At rest: the Mixer FX in use, and the Beat FX under it.
 TraktorZ1MK2.middleScreen = function() {
     if (this.middle && this.ticks < this.middle.until) {
         return NIScreens.titled(this.middle.title, this.middle.value);
     }
     var buf = NIScreens.buffer();
-    var bpm = this.masterBpm();
-    if (bpm > 0) {
-        var parts = bpm.toFixed(1).split(".");
-        NIScreens.text(buf, 2, 0, "32x64", parts[0]);
-        NIScreens.text(buf, 99, 34, "12x24", "." + parts[1]);
-        NIScreens.text(buf, 99, 8, "8x16", "BPM");
-    }
+    var name = this.mixerName(0);
+    NIScreens.centre(buf, 64, 4, name.length <= 8 ? "16x32" : "12x24", name);
+    var on = engine.getValue(this.BEAT_FX, "enabled");
+    NIScreens.box(buf, 0, 44, 128, on ? 20 : 1);
+    NIScreens.centre(buf, 64, 46, "8x16", NIScreens.effectName(this.BEAT_FX).slice(0, 16), on ? 0 : 1);
     return buf;
 };
 
@@ -180,14 +172,25 @@ TraktorZ1MK2.tick = function() {
     TraktorZ1MK2.shutdown = function() {
         engine.stopTimer(this.timer);
         for (var i = 0; i < 3; i++) {
-            NIScreens.show(this.sent, i, NIScreens.buffer());
+            NIScreens.show(this.sent, i, NIScreens.blank());
         }
         shutdown.apply(this, arguments);
     };
 
-    // The FILTER button's light shows the Beat FX.
+    // Each Mixer FX has its colour, as in openDJ's S4 mapping; FX ON shows the
+    // one in use. The FILTER button's light shows the Beat FX.
     TraktorZ1MK2.lightAll = function() {
         lightAll.apply(this, arguments);
+        for (var side = 0; side < 2; side++) {
+            var group = "[QuickEffectRack1_" + this.deck(side) + "]";
+            var preset = Math.round(engine.getValue(group, "loaded_chain_preset"));
+            var colour = this.FX_COLOURS[preset - 1] || this.WHITE;
+            this.leds[25 + side] = colour + (engine.getValue(group, "enabled") ? 2 : 0);
+        }
+        var chosen = Math.round(engine.getValue("[QuickEffectRack1_" + this.deck(0) + "]", "loaded_chain_preset"));
+        for (var n = 0; n < 4; n++) {
+            this.leds[27 + n] = this.FX_COLOURS[n + 1] + (chosen === n + 2 ? 2 : 0);
+        }
         this.leds[31] = this.WHITE + (engine.getValue(this.BEAT_FX, "enabled") ? 2 : 0);
         this.send();
     };

@@ -5,6 +5,7 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)/opendj-fix"
 app="$(ls -d /Applications/openDJ*.app | head -1)"
 out=/tmp/hidcheck/controllers
+echo "openDJ $(defaults read "$app/Contents/Info" CFBundleShortVersionString)"
 rm -rf "$out"
 mkdir -p /tmp/hidcheck
 cp -R "$app/Contents/Resources/controllers" "$out"

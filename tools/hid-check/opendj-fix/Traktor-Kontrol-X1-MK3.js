@@ -77,6 +77,17 @@ TraktorX1MK3.init = function() {
     this.touched = [null, null];
     this.view = [null, null];
     this.knobs = [[], []];
+    // When each deck last flashed a beat, for the phase meter.
+    this.flashed = {};
+    var self = this;
+    [1, 2, 3, 4].forEach(function(d) {
+        var deck = "[Channel" + d + "]";
+        self.connections.push(engine.makeConnection(deck, "beat_active", function(value) {
+            if (value > 0) {
+                self.flashed[deck] = Date.now();
+            }
+        }));
+    });
     // Where the effect knobs stand, for the pickup arrows.
     if (this.last) {
         for (var side = 0; side < 2; side++) {
@@ -92,7 +103,7 @@ TraktorX1MK3.init = function() {
 TraktorX1MK3.shutdown = function() {
     engine.stopTimer(this.timer);
     for (var i = 0; i < 5; i++) {
-        NIScreens.show(this.sent, i, NIScreens.buffer());
+        NIScreens.show(this.sent, i, NIScreens.blank());
     }
     this.leds = new Uint8Array(49);
     this.send();
@@ -140,8 +151,10 @@ TraktorX1MK3.incomingData = function(data) {
     at([4, 0x80], function(down) {
         // SHIFT + MODE is the controller's own MIDI mode combination.
         if (down && !this.shift) {
-            this.cd = !this.cd;
-            this.mode = this.cd ? this.MODE_FX34 : this.MODE_FX12;
+            // Decks A+B, then C+D, then the mixer for A+B.
+            this.mode = (this.mode + 1) % 3;
+            this.cd = this.mode === this.MODE_FX34;
+            this.touched = [null, null];
             this.lightAll();
         }
     });
@@ -430,13 +443,37 @@ TraktorX1MK3.LIGHTS = [{
 // blue on decks A and B and orange on C and D, as in Traktor.
 TraktorX1MK3.DECK_COLORS = [0x2C, 0x0C];
 TraktorX1MK3.GREEN = 0x1C;
+TraktorX1MK3.BLUE = 0x2C;
+TraktorX1MK3.ACCENT = 0x30;
+
+// The palette colour nearest a 0xRRGGBB value.
+TraktorX1MK3.PALETTE = [[255, 0, 0], [255, 63, 0], [255, 127, 0], [255, 207, 0], [255, 255, 0],
+    [127, 255, 0], [0, 255, 0], [0, 255, 127], [0, 255, 255], [0, 127, 255], [0, 0, 255],
+    [63, 0, 255], [127, 0, 255], [255, 0, 255], [255, 0, 127], [255, 0, 63], [255, 255, 255]];
+TraktorX1MK3.nearest = function(rgb) {
+    var c = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255];
+    var top = Math.max(c[0], c[1], c[2], 1);
+    var best = 0, score = Infinity;
+    this.PALETTE.forEach(function(p, n) {
+        var d = 0;
+        for (var i = 0; i < 3; i++) {
+            d += Math.pow(c[i] * 255 / top - p[i], 2);
+        }
+        if (d < score) {
+            score = d;
+            best = n;
+        }
+    });
+    return (best + 1) << 2;
+};
 
 TraktorX1MK3.lightAll = function() {
     var self = this;
     var on = function(v) { return v ? self.ON : self.DIM; };
     var fxOn = function(v) { return v ? self.FX_ON : self.FX_DIM; };
     this.setLed(1, on(this.shift));
-    this.setLed(34, on(this.cd));
+    // MODE: dim for A+B, bright for C+D, green for the mixer.
+    this.setLed(34, this.mode === this.MODE_MIXER ? this.GREEN + 2 : on(this.cd));
     this.LIGHTS.forEach(function(at, side) {
         var deck = self.deck(side);
         var color = self.DECK_COLORS[self.cd ? 1 : 0];
@@ -452,7 +489,8 @@ TraktorX1MK3.lightAll = function() {
             }
             self.setLed(at.fx[n], fxOn(lit));
             var set = engine.getValue(deck, "hotcue_" + (n + 1) + "_status") > 0;
-            self.setLed(at.hotcue[n], set ? color + 2 : color);
+            var rgb = engine.getValue(deck, "hotcue_" + (n + 1) + "_color");
+            self.setLed(at.hotcue[n], set ? (rgb > 0 ? self.nearest(rgb) : color) + 2 : self.DIM);
         }
         var unitNo = side + 1 + (self.shift || self.mode === self.MODE_FX34 ? 2 : 0);
         at.assign.forEach(function(led, to) {
@@ -460,11 +498,14 @@ TraktorX1MK3.lightAll = function() {
                 "group_" + self.deck(to) + "_enable")));
         });
         at.nudge.forEach(function(led) { self.setLed(led, self.DIM); });
-        self.setLed(at.loopPush, on(engine.getValue(deck, "loop_enabled")));
-        self.setLed(at.play, on(engine.getValue(deck, "play_indicator")));
-        self.setLed(at.cue, on(engine.getValue(deck, "cue_indicator")));
+        // Loop: blinking green while on, else barely white.
+        self.setLed(at.loopPush, !engine.getValue(deck, "loop_enabled") ? self.DIM
+            : self.ticks % 10 < 5 ? self.GREEN + 2 : 0);
+        self.setLed(at.play, self.GREEN + (engine.getValue(deck, "play_indicator") ? 2 : 0));
+        self.setLed(at.cue, self.BLUE + (engine.getValue(deck, "cue_indicator") ? 2 : 0));
         self.setLed(at.rev, on(engine.getValue(deck, self.shift ? "slip_enabled" : "reverseroll")));
-        self.setLed(at.sync, on(engine.getValue(deck, "sync_enabled")));
+        // openDJ's default accent; a script can't read the one chosen.
+        self.setLed(at.sync, self.ACCENT + (engine.getValue(deck, "sync_enabled") ? 2 : 0));
         // Underglow as in Traktor: green while a loop is active, blinking
         // red when the playing track is near its end.
         var glow = engine.getValue(deck, "loop_enabled") ? self.GREEN + 2 : 0;

@@ -21,13 +21,15 @@ The scripts also light idle buttons dim and active ones bright, and draw on
 the screens (white on black, Spleen font; `make_font.py` writes `font.js`).
 
 - **X1:** effect faders (solid on, dotted off), pickup arrows, deck title, time,
-  key and a phrase counter; knob, loop and key take over while touched.
-  SHIFT + browse turn shifts the key, SHIFT + push resets it.
-- **Z1:** GAIN/HIGH/MID/LOW faders, master BPM; FX 1-4 pressed again go back to
-  the filter; FILTER is Beat FX on/off, held it switches every effect off.
-- The counter shows openDJ's part name and number if `[ChannelN]` has the texts
-  `part` and `part_count`. openDJ does not share those yet, so it shows bars to
-  the next 16.
+  key and a phrase counter; the middle screen has master BPM and a phase meter.
+  MODE steps through A+B, C+D and a mixer (HIGH, MID, LOW, VOL). SHIFT + browse
+  turn shifts the key, SHIFT + push resets it.
+- **Z1:** GAIN/HIGH/MID/LOW faders, the Mixer FX and Beat FX in the middle;
+  FX 1-4 have colours and pressed again go back to the filter; FILTER is Beat FX
+  on/off, held it switches every effect off.
+- openDJ 0.9.8 shares no track title or key with scripts and has no
+  `beat_position`; a newer build does. The counter shows openDJ's part name and
+  number if it shares `part` and `part_count` (it does not yet).
 
 `run.sh` starts openDJ with these scripts; the installed app is not changed.
 Quit openDJ first.
