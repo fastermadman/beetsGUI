@@ -75,3 +75,26 @@ All need `pip install hidapi` and openDJ and Traktor closed.
 
 Phase meter, track name and exact bar count (need a nightly build), and the
 last round: taller progress bar, key on 0.9.8, dark empty hot cues.
+
+## X1 MK2 and the original Z1 (2026-12-29)
+
+On branch `claude/project-thread-nihypt`. Run with `run.sh` as above (fetch that
+branch instead).
+
+- **X1 MK2** (17cc:1220): openDJ has no mapping for it.
+  `opendj-fix/Traktor-Kontrol-X1-MK2.js` adds one; its header holds the byte and
+  light layout. The owner says it works. Loop fractions drawn as Traktor draws
+  them (1'8, 1'16, 1'32) are not yet checked on the device.
+- **Original Z1** (17cc:1210): openDJ ships a mapping. Lights and buttons were
+  measured and match it. The owner saw something off with filter and cue; what
+  exactly is not known yet.
+- `old_probe.py` (lights, knobs) and `old_press.py` (light a button, press it)
+  are the tools used to measure both.
+
+### Later: touch strip
+
+Today the whole strip follows the deck last used (slide nudges, SHIFT + touch
+seeks). Idea, not agreed: left half is deck A, right half deck B, the middle
+light (11 of 21, the ones beside it sit above the printed markers) as divider,
+10 lights a side showing each deck's position. Position is 0-1023 in bytes
+27-28 of the input report.
