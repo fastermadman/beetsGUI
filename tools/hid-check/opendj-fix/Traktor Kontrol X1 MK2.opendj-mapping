@@ -1,0 +1,14 @@
+{
+  "format": "opendj-mapping",
+  "version": 2,
+  "name": "Traktor Kontrol X1 MK2",
+  "author": "FasterMadman",
+  "description": "HID mapping for the Traktor Kontrol X1 MK2: two effect units, browse and loop encoders, hot cues, transport, loop size on the displays and the touch strip. Measured on the hardware.",
+  "controller": {
+    "name": "Traktor Kontrol X1 MK2",
+    "ports": ["Traktor"],
+    "category": "decks",
+    "hid": [{"usb": "17cc:1220"}]
+  },
+  "scripts": [{"file": "Traktor-Kontrol-X1-MK2.js", "prefix": "TraktorX1MK2"}]
+}
