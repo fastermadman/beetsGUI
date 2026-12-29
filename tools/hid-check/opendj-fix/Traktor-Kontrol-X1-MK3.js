@@ -15,10 +15,12 @@
 //   byte 8  browse encoders: left (low nibble), right (high nibble)
 //   bytes 9-24  knobs, 12 bits little-endian, bottom row first:
 //           L4 R4 L3 R3 L2 R2 L1 R1
-// LED report 0x80, 49 bytes after the ID (offsets below count from 1, not yet verified):
-//   1 SHIFT, 2 MODE, 3-6 left FX, 7-10 right FX, 11-22 left hot cues (RGB),
-//   23-34 right hot cues (RGB), 35-38 left PLAY CUE REV SYNC, 39-42 right,
-//   43-45 left underglow (RGB), 46-48 right underglow (RGB).
+// LED report 0x80, 49 bytes after the ID, one byte per light, measured on the
+// same controller (positions count from 1):
+//   1 SHIFT, 2-3 loop push L R, 4-11 PLAY/SYNC/CUE/REV, 12-15 nudge,
+//   16-23 hot cues (colour code), 24-31 FX buttons, 32-33 assign L, 34 MODE,
+//   35-36 assign R, 37-49 underglow (colour code; which side is which is not
+//   verified)
 
 var TraktorX1MK3 = {};
 
@@ -333,12 +335,6 @@ TraktorX1MK3.setLed = function(offset, value) {
     this.leds[offset - 1] = value;
 };
 
-TraktorX1MK3.setRgb = function(offset, rgb) {
-    this.leds[offset - 1] = rgb[0];
-    this.leds[offset] = rgb[1];
-    this.leds[offset + 1] = rgb[2];
-};
-
 TraktorX1MK3.send = function() {
     controller.sendOutputReport(0x80, this.leds.buffer);
 };
@@ -364,44 +360,67 @@ TraktorX1MK3.connectLights = function() {
     for (var u = 1; u <= 4; u++) {
         var unit = "[EffectRack1_EffectUnit" + u + "]";
         this.connections.push(engine.makeConnection(unit, "enabled", relight));
+        for (var g = 1; g <= 2; g++) {
+            this.connections.push(engine.makeConnection(unit, "group_[Channel" + g + "]_enable", relight));
+        }
         for (var e = 1; e <= 3; e++) {
             this.connections.push(engine.makeConnection(unit.slice(0, -1) + "_Effect" + e + "]", "enabled", relight));
         }
     }
 };
 
-// Hot cues light blue on deck A, orange on deck B, as in Traktor.
-TraktorX1MK3.DECK_COLORS = [[0x00, 0x40, 0x7F], [0x7F, 0x40, 0x00]];
+// Where each light is, left then right.
+TraktorX1MK3.LIGHTS = [{
+    loopPush: 2, play: 4, sync: 5, cue: 8, rev: 9, nudge: [12, 13],
+    hotcue: [20, 21, 16, 17], fx: [30, 28, 26, 24], assign: [32, 33],
+    glow: [37, 38, 39, 40, 41, 42],
+}, {
+    loopPush: 3, play: 6, sync: 7, cue: 10, rev: 11, nudge: [14, 15],
+    hotcue: [22, 23, 18, 19], fx: [31, 29, 27, 25], assign: [35, 36],
+    glow: [44, 45, 46, 47, 48, 49],
+}];
+
+// Colour codes as on the Z1 MK2: the code is dim, +2 is bright. Hot cues are
+// blue on deck A and orange on deck B, as in Traktor.
+TraktorX1MK3.DECK_COLORS = [0x2C, 0x0C];
+TraktorX1MK3.GREEN = 0x1C;
 
 TraktorX1MK3.lightAll = function() {
-    var on = function(v, self) { return v ? self.ON : self.DIM; };
-    this.setLed(1, on(this.shift, this));
-    this.setLed(2, [this.DIM, 0x40, this.ON][this.mode]);
-    for (var side = 0; side < 2; side++) {
-        var deck = this.deck(side);
+    var self = this;
+    var on = function(v) { return v ? self.ON : self.DIM; };
+    this.setLed(1, on(this.shift));
+    this.setLed(34, [this.DIM, 0x40, this.ON][this.mode]);
+    this.LIGHTS.forEach(function(at, side) {
+        var deck = self.deck(side);
+        var color = self.DECK_COLORS[side];
         for (var n = 0; n < 4; n++) {
             var lit;
-            if (this.mode === this.MODE_MIXER) {
+            if (self.mode === self.MODE_MIXER) {
                 lit = n === 3 ? engine.getValue(deck, "pfl")
                     : engine.getValue("[EqualizerRack1_" + deck + "_Effect1]", "button_parameter" + (3 - n));
             } else {
-                var unit = this.unit(side);
+                var unit = self.unit(side);
                 lit = n === 0 ? engine.getValue(unit, "enabled")
                     : engine.getValue(unit.slice(0, -1) + "_Effect" + n + "]", "enabled");
             }
-            this.setLed(3 + 4 * side + n, on(lit, this));
-            var color = this.DECK_COLORS[side];
+            self.setLed(at.fx[n], on(lit));
             var set = engine.getValue(deck, "hotcue_" + (n + 1) + "_status") > 0;
-            var scale = set ? 1 : 0.1;
-            this.setRgb(11 + 12 * side + 3 * n, color.map(function(c) { return Math.round(c * scale); }));
+            self.setLed(at.hotcue[n], color + (set ? 2 : 0));
         }
-        var t = 35 + 4 * side;
-        this.setLed(t, on(engine.getValue(deck, "play_indicator"), this));
-        this.setLed(t + 1, on(engine.getValue(deck, "cue_indicator"), this));
-        this.setLed(t + 2, on(engine.getValue(deck, this.shift ? "slip_enabled" : "reverseroll"), this));
-        this.setLed(t + 3, on(engine.getValue(deck, "sync_enabled"), this));
+        var unitNo = side + 1 + (self.shift || self.mode === self.MODE_FX34 ? 2 : 0);
+        at.assign.forEach(function(led, to) {
+            self.setLed(led, on(engine.getValue("[EffectRack1_EffectUnit" + unitNo + "]",
+                "group_" + self.deck(to) + "_enable")));
+        });
+        at.nudge.forEach(function(led) { self.setLed(led, self.DIM); });
+        self.setLed(at.loopPush, on(engine.getValue(deck, "loop_enabled")));
+        self.setLed(at.play, on(engine.getValue(deck, "play_indicator")));
+        self.setLed(at.cue, on(engine.getValue(deck, "cue_indicator")));
+        self.setLed(at.rev, on(engine.getValue(deck, self.shift ? "slip_enabled" : "reverseroll")));
+        self.setLed(at.sync, on(engine.getValue(deck, "sync_enabled")));
         // Underglow: green while a loop plays.
-        this.setRgb(43 + 3 * side, engine.getValue(deck, "loop_enabled") ? [0x00, 0x7F, 0x00] : [0, 0, 0]);
-    }
+        var glow = engine.getValue(deck, "loop_enabled") ? self.GREEN + 2 : 0;
+        at.glow.forEach(function(led) { self.setLed(led, glow); });
+    });
     this.send();
 };
