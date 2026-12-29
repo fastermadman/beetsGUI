@@ -25,9 +25,11 @@ the screens (white on black, Spleen font; `make_font.py` writes `font.js`).
   deck (needs a build with `beat_position`). Empty hot cues are dark.
   MODE steps through A+B, C+D and a mixer (HIGH, MID, LOW, VOL). SHIFT + browse
   turn shifts the key, SHIFT + push resets it.
-- **Z1:** GAIN/HIGH/MID/LOW faders, the Mixer FX and Beat FX in the middle;
-  FX 1-4 have colours and pressed again go back to the filter; FILTER is Beat FX
-  on/off, held it switches every effect off.
+- **Z1:** GAIN/HIGH/MID/LOW faders, the Mixer FX and Beat FX in the middle.
+  FX 1-4 are Space (red), Dub Echo (green), Noise (blue) and Crush (yellow);
+  holding 1 is Pitch (purple), holding 2 Jet (light blue). Pressed again they go
+  back to the filter (orange). Holding a side's FX ON while pressing them sets
+  that channel only. FILTER is Beat FX on/off, held it switches every effect off.
 - openDJ 0.9.8 shares no track title or key with scripts and has no
   `beat_position`; a newer build does. The counter shows openDJ's part name and
   number if it shares `part` and `part_count` (it does not yet).
@@ -107,5 +109,5 @@ controller folder from the installed openDJ on every start, so it survives
 reboots and openDJ updates. Run it again to update the scripts.
 
 ```bash
-cd /Users/valdefar/Developer/beetsGUI && git fetch origin claude/project-thread-56x7fv && d="$(mktemp -d)" && git archive FETCH_HEAD tools/hid-check | tar -x -C "$d" && sh "$d/tools/hid-check/install-mac.sh"
+cd /Users/valdefar/Developer/beetsGUI && git fetch origin claude/project-thread-tl2xle && d="$(mktemp -d)" && git archive FETCH_HEAD tools/hid-check | tar -x -C "$d" && sh "$d/tools/hid-check/install-mac.sh"
 ```

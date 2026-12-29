@@ -2,12 +2,17 @@
 // Z1 MK2 displays and the extra buttons, appended by run.sh (after font.js and
 // screens.js) to openDJ's own script. Screens 0xE0-0xE2: deck A or C, the
 // effects, deck B or D. FX 1-4 pick a Mixer FX and pressed again go back to the
-// filter; FILTER switches the Beat FX on and off, and held, every effect off.
+// filter; holding 1 picks Pitch and holding 2 Jet. With a side's FX ON held,
+// they set that channel only; FX ON alone still switches the filter effect.
+// FILTER switches the Beat FX on and off, and held, every effect off.
 
 TraktorZ1MK2.MIXER_FX = ["Filter", "Space", "Dub Echo", "Noise", "Crush", "Pitch", "Jet"];
-// Filter, Space, Dub Echo, Noise, Crush, Pitch, Jet: red, green, blue,
-// yellow, orange, purple, white.
-TraktorZ1MK2.FX_COLOURS = [0x04, 0x1C, 0x2C, 0x14, 0x0C, 0x30, 0x44];
+// Filter, Space, Dub Echo, Noise, Crush, Pitch, Jet: orange, red, green, blue,
+// yellow, purple, light blue.
+TraktorZ1MK2.FX_COLOURS = [0x0C, 0x04, 0x1C, 0x2C, 0x14, 0x30, 0x24];
+// What holding FX 1 and FX 2 picks, and how long that takes in ticks.
+TraktorZ1MK2.HELD_PRESETS = [6, 7];
+TraktorZ1MK2.LONG = 5;
 TraktorZ1MK2.BEAT_FX = "[EffectRack1_EffectUnit5_Effect1]";
 
 // Where the knobs of one side are, from an input report.
@@ -38,9 +43,12 @@ TraktorZ1MK2.faders = function(side) {
         ["LOW", engine.getParameter(eq, "parameter1")]];
 };
 
+TraktorZ1MK2.preset = function(side) {
+    return Math.round(engine.getValue("[QuickEffectRack1_" + this.deck(side) + "]", "loaded_chain_preset"));
+};
+
 TraktorZ1MK2.mixerName = function(side) {
-    var n = Math.round(engine.getValue("[QuickEffectRack1_" + this.deck(side) + "]", "loaded_chain_preset"));
-    return this.MIXER_FX[n - 1] || "Off";
+    return this.MIXER_FX[this.preset(side) - 1] || "Off";
 };
 
 // The filter knob's view: the effect's name and how far it is turned.
@@ -89,7 +97,14 @@ TraktorZ1MK2.middleScreen = function() {
     }
     var buf = NIScreens.buffer();
     var name = this.mixerName(0);
-    NIScreens.centre(buf, 64, 4, name.length <= 8 ? "16x32" : "12x24", name);
+    if (this.mixerName(1) === name) {
+        NIScreens.centre(buf, 64, 4, name.length <= 8 ? "16x32" : "12x24", name);
+    } else {
+        // The channels differ: left one on top.
+        var letters = this.cd ? "CD" : "AB";
+        NIScreens.centre(buf, 64, 3, "8x16", letters[0] + " " + name);
+        NIScreens.centre(buf, 64, 23, "8x16", letters[1] + " " + this.mixerName(1));
+    }
     var on = engine.getValue(this.BEAT_FX, "enabled");
     NIScreens.box(buf, 0, 44, 128, on ? 20 : 1);
     NIScreens.centre(buf, 64, 46, "8x16", NIScreens.effectName(this.BEAT_FX).slice(0, 16), on ? 0 : 1);
@@ -107,15 +122,47 @@ TraktorZ1MK2.showBeatFx = function() {
     this.showMiddle((on ? "BEAT FX" : "BEAT FX OFF") + length, NIScreens.effectName(this.BEAT_FX));
 };
 
-TraktorZ1MK2.pickMixerFx = function(n) {
-    // Button n (1-4) is preset n + 1; preset 1 is the filter.
-    var current = engine.getValue("[QuickEffectRack1_" + this.deck(0) + "]", "loaded_chain_preset");
-    var preset = current === n + 1 ? 1 : n + 1;
-    for (var d = 1; d <= 4; d++) {
-        engine.setValue("[QuickEffectRack1_[Channel" + d + "]]", "loaded_chain_preset", preset);
+// Loads a Mixer FX preset, or the filter if it is already there. sides is the
+// channels whose FX ON is held; with none, every deck.
+TraktorZ1MK2.pickMixerFx = function(preset, sides) {
+    var self = this;
+    var looked = sides.length ? sides : [0, 1];
+    if (looked.every(function(side) { return self.preset(side) === preset; })) {
+        preset = 1;
     }
-    this.showMiddle("MIXER FX", this.MIXER_FX[preset - 1]);
+    var decks = sides.length ? sides.map(function(side) { return self.deck(side); })
+        : ["[Channel1]", "[Channel2]", "[Channel3]", "[Channel4]"];
+    decks.forEach(function(deck) {
+        engine.setValue("[QuickEffectRack1_" + deck + "]", "loaded_chain_preset", preset);
+    });
+    var title = sides.length === 1 ? "FX DECK " + "ABCD"[sides[0] + (this.cd ? 2 : 0)] : "MIXER FX";
+    this.showMiddle(title, this.MIXER_FX[preset - 1]);
     this.lightAll();
+};
+
+// FX button n (0-3) going down: 3 and 4 act at once, 1 and 2 on release or,
+// held, after LONG ticks.
+TraktorZ1MK2.fxDown = function(n) {
+    var sides = [];
+    for (var side = 0; side < 2; side++) {
+        if (this.onHeld[side]) {
+            this.onHeld[side].used = true;
+            sides.push(side);
+        }
+    }
+    if (n < this.HELD_PRESETS.length) {
+        this.fxHeld[n] = {at: this.ticks, sides: sides};
+    } else {
+        this.pickMixerFx(n + 2, sides);
+    }
+};
+
+TraktorZ1MK2.fxUp = function(n) {
+    var held = this.fxHeld[n];
+    if (held) {
+        this.fxHeld[n] = null;
+        this.pickMixerFx(n + 2, held.sides);
+    }
 };
 
 TraktorZ1MK2.allEffectsOff = function() {
@@ -132,6 +179,13 @@ TraktorZ1MK2.allEffectsOff = function() {
 
 TraktorZ1MK2.tick = function() {
     this.ticks++;
+    for (var n = 0; n < this.HELD_PRESETS.length; n++) {
+        var held = this.fxHeld[n];
+        if (held && this.ticks - held.at >= this.LONG) {
+            this.fxHeld[n] = null;
+            this.pickMixerFx(this.HELD_PRESETS[n], held.sides);
+        }
+    }
     if (this.filterHeld !== null && this.ticks - this.filterHeld === 6) {
         this.allEffectsOff();
         this.filterHeld = null;
@@ -153,6 +207,9 @@ TraktorZ1MK2.tick = function() {
         this.touched = [null, null];
         this.middle = null;
         this.filterHeld = null;
+        // FX ON and FX 1-2 while they are down.
+        this.onHeld = [null, null];
+        this.fxHeld = [null, null];
         this.buttons = [0, 0];
         this.knobs = [[], []];
         init.apply(this, arguments);
@@ -177,8 +234,7 @@ TraktorZ1MK2.tick = function() {
         shutdown.apply(this, arguments);
     };
 
-    // Each Mixer FX has its colour, as in openDJ's S4 mapping; FX ON shows the
-    // one in use. The FILTER button's light shows the Beat FX.
+    // Each Mixer FX has its colour; FX ON shows the one in use on its channel. The FILTER button's light shows the Beat FX.
     TraktorZ1MK2.lightAll = function() {
         lightAll.apply(this, arguments);
         for (var side = 0; side < 2; side++) {
@@ -187,9 +243,15 @@ TraktorZ1MK2.tick = function() {
             var colour = this.FX_COLOURS[preset - 1] || this.WHITE;
             this.leds[25 + side] = colour + (engine.getValue(group, "enabled") ? 2 : 0);
         }
-        var chosen = Math.round(engine.getValue("[QuickEffectRack1_" + this.deck(0) + "]", "loaded_chain_preset"));
+        // FX 1-4 are bright when either channel uses them; 1 and 2 take the
+        // colour of Pitch or Jet while that is on.
+        var chosen = [this.preset(0), this.preset(1)];
         for (var n = 0; n < 4; n++) {
-            this.leds[27 + n] = this.FX_COLOURS[n + 1] + (chosen === n + 2 ? 2 : 0);
+            var preset2 = n + 2;
+            if (chosen.indexOf(preset2) < 0 && chosen.indexOf(this.HELD_PRESETS[n]) >= 0) {
+                preset2 = this.HELD_PRESETS[n];
+            }
+            this.leds[27 + n] = this.FX_COLOURS[preset2 - 1] + (chosen.indexOf(preset2) >= 0 ? 2 : 0);
         }
         this.leds[31] = this.WHITE + (engine.getValue(this.BEAT_FX, "enabled") ? 2 : 0);
         this.send();
@@ -204,8 +266,8 @@ TraktorZ1MK2.tick = function() {
         var down = function(now, before, mask) { return (now & mask) && !(before & mask); };
         var was = this.buttons;
         this.buttons = [b1, b2];
-        // FILTER and FX 1-4 are handled here, not by openDJ's script.
-        copy[1] &= ~0x80;
+        // FX ON, FILTER and FX 1-4 are handled here, not by openDJ's script.
+        copy[1] &= ~0xE0;
         copy[2] &= ~0x0F;
         incoming.call(this, copy);
 
@@ -216,12 +278,24 @@ TraktorZ1MK2.tick = function() {
             script.toggleControl(this.BEAT_FX, "enabled");
             this.showBeatFx();
         }
-        if (down(b1, was[0], 0x80)) {
-            this.pickMixerFx(1);
+        // FX ON before FX 1-4, so both in one report count as held together.
+        for (var on = 0; on < 2; on++) {
+            var mask = on ? 0x40 : 0x20;
+            if (down(b1, was[0], mask)) {
+                this.onHeld[on] = {used: false};
+            } else if (!(b1 & mask) && this.onHeld[on]) {
+                if (!this.onHeld[on].used) {
+                    script.toggleControl("[QuickEffectRack1_" + this.deck(on) + "]", "enabled");
+                }
+                this.onHeld[on] = null;
+            }
         }
-        for (var n = 0; n < 3; n++) {
-            if (down(b2, was[1], 1 << n)) {
-                this.pickMixerFx(n + 2);
+        var fx = [[b1, was[0], 0x80], [b2, was[1], 0x01], [b2, was[1], 0x02], [b2, was[1], 0x04]];
+        for (var n = 0; n < 4; n++) {
+            if (down(fx[n][0], fx[n][1], fx[n][2])) {
+                this.fxDown(n);
+            } else if (!(fx[n][0] & fx[n][2]) && (fx[n][1] & fx[n][2])) {
+                this.fxUp(n);
             }
         }
 
