@@ -19,8 +19,9 @@
 // same controller (positions count from 1):
 //   1 SHIFT, 2-3 loop push L R, 4-11 PLAY/SYNC/CUE/REV, 12-15 nudge,
 //   16-23 hot cues (colour code), 24-31 FX buttons, 32-33 assign L, 34 MODE,
-//   35-36 assign R, 37-49 underglow (colour code; which side is which is not
-//   verified)
+//   35-36 assign R, 37-42 right underglow, 44-49 left (colour code)
+//
+// SHIFT + MODE switches between decks A+B and C+D.
 
 var TraktorX1MK3 = {};
 
@@ -35,6 +36,7 @@ TraktorX1MK3.DIM = 0x0A;
 TraktorX1MK3.init = function() {
     this.mode = this.MODE_FX12;
     this.shift = false;
+    this.cd = false;
     this.syncHeld = [false, false];
     this.loopPushed = [false, false];
     this.last = null;
@@ -47,7 +49,7 @@ TraktorX1MK3.init = function() {
             engine.softTakeover("[EffectRack1_EffectUnit" + u + "_Effect" + e + "]", "meta", true);
         }
     }
-    for (var d = 1; d <= 2; d++) {
+    for (var d = 1; d <= 4; d++) {
         var eq = "[EqualizerRack1_[Channel" + d + "]_Effect1]";
         for (var p = 1; p <= 3; p++) {
             engine.softTakeover(eq, "parameter" + p, true);
@@ -69,7 +71,7 @@ TraktorX1MK3.shutdown = function() {
 };
 
 TraktorX1MK3.deck = function(side) {
-    return "[Channel" + (side + 1) + "]";
+    return "[Channel" + (side + 1 + (this.cd ? 2 : 0)) + "]";
 };
 
 TraktorX1MK3.unit = function(side) {
@@ -109,7 +111,11 @@ TraktorX1MK3.incomingData = function(data) {
     });
     at([4, 0x80], function(down) {
         if (down) {
-            this.mode = (this.mode + 1) % 3;
+            if (this.shift) {
+                this.cd = !this.cd;
+            } else {
+                this.mode = (this.mode + 1) % 3;
+            }
             this.lightAll();
         }
     });
@@ -344,7 +350,7 @@ TraktorX1MK3.connectLights = function() {
     var relight = function() { self.lightAll(); };
     var keys = ["play_indicator", "cue_indicator", "reverseroll", "slip_enabled", "sync_enabled",
         "sync_leader", "loop_enabled", "pfl", "track_loaded"];
-    for (var d = 1; d <= 2; d++) {
+    for (var d = 1; d <= 4; d++) {
         var deck = "[Channel" + d + "]";
         keys.forEach(function(key) {
             self.connections.push(engine.makeConnection(deck, key, relight));
@@ -360,7 +366,7 @@ TraktorX1MK3.connectLights = function() {
     for (var u = 1; u <= 4; u++) {
         var unit = "[EffectRack1_EffectUnit" + u + "]";
         this.connections.push(engine.makeConnection(unit, "enabled", relight));
-        for (var g = 1; g <= 2; g++) {
+        for (var g = 1; g <= 4; g++) {
             this.connections.push(engine.makeConnection(unit, "group_[Channel" + g + "]_enable", relight));
         }
         for (var e = 1; e <= 3; e++) {
@@ -373,15 +379,15 @@ TraktorX1MK3.connectLights = function() {
 TraktorX1MK3.LIGHTS = [{
     loopPush: 2, play: 4, sync: 5, cue: 8, rev: 9, nudge: [12, 13],
     hotcue: [20, 21, 16, 17], fx: [30, 28, 26, 24], assign: [32, 33],
-    glow: [37, 38, 39, 40, 41, 42],
+    glow: [44, 45, 46, 47, 48, 49],
 }, {
     loopPush: 3, play: 6, sync: 7, cue: 10, rev: 11, nudge: [14, 15],
     hotcue: [22, 23, 18, 19], fx: [31, 29, 27, 25], assign: [35, 36],
-    glow: [44, 45, 46, 47, 48, 49],
+    glow: [37, 38, 39, 40, 41, 42],
 }];
 
 // Colour codes as on the Z1 MK2: the code is dim, +2 is bright. Hot cues are
-// blue on deck A and orange on deck B, as in Traktor.
+// blue on decks A and B and orange on C and D, as in Traktor.
 TraktorX1MK3.DECK_COLORS = [0x2C, 0x0C];
 TraktorX1MK3.GREEN = 0x1C;
 
@@ -392,7 +398,7 @@ TraktorX1MK3.lightAll = function() {
     this.setLed(34, [this.DIM, 0x40, this.ON][this.mode]);
     this.LIGHTS.forEach(function(at, side) {
         var deck = self.deck(side);
-        var color = self.DECK_COLORS[side];
+        var color = self.DECK_COLORS[self.cd ? 1 : 0];
         for (var n = 0; n < 4; n++) {
             var lit;
             if (self.mode === self.MODE_MIXER) {
@@ -413,7 +419,7 @@ TraktorX1MK3.lightAll = function() {
                 "group_" + self.deck(to) + "_enable")));
         });
         at.nudge.forEach(function(led) { self.setLed(led, self.DIM); });
-        self.setLed(at.loopPush, on(engine.getValue(deck, "loop_enabled")));
+        self.setLed(at.loopPush, engine.getValue(deck, "loop_enabled") ? self.ON : 0);
         self.setLed(at.play, on(engine.getValue(deck, "play_indicator")));
         self.setLed(at.cue, on(engine.getValue(deck, "cue_indicator")));
         self.setLed(at.rev, on(engine.getValue(deck, self.shift ? "slip_enabled" : "reverseroll")));
