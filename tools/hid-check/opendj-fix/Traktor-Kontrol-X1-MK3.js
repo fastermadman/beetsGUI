@@ -74,13 +74,14 @@ TraktorX1MK3.init = function() {
     this.lightAll();
     this.sent = {};
     this.ticks = 0;
+    this.touched = [null, null];
     this.timer = engine.beginTimer(100, function() { TraktorX1MK3.tick(); });
 };
 
 TraktorX1MK3.shutdown = function() {
     engine.stopTimer(this.timer);
     for (var i = 0; i < 5; i++) {
-        NIScreens.show(this.sent, i, new Uint8Array(1024));
+        NIScreens.show(this.sent, i, NIScreens.blank());
     }
     this.leds = new Uint8Array(49);
     this.send();
@@ -205,6 +206,8 @@ TraktorX1MK3.knob = function(side, k, value) {
         return;
     }
     var unit = this.unit(side);
+    // Show this knob large on its screen for a moment.
+    this.touched[side] = {k: k, until: this.ticks + 15};
     if (k === 0) {
         engine.setParameter(unit, "mix", value);
     } else {
@@ -465,50 +468,55 @@ TraktorX1MK3.fxScreen = function(side) {
     var buf = new Uint8Array(1024);
     var unit = this.unit(side);
     var effect = unit.slice(0, -1) + "_Effect";
-    var self = this;
-    NIScreens.text(buf, 0, 0, 1, "FX" + unit.slice(-2, -1) + (engine.getValue(unit, "enabled") ? " ON" : " OFF"));
-    // One column per knob: its name, a bar and its value.
-    ["D/W", "1", "2", "3"].forEach(function(name, k) {
-        var x = k * 32;
-        var value = k === 0 ? engine.getParameter(unit, "mix") : engine.getParameter(effect + k + "]", "meta");
-        var lit = k === 0 || engine.getValue(effect + k + "]", "enabled");
-        var height = Math.round(value * 34);
-        NIScreens.text(buf, x + (k === 0 ? 4 : 12), 12, 1, name);
-        NIScreens.box(buf, x + 4, 56 - height, 20, lit ? height : 1);
-        NIScreens.box(buf, x + 4, 56, 20, 1);
-        var percent = String(Math.round(value * 100));
-        NIScreens.text(buf, x + 14 - percent.length * 3, 57, 1, percent);
-    });
+    var value = function(k) {
+        return k === 0 ? engine.getParameter(unit, "mix") : engine.getParameter(effect + k + "]", "meta");
+    };
+    var touched = this.touched[side];
+    if (touched && this.ticks < touched.until) {
+        var k = touched.k;
+        NIScreens.centre(buf, 64, 4, 3, k === 0 ? "DRY/WET" : "FX " + k);
+        NIScreens.centre(buf, 64, 32, 4, Math.round(value(k) * 100) + "%");
+        return buf;
+    }
+    // One column per knob: its name over a bar; a thin line when the effect is off.
+    var names = ["DW", "1", "2", "3"];
+    for (var n = 0; n < 4; n++) {
+        var x = n * 32;
+        var lit = n === 0 ? engine.getValue(unit, "enabled") : engine.getValue(effect + n + "]", "enabled");
+        var height = Math.round(value(n) * 42);
+        NIScreens.centre(buf, x + 16, 0, 2, names[n]);
+        NIScreens.box(buf, x + 4, 62 - height, 24, lit ? height : 2);
+        NIScreens.box(buf, x + 4, 62, 24, 2);
+    }
     return buf;
 };
 
 TraktorX1MK3.deckScreen = function(side) {
     var buf = new Uint8Array(1024);
     var deck = this.deck(side);
-    NIScreens.text(buf, 0, 0, 2, "ABCD"[side + (this.cd ? 2 : 0)]);
+    var letter = "ABCD"[side + (this.cd ? 2 : 0)];
     if (!engine.getValue(deck, "track_loaded")) {
-        NIScreens.text(buf, 40, 28, 1, "EMPTY");
+        NIScreens.centre(buf, 64, 11, 6, letter);
         return buf;
     }
     var left = Math.max(0, Math.round(this.remaining(deck)));
     var time = "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
-    NIScreens.text(buf, 128 - time.length * 12, 0, 2, time);
+    NIScreens.text(buf, 0, 0, 3, letter);
     var size = engine.getValue(deck, "beatloop_size");
     var loop = size < 1 ? "1/" + Math.round(1 / size) : String(size);
-    NIScreens.text(buf, 64 - loop.length * 12 + 2, 21, 4, loop);
+    NIScreens.centre(buf, 72, 3, 5, loop);
+    // A solid bar over the time while a loop is active.
     if (engine.getValue(deck, "loop_enabled")) {
-        NIScreens.box(buf, 0, 52, 128, 1);
-        NIScreens.text(buf, 2, 56, 1, "LOOP");
+        NIScreens.box(buf, 0, 41, 128, 4);
     }
-    var bpm = engine.getValue(deck, "bpm").toFixed(1);
-    NIScreens.text(buf, 128 - bpm.length * 6, 56, 1, bpm);
+    NIScreens.centre(buf, 64, 48, 2, time);
     return buf;
 };
 
 TraktorX1MK3.modeScreen = function() {
     var buf = new Uint8Array(1024);
-    NIScreens.text(buf, 31, 8, 3, this.cd ? "C D" : "A B");
-    NIScreens.text(buf, 40, 46, 1, this.cd ? "FX 3+4" : "FX 1+2");
+    NIScreens.centre(buf, 64, 2, 5, this.cd ? "C D" : "A B");
+    NIScreens.centre(buf, 64, 42, 3, this.cd ? "FX 3+4" : "FX 1+2");
     return buf;
 };
 
