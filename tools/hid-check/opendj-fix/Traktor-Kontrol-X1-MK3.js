@@ -453,8 +453,8 @@ TraktorX1MK3.lightAll = function() {
 
 // --- Displays ------------------------------------------------------------------
 
-// Five 128x64 one-bit screens: reports 0xE0-0xE4 are left effects, left deck,
-// mode, right deck, right effects. Each takes four reports of two 8-pixel
+// Five 128x64 one-bit screens: reports 0xE0-0xE2 are the top row (left
+// effects, mode, right effects), 0xE3-0xE4 the bottom (left and right deck). Each takes four reports of two 8-pixel
 // pages: x, page, width, pages (16 bits each), then 256 column bytes, top
 // pixel in bit 0.
 TraktorX1MK3.FONT = {
@@ -571,10 +571,10 @@ TraktorX1MK3.modeScreen = function() {
 TraktorX1MK3.tick = function() {
     this.ticks++;
     this.show(0, this.fxScreen(0));
-    this.show(1, this.deckScreen(0));
-    this.show(2, this.modeScreen());
-    this.show(3, this.deckScreen(1));
-    this.show(4, this.fxScreen(1));
+    this.show(1, this.modeScreen());
+    this.show(2, this.fxScreen(1));
+    this.show(3, this.deckScreen(0));
+    this.show(4, this.deckScreen(1));
     if (this.ticks % 5 === 0) {
         this.lightAll();
     }

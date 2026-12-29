@@ -18,8 +18,7 @@ The fixed script also adds: MODE switches decks A+B (effects 1+2) and C+D
 MIDI mode and is left alone.
 
 The script also lights idle buttons dim and active ones bright, blinks the
-underglow red near a track's end, and draws on the five screens. **Lights and
-screens have not yet been seen on the device.** Nudge works when two tracks play.
+underglow red near a track's end, and draws on the five screens.  Nudge works when two tracks play.
 
 ## Run openDJ with the fix
 
@@ -41,12 +40,10 @@ All need `pip install hidapi` and openDJ and Traktor closed.
 
 ## Open
 
-- **Screens, lights:** run `screen_probe.py` and the command above; report what
-  shows. The screen report layout (8-byte header, four parts per screen) comes
-  from [Encdr](https://github.com/RufusIbiza/Encdr)'s code for a sister device.
-  Effect names are not available to a script.
-- **Z1 MK2 screens:** unknown. `screen_probe.py` lists the reports the Z1
-  accepts; nothing is sent to it.
+- **X1 screens** work (seen on the device): E0 E1 E2 are the top row, E3 E4
+  the bottom. The script's content and lights are not yet confirmed.
+- **Z1 MK2 screens:** the device takes `E0`-`E2` at 264 bytes, the same as the
+  X1. Run `screen_probe.py` to see where they are.
 - **Map mode skips HID controllers** (`!p.hid` in `crates/app/src/map_mode.rs`
   and `controller_editor.rs`). Supporting them is a Rust change in openDJ.
 - Also seen by reading: the Z1 MK2 script loses the first press too, and holding

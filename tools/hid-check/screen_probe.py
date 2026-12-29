@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Ask the X1 MK3 and Z1 MK2 which reports they take, then draw each X1
-screen's report number on it. Close openDJ and Traktor first.
+"""Ask the X1 MK3 and Z1 MK2 which reports they take, then draw each screen's
+report number on it (X1: 0-4, Z1: 0-2). Close openDJ and Traktor first.
 Needs: pip install hidapi
 """
 import subprocess
@@ -67,24 +67,27 @@ def main():
             lines.append(f"{name}: not found ({e})")
             continue
         try:
+            found = {}
             try:
                 found = reports(dev.get_report_descriptor())
                 lines.append(f"{name}: " + ", ".join(
                     f"{kind} {rid:02X}={n}" for (kind, rid), n in sorted(found.items())))
             except (AttributeError, OSError, ValueError) as e:
                 lines.append(f"{name}: descriptor failed: {e}")
-            if pid == 0x2200:
-                for screen in range(5):
+            for screen in range(5 if pid == 0x2200 else 3):
+                    # Only to screens the device says it has, at this size.
+                    if found.get(("output", 0xE0 + screen)) != 264:
+                        continue
                     buf, sent = frame(screen), []
                     for part in range(4):
                         head = [0, 0, part * 2, 0, 128, 0, 2, 0]
                         sent.append(dev.write([0xE0 + screen] + head + list(buf[part * 256:part * 256 + 256])))
-                    lines.append(f"screen E{screen}: wrote {sent}")
+                    lines.append(f"{name} screen E{screen}: wrote {sent}")
         finally:
             dev.close()
     text = "\n".join(lines) + "\n"
     print(text)
-    print("Look at the X1: which screens show a number (0-4) in a frame?")
+    print("Look at both: where is each framed number?")
     if sys.platform == "darwin":
         subprocess.run(["pbcopy"], input=text.encode(), check=False)
         print("(copied to your clipboard)")
