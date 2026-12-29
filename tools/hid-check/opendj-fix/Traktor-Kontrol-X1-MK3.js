@@ -15,7 +15,7 @@
 //   byte 8  browse encoders: left (low nibble), right (high nibble)
 //   bytes 9-24  knobs, 12 bits little-endian, bottom row first:
 //           L4 R4 L3 R3 L2 R2 L1 R1
-// LED report 0x80, 48 bytes after the ID (offsets below count from 1):
+// LED report 0x80, 49 bytes after the ID (offsets below count from 1, not yet verified):
 //   1 SHIFT, 2 MODE, 3-6 left FX, 7-10 right FX, 11-22 left hot cues (RGB),
 //   23-34 right hot cues (RGB), 35-38 left PLAY CUE REV SYNC, 39-42 right,
 //   43-45 left underglow (RGB), 46-48 right underglow (RGB).
@@ -36,7 +36,7 @@ TraktorX1MK3.init = function() {
     this.syncHeld = [false, false];
     this.loopPushed = [false, false];
     this.last = null;
-    this.leds = new Uint8Array(48);
+    this.leds = new Uint8Array(49);
     this.connections = [];
     // Knobs pick up where the software is, as the X1 MK3 does in Traktor.
     for (var u = 1; u <= 4; u++) {
@@ -62,7 +62,7 @@ TraktorX1MK3.init = function() {
 };
 
 TraktorX1MK3.shutdown = function() {
-    this.leds = new Uint8Array(48);
+    this.leds = new Uint8Array(49);
     this.send();
 };
 

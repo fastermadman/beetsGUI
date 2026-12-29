@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Light one byte of an X1 MK3's LED report (0x80) at a time; press what lit.
 
-Tests how openDJ's assumed layout (48 bytes, RGB triplets) matches the
+Tests how openDJ's assumed layout (48 bytes; the device itself asks for 49) matches the
 hardware. 0x2E is bright blue if the X1 takes colour codes, as the Z1 MK2
 does. Only LED reports are sent. Needs: pip install hidapi
 """
@@ -9,7 +9,7 @@ import select
 import subprocess
 import sys
 
-VALUE, LENGTH = 0x2E, 48
+VALUE, LENGTH = 0x2E, 49
 
 
 def report(at):
