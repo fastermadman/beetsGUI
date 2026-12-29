@@ -21,7 +21,8 @@
 //   16-23 hot cues (colour code), 24-31 FX buttons, 32-33 assign L, 34 MODE,
 //   35-36 assign R, 37-42 right underglow, 44-49 left (colour code)
 //
-// SHIFT + MODE switches between decks A+B and C+D.
+// MODE switches between decks A+B with effect units 1+2 and decks C+D with
+// units 3+4.
 
 var TraktorX1MK3 = {};
 
@@ -110,12 +111,10 @@ TraktorX1MK3.incomingData = function(data) {
         this.lightAll();
     });
     at([4, 0x80], function(down) {
-        if (down) {
-            if (this.shift) {
-                this.cd = !this.cd;
-            } else {
-                this.mode = (this.mode + 1) % 3;
-            }
+        // SHIFT + MODE is the controller's own MIDI mode combination.
+        if (down && !this.shift) {
+            this.cd = !this.cd;
+            this.mode = this.cd ? this.MODE_FX34 : this.MODE_FX12;
             this.lightAll();
         }
     });
@@ -395,7 +394,7 @@ TraktorX1MK3.lightAll = function() {
     var self = this;
     var on = function(v) { return v ? self.ON : self.DIM; };
     this.setLed(1, on(this.shift));
-    this.setLed(34, [this.DIM, 0x40, this.ON][this.mode]);
+    this.setLed(34, on(this.cd));
     this.LIGHTS.forEach(function(at, side) {
         var deck = self.deck(side);
         var color = self.DECK_COLORS[self.cd ? 1 : 0];
