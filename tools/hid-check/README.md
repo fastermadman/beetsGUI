@@ -56,3 +56,22 @@ All need `pip install hidapi` and openDJ and Traktor closed.
 - Also seen by reading: the Z1 MK2 script loses the first press too, and holding
   SYNC to change tempo also toggles sync.
 - Nothing has been posted to openDJ. The bugs above are worth reporting there.
+
+## Next (noted 2026-12-29)
+
+- Use the X1's hot cue buttons for openDJ's other pad modes: pad FX 1, beat
+  jump, sampler.
+- All 16 hot cues: openDJ's smart cues put 9-16 on the track's parts (verse,
+  breakdown and so on).
+
+## Wishes to openDJ (not posted)
+
+- Share the smart counter with scripts (texts `part`, `part_count` on
+  `[ChannelN]`).
+- Let scripts read the chosen accent colour and the hot cue colours.
+- A colour per Mixer FX in the app.
+
+## Not yet confirmed on the devices
+
+Phase meter, track name and exact bar count (need a nightly build), and the
+last round: taller progress bar, key on 0.9.8, dark empty hot cues.
