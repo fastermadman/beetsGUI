@@ -70,6 +70,16 @@ def z1mk2():
 DEVICES = {0x2200: ("X1 MK3", x1mk3, 25), 0x1210: ("Z1", z1, 30), 0x2400: ("Z1 MK2", z1mk2, 35)}
 
 
+# Controls the first real run (2026-12-29) left unanswered.
+RETEST = {
+    0x2200: ["MODE", "LEFT nudge left arrow", "LEFT nudge right arrow",
+             "LEFT browse encoder PUSH", "RIGHT assign left arrow", "RIGHT assign right arrow",
+             "LEFT knob 1 (top = 1)", "LEFT knob 2 (top = 1)", "LEFT knob 3 (top = 1)",
+             "LEFT knob 4 (top = 1)"],
+    0x2400: ["LEFT EQ", "FX 1", "RIGHT MID", "RIGHT LOW"],
+}
+
+
 def word(r, at):
     return r[at] | (r[at + 1] << 8) if at + 1 < len(r) else 0
 
@@ -135,7 +145,12 @@ class Reader:
                 return got
 
 
-def check(dev, pid, say):
+def drain(dev):
+    while dev.read(255, 100):
+        pass
+
+
+def check(dev, pid, say, retest=False):
     name, table, need = DEVICES[pid]
     reader = Reader(dev)
     idle = reader.collect(2.0, 0.5)
@@ -162,11 +177,17 @@ def check(dev, pid, say):
 
     print("\nDo each thing once. It moves on by itself. Nothing there / cannot? Just wait 8 s.\n")
     todo, bad = table(), 0
+    if retest:
+        todo = [c for c in todo if c[1] in RETEST.get(pid, [])]
+        print("Press Enter before each one, then do only that control.\n")
     for n, control in enumerate(todo, 1):
         kind, label = control[0], control[1]
         how = {"button": "press and release", "knob": "turn/slide fully to one end, then the other",
                "encoder": "turn CLOCKWISE 3 clicks"}[kind]
         print(f"[{n}/{len(todo)}] {label}: {how}")
+        if retest:
+            input("      Enter when ready: ")
+            drain(dev)
         base = list(reader.last)
         ok, what = judge(control, base, reader.collect(8.0, 1.2))
         print("      ok" if ok else f"      MISMATCH: {what}")
@@ -199,7 +220,9 @@ def main():
             dev = hid.device()
             try:
                 dev.open_path(info["path"])
-                check(dev, pid, say)
+                retest = "--retest" in sys.argv
+                if not retest or pid in RETEST:
+                    check(dev, pid, say, retest)
             except OSError as e:
                 say(f"could not open or read it: {e}")
             finally:
