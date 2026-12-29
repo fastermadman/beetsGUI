@@ -262,25 +262,26 @@ TraktorX1MK2.DIGITS = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6
 // Where each segment a-g sits among a digit's eight bytes (dp g c b a f e d).
 TraktorX1MK2.SEGMENT = [4, 3, 2, 7, 6, 5, 1];
 
-// Loop size as text: "  4", " 16", or "132" for 1/32, which the display
-// shows as 1'32, as Traktor does.
+// Loop size as three characters: "  4", " 16", or a fraction as Traktor
+// shows it, where ' is one digit drawn as 1' (the two left segments for the 1,
+// the upper right one for the mark): "'8 " is 1'8 and "'32" is 1'32.
 TraktorX1MK2.sizeText = function(size) {
-    var text = size >= 1 ? String(Math.round(size)) : size > 0 ? "1" + Math.round(1 / size) : "";
-    return ("   " + text).slice(-3);
+    if (size >= 1) {
+        return ("   " + Math.round(size)).slice(-3);
+    }
+    return size > 0 ? ("'" + Math.round(1 / size) + "  ").slice(0, 3) : "   ";
 };
 
-// Each digit's dot sits at its top left: the first marks an active loop, the
-// one after a fraction's 1 is its apostrophe.
-TraktorX1MK2.digits = function(at, text, loop, fraction) {
+// The first digit's dot marks an active loop.
+TraktorX1MK2.digits = function(at, text, loop) {
     for (var i = 0; i < 3; i++) {
         var c = text[i];
-        var segments = c === " " ? 0 : this.DIGITS[+c];
+        var segments = c === " " ? 0 : c === "'" ? 0x32 : this.DIGITS[+c];
         var base = at + 8 * i;
         for (var s = 0; s < 7; s++) {
             this.disp[base + this.SEGMENT[s]] = segments & (1 << s) ? this.ON : 0;
         }
-        var mark = fraction && i === text.indexOf("1") + 1;
-        this.disp[base] = (i === 0 && loop) || mark ? this.ON : 0;
+        this.disp[base] = i === 0 && loop ? this.ON : 0;
     }
 };
 
@@ -318,8 +319,7 @@ TraktorX1MK2.draw = function() {
         set(at.cue, on(engine.getValue(deck, "cue_indicator")));
         set(at.play, on(engine.getValue(deck, "play_indicator")));
         var size = engine.getValue(deck, "track_loaded") ? engine.getValue(deck, "beatloop_size") : 0;
-        self.digits(24 * side, self.sizeText(size), engine.getValue(deck, "loop_enabled") > 0,
-            size > 0 && size < 1);
+        self.digits(24 * side, self.sizeText(size), engine.getValue(deck, "loop_enabled") > 0);
     });
     // The strip shows where the deck it controls is in its track.
     var deck = this.deck(this.side);
