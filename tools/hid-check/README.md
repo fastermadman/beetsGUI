@@ -45,7 +45,8 @@ cd /Users/valdefar/Developer/beetsGUI && git fetch origin claude/project-thread-
 
 Under-lights show the track, buttons show the deck (`opendj-fix/lights.js`).
 
-- **X1 under:** still in the track's key colour; green on each beat in a loop. All six blink from 8 bars before a drop, break or outro,
+- **X1 under:** the same music lamps as the Z1 when nothing else is going on;
+  green on each beat in a loop. All six blink from 8 bars before a drop, break or outro,
   every beat from 4, solid in the last bar. White blink in the last 30 s.
 - **Z1 under:** bass and hats of the track in the key colour, following the EQ,
   dim with the fader down, white when clipping.

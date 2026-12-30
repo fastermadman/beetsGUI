@@ -457,7 +457,7 @@ TraktorX1MK3.LAMPS = [[5, 4, 3, 2, 1, 0], [0, 1, 2, 3, 4, 5]];
 
 // Under one side, all lamps together. Most urgent first: the track ending
 // (white), a loop (green on each beat), a countdown to the next part (faster as
-// it nears), else still in the track's key colour.
+// it nears), else the music lamps, as under the Z1.
 TraktorX1MK3.glow = function(deck) {
     var out = [0, 0, 0, 0, 0, 0];
     var fill = function(v) { return out.map(function() { return v; }); };
@@ -480,7 +480,8 @@ TraktorX1MK3.glow = function(deck) {
         var bar = NILights.mod(Math.floor(NILights.beat(deck)), 4);
         return fill(on && (next.beats <= 16 || bar === 0) ? colour + 3 : colour);
     }
-    return fill(colour);
+    // Nothing to warn about: the music, as under the Z1.
+    return NILights.music(deck);
 };
 
 // Whether a deck should blink SYNC: both shown decks play, and it is the one

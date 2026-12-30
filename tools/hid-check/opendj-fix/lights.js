@@ -196,3 +196,37 @@ NILights.keyText = function(deck) {
     }
     return ((((n - 1) % 12 + (n > 12 ? 3 : 0)) * 7) % 12 + 1) + (n > 12 ? "m" : "d");
 };
+
+// Under one side, in the deck's key colour: the bass climbs from the near end
+// with every kick, the hats spark the far lamp. It follows the EQ, is dim with
+// the fader down, and all white when the deck clips. Only the top of the
+// track's own range is shown, so the lamps move instead of staying lit.
+NILights.music = function(deck) {
+    var out = [0, 0, 0, 0, 0, 0];
+    if (engine.getValue(deck, "peak_indicator") > 0) {
+        return out.map(function() { return NILights.WHITE + 2; });
+    }
+    if (!engine.getValue(deck, "track_loaded")) {
+        return out;
+    }
+    var colour = this.keyColour(deck);
+    if (!engine.getValue(deck, "play")) {
+        out[0] = colour;
+        return out;
+    }
+    var perSecond = 50;
+    var wave = this.wave(deck, perSecond);
+    var at = 4 * Math.floor(this.seconds(deck) * perSecond);
+    var band = function(n) {
+        return (wave.data[at + n] || 0) / wave.peaks[n] * NILights.eq(deck, n + 1);
+    };
+    var lit = Math.round(6 * Math.max(0, Math.min(1, (band(0) - 0.55) / 0.45)));
+    var shade = engine.getValue(deck, "volume") > 0.05 ? 2 : 0;
+    for (var i = 0; i < lit; i++) {
+        out[i] = colour + shade;
+    }
+    if (band(2) > 0.85) {
+        out[5] = colour + (shade ? 3 : 0);
+    }
+    return out;
+};
