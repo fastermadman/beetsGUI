@@ -101,19 +101,25 @@ NIScreens.chevrons = function(buf, x, y, up, frame, k) {
 
 // A row as a fader with its name inside: solid when on, dotted when off.
 // pick: true to turn the knob clockwise, false the other way, null for none.
-NIScreens.fader = function(buf, y, name, value, on, pick, frame) {
-    this.frame(buf, 0, y, 128, 15);
+// centred: filled from the middle, so a knob at rest shows nothing.
+NIScreens.fader = function(buf, y, name, value, on, pick, frame, centred) {
     var end = Math.round(126 * Math.max(0, Math.min(1, value)));
+    var from = centred ? Math.min(63, end) : 0;
+    var to = centred ? Math.max(63, end) : end;
+    if (centred) {
+        this.box(buf, 64, y, 1, 3);
+        this.box(buf, 64, y + 12, 1, 3);
+    }
     var self = this;
     if (on) {
-        this.box(buf, 1, y + 1, end, 13);
+        this.box(buf, 1 + from, y + 1, to - from, 13);
         this.each(4, y - 1, "8x16", name, function(px, py) {
             if (py > y && py < y + 14) {
                 self.pixel(buf, px, py, self.lit(buf, px, py) ? 0 : 1);
             }
         });
     } else {
-        for (var i = 2; i < end; i += 3) {
+        for (var i = from + 2; i < to; i += 3) {
             for (var j = y + 2 + Math.floor(i / 3) % 2; j < y + 13; j += 3) {
                 this.pixel(buf, i, j);
             }

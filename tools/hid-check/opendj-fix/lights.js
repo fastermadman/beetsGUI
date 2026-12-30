@@ -183,3 +183,16 @@ NILights.wave = function(deck, perSecond) {
     }
     return had;
 };
+
+// openDJ's Smart Cues in pad order (Start, Intro end, All in, Build, Drop,
+// Break, Drop 2, Outro), in the colours it draws those parts.
+NILights.PART_COLOURS = [0x24, 0x28, 0x1C, 0x34, 0x04, 0x0C, 0x04, 0x24];
+
+// The deck's key as Open Key, "" when unknown.
+NILights.keyText = function(deck) {
+    var n = Math.round(engine.getValue(deck, "key"));
+    if (n < 1 || n > 24) {
+        return "";
+    }
+    return ((((n - 1) % 12 + (n > 12 ? 3 : 0)) * 7) % 12 + 1) + (n > 12 ? "m" : "d");
+};

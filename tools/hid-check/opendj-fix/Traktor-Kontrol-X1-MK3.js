@@ -160,14 +160,14 @@ TraktorX1MK3.incomingData = function(data) {
         at(map.browsePush, function(down) { this.browsePush(side, down); });
         at(map.loopPush, function(down) { this.loopPush(side, down); });
         map.fx.forEach(function(m, n) { at(m, function(down) { this.fxButton(side, n, down); }); });
-        map.hotcue.forEach(function(m, n) { at(m, function(down) { this.hotcue(side, n, down); }); });
+        // Eight cue pads: the four hot cue buttons, the two below them, REV and CUE.
+        map.hotcue.concat(map.nudge, [map.rev, map.cue]).forEach(function(m, n) {
+            at(m, function(down) { this.hotcue(side, n, down); });
+        });
         at(map.play, function(down) { this.play(side, down); });
-        at(map.cue, function(down) { this.cue(side, down); });
-        at(map.rev, function(down) { this.rev(side, down); });
         at(map.sync, function(down) { this.sync(side, down); });
-        map.assign.forEach(function(m, to) { at(m, function(down) { this.assign(side, to, down); }); });
-        at(map.nudge[0], function(down) { this.nudge(side, -1, down); });
-        at(map.nudge[1], function(down) { this.nudge(side, 1, down); });
+        at(map.assign[0], function(down) { this.nudge(side, -1, down); });
+        at(map.assign[1], function(down) { this.nudge(side, 1, down); });
     });
 
     for (var side = 0; side < 2; side++) {
@@ -283,15 +283,6 @@ TraktorX1MK3.fxButton = function(side, n, down) {
     }
 };
 
-// The arrows over each effect unit send it to the left or right deck.
-TraktorX1MK3.assign = function(side, to, down) {
-    if (!down || this.mode === this.MODE_MIXER) {
-        return;
-    }
-    var n = side + 1 + (this.shift || this.mode === this.MODE_FX34 ? 2 : 0);
-    script.toggleControl("[EffectRack1_EffectUnit" + n + "]", "group_" + this.deck(to) + "_enable");
-};
-
 // --- Browse and loop -------------------------------------------------------
 
 TraktorX1MK3.browseTurn = function(side, steps) {
@@ -356,31 +347,21 @@ TraktorX1MK3.loopPush = function(side, down) {
 
 // --- Hot cues and transport --------------------------------------------------
 
+// The bank openDJ shows for the deck (A: 1-8, B: 9-16) is the one on the pads.
+TraktorX1MK3.pad = function(deck, n) {
+    return n + 1 + 8 * Math.round(engine.getValue(deck, "hotcue_page"));
+};
+
 TraktorX1MK3.hotcue = function(side, n, down) {
-    var key = "hotcue_" + (n + 1) + (this.shift ? "_clear" : "_activate");
-    engine.setValue(this.deck(side), key, down ? 1 : 0);
+    var deck = this.deck(side);
+    var key = "hotcue_" + this.pad(deck, n) + (this.shift ? "_clear" : "_activate");
+    engine.setValue(deck, key, down ? 1 : 0);
 };
 
 TraktorX1MK3.play = function(side, down) {
     if (down) {
         script.toggleControl(this.deck(side), "play");
     }
-};
-
-TraktorX1MK3.cue = function(side, down) {
-    engine.setValue(this.deck(side), this.shift ? "start" : "cue_default", down ? 1 : 0);
-};
-
-// REV plays backwards while held, in flux; SHIFT + REV turns flux on or off.
-TraktorX1MK3.rev = function(side, down) {
-    var deck = this.deck(side);
-    if (this.shift) {
-        if (down) {
-            script.toggleControl(deck, "slip_enabled");
-        }
-        return;
-    }
-    engine.setValue(deck, "reverseroll", down ? 1 : 0);
 };
 
 TraktorX1MK3.sync = function(side, down) {
@@ -397,11 +378,14 @@ TraktorX1MK3.sync = function(side, down) {
     }
 };
 
+// SHIFT jumps by the loop's length, and takes an active loop along.
 TraktorX1MK3.nudge = function(side, dir, down) {
     var deck = this.deck(side);
     if (this.shift) {
-        if (down) {
-            script.triggerControl(deck, dir > 0 ? "beatjump_forward" : "beatjump_backward");
+        if (down && engine.getValue(deck, "loop_enabled")) {
+            engine.setValue(deck, "loop_move_loops", dir);
+        } else if (down) {
+            engine.setValue(deck, "beatjump", dir * engine.getValue(deck, "beatloop_size"));
         }
         return;
     }
@@ -471,9 +455,9 @@ TraktorX1MK3.ACCENT = 0x30;
 // ours count from the end nearest you.
 TraktorX1MK3.LAMPS = [[5, 4, 3, 2, 1, 0], [0, 1, 2, 3, 4, 5]];
 
-// Under one side. Most urgent first: the track ending (white), a countdown to
-// the next part (all lamps, faster as it nears), else the beat of the bar on
-// two lamps a step from the near end, brightest on the 1.
+// Under one side, all lamps together. Most urgent first: the track ending
+// (white), a loop (green on each beat), a countdown to the next part (faster as
+// it nears), else still in the track's key colour.
 TraktorX1MK3.glow = function(deck) {
     var out = [0, 0, 0, 0, 0, 0];
     var fill = function(v) { return out.map(function() { return v; }); };
@@ -485,6 +469,9 @@ TraktorX1MK3.glow = function(deck) {
     }
     var colour = NILights.keyColour(deck);
     var on = NILights.onBeat(deck);
+    if (engine.getValue(deck, "loop_enabled")) {
+        return on || !engine.getValue(deck, "play") ? fill(this.GREEN + 3) : out;
+    }
     var next = NILights.next(deck);
     if (next && next.beats <= 32) {
         if (next.beats <= 4) {
@@ -493,13 +480,7 @@ TraktorX1MK3.glow = function(deck) {
         var bar = NILights.mod(Math.floor(NILights.beat(deck)), 4);
         return fill(on && (next.beats <= 16 || bar === 0) ? colour + 3 : colour);
     }
-    if (!engine.getValue(deck, "play")) {
-        return fill(colour);
-    }
-    // Two lamps a beat, moving one lamp away from you each time.
-    var step = NILights.mod(Math.floor(NILights.beat(deck)), 4);
-    out[step] = out[step + 1] = colour + (step === 0 ? 3 : 1);
-    return out;
+    return fill(colour);
 };
 
 // Whether a deck should blink SYNC: both shown decks play, and it is the one
@@ -551,21 +532,19 @@ TraktorX1MK3.lightAll = function() {
                 ? NILights.pulse(self.effect(side, n)) : null;
             self.setLed(at.fx[n], pulse === null ? fxOn(lit)
                 : self.FX_DIM + (lit ? (pulse ? 3 : 1) : (pulse ? 1 : 0)));
-            var set = engine.getValue(deck, "hotcue_" + (n + 1) + "_status") > 0;
-            self.setLed(at.hotcue[n], set ? color + 2 : 0);
         }
-        var unitNo = side + 1 + (self.shift || self.mode === self.MODE_FX34 ? 2 : 0);
-        at.assign.forEach(function(led, to) {
-            self.setLed(led, fxOn(engine.getValue("[EffectRack1_EffectUnit" + unitNo + "]",
-                "group_" + self.deck(to) + "_enable")));
+        var page = Math.round(engine.getValue(deck, "hotcue_page"));
+        at.hotcue.concat(at.nudge, [at.rev, at.cue]).forEach(function(led, n) {
+            var set = engine.getValue(deck, "hotcue_" + self.pad(deck, n) + "_status") > 0;
+            // Bank B holds the Smart Cues, so each pad has its part's colour.
+            self.setLed(led, set ? (page ? NILights.PART_COLOURS[n] : color) + 2 : 0);
         });
-        at.nudge.forEach(function(led) { self.setLed(led, self.DIM); });
+        // The arrows nudge.
+        at.assign.forEach(function(led) { self.setLed(led, self.FX_DIM); });
         // Loop: green while on, else barely white.
         self.setLed(at.loopPush, engine.getValue(deck, "loop_enabled") ? self.GREEN + 2 : self.DIM);
         self.setLed(at.play, self.GREEN + (!engine.getValue(deck, "play_indicator") ? 0
             : NILights.onBeat(deck) ? 3 : 2));
-        self.setLed(at.cue, self.BLUE + (engine.getValue(deck, "cue_indicator") ? 2 : 0));
-        self.setLed(at.rev, on(engine.getValue(deck, self.shift ? "slip_enabled" : "reverseroll")));
         // openDJ's default accent; a script can't read the one chosen.
         self.setLed(at.sync, self.outOfSync(side) ? (self.ticks % 4 < 2 ? self.ACCENT + 3 : 0)
             : self.ACCENT + (engine.getValue(deck, "sync_enabled") ? 2 : 0));

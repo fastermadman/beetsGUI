@@ -45,8 +45,7 @@ cd /Users/valdefar/Developer/beetsGUI && git fetch origin claude/project-thread-
 
 Under-lights show the track, buttons show the deck (`opendj-fix/lights.js`).
 
-- **X1 under:** beat of the bar in the track's key colour (two lamps, moving
-  away from you). All six blink from 8 bars before a drop, break or outro,
+- **X1 under:** still in the track's key colour; green on each beat in a loop. All six blink from 8 bars before a drop, break or outro,
   every beat from 4, solid in the last bar. White blink in the last 30 s.
 - **Z1 under:** bass and hats of the track in the key colour, following the EQ,
   dim with the fader down, white when clipping.
@@ -54,6 +53,12 @@ Under-lights show the track, buttons show the deck (`opendj-fix/lights.js`).
   switch: purple A+B, lime C+D. SYNC blinks out of tempo or beat.
 - **Effects:** tap to switch, hold to have it only while held. One with a
   division blinks at it; SHIFT + its knob sets it (1/8 to 4).
+- **X1 pads:** eight cues a deck (hot cue buttons, the two below, REV, CUE),
+  following openDJ's bank A/B; bank B in the Smart Cue colours. The arrows
+  nudge; SHIFT + arrow jumps by the loop length. FX routing and flux are no
+  longer on the X1.
+- **Z1 screens:** EQs fill from the middle; with every knob at rest, the whole
+  track, its key and the bars to the next part.
 - **Screens:** the X1's middle one shows both decks' waveforms, 8 beats wide.
 - **Needs** openDJ's Smart Cues on (pads 9-16) for the countdown and a
   trustworthy downbeat.

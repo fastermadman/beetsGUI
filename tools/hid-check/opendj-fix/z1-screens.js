@@ -142,13 +142,45 @@ TraktorZ1MK2.sideScreen = function(side) {
         return NIScreens.big(faders[k][0] + " " + "ABCD"[side + (this.cd ? 2 : 0)],
             Math.round(faders[k][1] * 100) + "%", pick(k), frame);
     }
+    var resting = !this.stems[side] && faders.every(function(f, i) {
+        return Math.abs(f[1] - 0.5) < 0.02 && pick(i) === null;
+    });
+    if (resting && engine.getValue(this.deck(side), "track_loaded")) {
+        return this.overviewScreen(side);
+    }
     var buf = NIScreens.buffer();
     for (var i = 0; i < 4; i++) {
-        NIScreens.fader(buf, i * 16, faders[i][0], faders[i][1], true, pick(i), frame);
-        // The centre detent.
-        NIScreens.box(buf, 64, i * 16, 1, 2);
-        NIScreens.box(buf, 64, i * 16 + 13, 1, 2);
+        NIScreens.fader(buf, i * 16, faders[i][0], faders[i][1], true, pick(i), frame,
+            !this.stems[side]);
     }
+    return buf;
+};
+
+// With every knob at rest: the whole track, what is played thinned out, its
+// key, and the bars to the next part or else the time left.
+TraktorZ1MK2.overviewScreen = function(side) {
+    var deck = this.deck(side);
+    var buf = NIScreens.buffer();
+    var duration = engine.getValue(deck, "duration");
+    var head = Math.round(127 * engine.getValue(deck, "playposition"));
+    if (duration > 0) {
+        var data = NILights.wave(deck, 128 / duration).data;
+        for (var x = 0; x * 4 + 3 < data.length && x < 128; x++) {
+            var h = Math.round(data[x * 4 + 3] / 255 * 19);
+            for (var y = 20 - h; y <= 20 + h; y++) {
+                if (x >= head || (x + y) % 2 === 0) {
+                    NIScreens.pixel(buf, x, y);
+                }
+            }
+        }
+    }
+    NIScreens.box(buf, head, 0, 2, 41);
+    NIScreens.text(buf, 0, 42, "12x24", NILights.keyText(deck));
+    var next = NILights.next(deck);
+    var left = Math.max(0, Math.round(duration * (1 - engine.getValue(deck, "playposition"))));
+    var right = next && next.beats <= 64 ? next.name + " " + Math.ceil(next.beats / 4)
+        : "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
+    NIScreens.text(buf, 128 - NIScreens.width("8x16", right), 46, "8x16", right);
     return buf;
 };
 

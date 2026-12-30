@@ -13,7 +13,7 @@ TraktorX1MK3.mixerRows = function(side) {
     var rows = ["HIGH", "MID", "LOW"].map(function(name, n) {
         // Lit while the band is in, dotted while its button kills it.
         return [name + " " + "AB"[side], engine.getParameter(eq, "parameter" + (3 - n)),
-            !engine.getValue(eq, "button_parameter" + (3 - n))];
+            !engine.getValue(eq, "button_parameter" + (3 - n)), true];
     });
     rows.push(["VOL " + "AB"[side], engine.getParameter(deck, "volume"), true]);
     return rows;
@@ -47,7 +47,7 @@ TraktorX1MK3.fxScreen = function(side) {
     }
     var buf = NIScreens.buffer();
     for (var r = 0; r < 4; r++) {
-        NIScreens.fader(buf, r * 16, rows[r][0], rows[r][1], rows[r][2], pick(r), frame);
+        NIScreens.fader(buf, r * 16, rows[r][0], rows[r][1], rows[r][2], pick(r), frame, rows[r][3]);
     }
     return buf;
 };
@@ -138,9 +138,9 @@ TraktorX1MK3.deckScreen = function(side) {
     var beat = NILights.beat(deck);
     var inBar = Math.floor(((beat % 4) + 4) % 4);
     for (var i = 0; i < 4; i++) {
-        NIScreens.frame(buf, 55 + i * 9, 34, 7, 6);
+        NIScreens.frame(buf, 55 + i * 10, 34, 9, 9);
         if (i === inBar) {
-            NIScreens.box(buf, 55 + i * 9, 34, 7, 6);
+            NIScreens.box(buf, 55 + i * 10, 34, 9, 9);
         }
     }
     if (looping) {
@@ -164,7 +164,7 @@ TraktorX1MK3.deckScreen = function(side) {
 
 // The middle screen's waveforms: 8 beats wide whatever the tempo, so two
 // decks in sync show their beats under each other.
-TraktorX1MK3.WAVE = {left: 9, width: 119, height: 24, beats: 8, head: 30};
+TraktorX1MK3.WAVE = {left: 9, width: 119, height: 19, beats: 8, head: 0};
 
 TraktorX1MK3.drawWave = function(buf, side, y) {
     var deck = this.deck(side), w = this.WAVE;
@@ -188,18 +188,12 @@ TraktorX1MK3.drawWave = function(buf, side, y) {
             NIScreens.box(buf, w.left + i, middle - h, 1, 2 * h + 1);
         }
     }
-    // A tick above and below on each beat, wider on the 1.
+    // Beat ticks, wider on the 1, on the edge facing the other deck.
     var beat = NILights.beat(deck), span = w.width / w.beats;
     var first = Math.ceil(beat - w.head / span);
     for (var b = first; (b - beat) * span + w.head < w.width; b++) {
         var x = w.left + Math.round((b - beat) * span + w.head);
-        var wide = NILights.mod(b, 4) === 0 ? 3 : 1;
-        NIScreens.box(buf, x, y, wide, 3);
-        NIScreens.box(buf, x, y + w.height - 3, wide, 3);
-    }
-    // Where the track is now.
-    for (var dot = y; dot < y + w.height; dot += 2) {
-        NIScreens.pixel(buf, w.left + w.head - 1, dot);
+        NIScreens.box(buf, x, side ? y - 3 : y + w.height, NILights.mod(b, 4) === 0 ? 4 : 1, 3);
     }
 };
 
@@ -212,7 +206,7 @@ TraktorX1MK3.pairScreen = function() {
         NIScreens.text(buf, 0, -1, "8x16", "MIX");
     }
     this.drawWave(buf, 0, 16);
-    this.drawWave(buf, 1, 40);
+    this.drawWave(buf, 1, 45);
     return buf;
 };
 
