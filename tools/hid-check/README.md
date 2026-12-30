@@ -21,8 +21,8 @@ The scripts also light idle buttons dim and active ones bright, and draw on
 the screens (white on black, Spleen font; `make_font.py` writes `font.js`).
 
 - **X1:** effect faders (solid on, dotted off), pickup arrows, deck title, time,
-  key and a phrase counter; the middle screen has master BPM and a phase meter per
-  deck (needs a build with `beat_position`). Empty hot cues are dark.
+  key and a counter; the middle screen has master BPM and both waveforms.
+  Empty hot cues are dark.
   MODE steps through A+B, C+D and a mixer (HIGH, MID, LOW, VOL). SHIFT + browse
   turn shifts the key, SHIFT + push resets it.
 - **Z1:** GAIN/HIGH/MID/LOW faders, the Mixer FX and Beat FX in the middle.
@@ -40,6 +40,24 @@ Quit openDJ first.
 ```bash
 cd /Users/valdefar/Developer/beetsGUI && git fetch origin claude/project-thread-2c30v3 && rm -rf /tmp/hidcheck/src && mkdir -p /tmp/hidcheck/src && git archive FETCH_HEAD tools/hid-check | tar -x -C /tmp/hidcheck/src && sh /tmp/hidcheck/src/tools/hid-check/run.sh
 ```
+
+## Under-lights and the new screens (2026-12-30, not yet seen on the devices)
+
+Under-lights show the track, buttons show the deck (`opendj-fix/lights.js`).
+
+- **X1 under:** beat of the bar in the track's key colour (middle four lamps,
+  ends on the 1). All six blink from 8 bars before a drop, break or outro,
+  every beat from 4, solid in the last bar. White blink in the last 30 s.
+- **Z1 under:** level meter in the key colour, dim with the fader down, white
+  when clipping.
+- **Buttons:** deck colours on X1 hot cues and Z1 EQ/STEMS and CUE. Z1 deck
+  switch: purple A+B, lime C+D. SYNC blinks out of tempo or beat. Active
+  effects pulse at their division.
+- **Screens:** the X1's middle one shows both decks' waveforms, 8 beats wide.
+- **Needs** openDJ's Smart Cues on (pads 9-16) for the countdown and a
+  trustworthy downbeat.
+- **To check:** which end lamp 1 is (`LAMPS`), whether the Z1's deck switch
+  lights (`SWITCH_LED`), beat timing and how smooth the waveforms scroll.
 
 ## Tools
 

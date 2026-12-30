@@ -40,7 +40,6 @@ TraktorX1MK3.ON = 0x7F;
 TraktorX1MK3.DIM = 0x7D;
 TraktorX1MK3.FX_ON = 0x0E;
 TraktorX1MK3.FX_DIM = 0x0C;
-TraktorX1MK3.RED = 0x06;
 
 TraktorX1MK3.init = function() {
     this.mode = this.MODE_FX12;
@@ -70,10 +69,12 @@ TraktorX1MK3.init = function() {
     if (now.length >= 24) {
         this.last = [0x01].concat(Array.from(now)).slice(0, 25);
     }
-    this.connectLights();
-    this.lightAll();
     this.sent = {};
     this.ticks = 0;
+    this.waves = [null, null];
+    this.sentLights = null;
+    this.connectLights();
+    this.lightAll();
     this.touched = [null, null];
     this.view = [null, null];
     this.knobs = [[], []];
@@ -87,14 +88,18 @@ TraktorX1MK3.init = function() {
         }
     }
     this.timer = engine.beginTimer(100, function() { TraktorX1MK3.tick(); });
+    // Faster than the screens, so the beat lands on the beat.
+    this.lightTimer = engine.beginTimer(40, function() { TraktorX1MK3.lightAll(); });
 };
 
 TraktorX1MK3.shutdown = function() {
     engine.stopTimer(this.timer);
+    engine.stopTimer(this.lightTimer);
     for (var i = 0; i < 5; i++) {
         NIScreens.show(this.sent, i, NIScreens.blank());
     }
     this.leds = new Uint8Array(49);
+    this.sentLights = null;
     this.send();
 };
 
@@ -384,6 +389,11 @@ TraktorX1MK3.setLed = function(offset, value) {
 };
 
 TraktorX1MK3.send = function() {
+    var now = this.leds.join();
+    if (now === this.sentLights) {
+        return;
+    }
+    this.sentLights = now;
     controller.sendOutputReport(0x80, this.leds.buffer);
 };
 
@@ -428,32 +438,68 @@ TraktorX1MK3.LIGHTS = [{
     glow: [37, 38, 39, 40, 41, 42],
 }];
 
-// Colour codes as on the Z1 MK2: the code is dim, +2 is bright. Hot cues are
-// blue on decks A and B and orange on C and D, as in Traktor.
-TraktorX1MK3.DECK_COLORS = [0x2C, 0x0C];
 TraktorX1MK3.GREEN = 0x1C;
 TraktorX1MK3.BLUE = 0x2C;
 TraktorX1MK3.ACCENT = 0x30;
+// The six lamps under each side, front to back. Not checked on the device.
+TraktorX1MK3.LAMPS = [0, 1, 2, 3, 4, 5];
 
-// The palette colour nearest a 0xRRGGBB value.
-TraktorX1MK3.PALETTE = [[255, 0, 0], [255, 63, 0], [255, 127, 0], [255, 207, 0], [255, 255, 0],
-    [127, 255, 0], [0, 255, 0], [0, 255, 127], [0, 255, 255], [0, 127, 255], [0, 0, 255],
-    [63, 0, 255], [127, 0, 255], [255, 0, 255], [255, 0, 127], [255, 0, 63], [255, 255, 255]];
-TraktorX1MK3.nearest = function(rgb) {
-    var c = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255];
-    var top = Math.max(c[0], c[1], c[2], 1);
-    var best = 0, score = Infinity;
-    this.PALETTE.forEach(function(p, n) {
-        var d = 0;
-        for (var i = 0; i < 3; i++) {
-            d += Math.pow(c[i] * 255 / top - p[i], 2);
+// Under one side. Most urgent first: the track ending (white), a countdown to
+// the next part (all lamps, faster as it nears), else the beat of the bar on
+// the middle four lamps, brightest on the 1, which the end lamps frame.
+TraktorX1MK3.glow = function(deck) {
+    var out = [0, 0, 0, 0, 0, 0];
+    var fill = function(v) { return out.map(function() { return v; }); };
+    if (!engine.getValue(deck, "track_loaded")) {
+        return out;
+    }
+    if (NILights.ending(deck)) {
+        return this.ticks % 10 < 5 ? fill(NILights.WHITE + 2) : out;
+    }
+    var colour = NILights.keyColour(deck);
+    var on = NILights.onBeat(deck);
+    var next = NILights.next(deck);
+    if (next && next.beats <= 32) {
+        if (next.beats <= 4) {
+            return fill(colour + 3);
         }
-        if (d < score) {
-            score = d;
-            best = n;
-        }
-    });
-    return (best + 1) << 2;
+        var bar = NILights.mod(Math.floor(NILights.beat(deck)), 4);
+        return fill(on && (next.beats <= 16 || bar === 0) ? colour + 3 : colour);
+    }
+    if (!engine.getValue(deck, "play")) {
+        return fill(colour);
+    }
+    var step = NILights.mod(Math.floor(NILights.beat(deck)), 4);
+    out[step + 1] = colour + (step === 0 ? 3 : 1);
+    // The ends frame the 1.
+    if (step === 0) {
+        out[0] = out[5] = colour;
+    }
+    return out;
+};
+
+// Whether a deck should blink SYNC: both shown decks play, and it is the one
+// out of tempo or off the beat (the follower: not the leader, else the quieter).
+TraktorX1MK3.outOfSync = function(side) {
+    var a = this.deck(0), b = this.deck(1);
+    if (!engine.getValue(a, "play") || !engine.getValue(b, "play")) {
+        return false;
+    }
+    var ratio = engine.getValue(a, "bpm") / engine.getValue(b, "bpm");
+    var tempo = [0.5, 1, 2].some(function(r) { return Math.abs(ratio - r) < 0.001 * r; });
+    var drift = NILights.mod(NILights.beat(a) - NILights.beat(b), 1);
+    if (tempo && Math.min(drift, 1 - drift) < 0.12) {
+        return false;
+    }
+    var follower;
+    if (engine.getValue(a, "sync_leader") > 0) {
+        follower = 1;
+    } else if (engine.getValue(b, "sync_leader") > 0) {
+        follower = 0;
+    } else {
+        follower = engine.getValue(a, "volume") < engine.getValue(b, "volume") ? 0 : 1;
+    }
+    return side === follower;
 };
 
 TraktorX1MK3.lightAll = function() {
@@ -465,7 +511,7 @@ TraktorX1MK3.lightAll = function() {
     this.setLed(34, this.mode === this.MODE_MIXER ? this.GREEN + 2 : on(this.cd));
     this.LIGHTS.forEach(function(at, side) {
         var deck = self.deck(side);
-        var color = self.DECK_COLORS[self.cd ? 1 : 0];
+        var color = NILights.deckColour(deck);
         for (var n = 0; n < 4; n++) {
             var lit;
             if (self.mode === self.MODE_MIXER) {
@@ -476,10 +522,11 @@ TraktorX1MK3.lightAll = function() {
                 lit = n === 0 ? engine.getValue(unit, "enabled")
                     : engine.getValue(unit.slice(0, -1) + "_Effect" + n + "]", "enabled");
             }
-            self.setLed(at.fx[n], fxOn(lit));
+            // An active effect pulses at its unit's division.
+            var pulse = lit && self.mode !== self.MODE_MIXER ? NILights.pulse(self.unit(side)) : null;
+            self.setLed(at.fx[n], pulse === null ? fxOn(lit) : self.FX_DIM + (pulse ? 3 : 1));
             var set = engine.getValue(deck, "hotcue_" + (n + 1) + "_status") > 0;
-            var rgb = engine.getValue(deck, "hotcue_" + (n + 1) + "_color");
-            self.setLed(at.hotcue[n], set ? (rgb > 0 ? self.nearest(rgb) : color) + 2 : 0);
+            self.setLed(at.hotcue[n], set ? color + 2 : 0);
         }
         var unitNo = side + 1 + (self.shift || self.mode === self.MODE_FX34 ? 2 : 0);
         at.assign.forEach(function(led, to) {
@@ -490,19 +537,15 @@ TraktorX1MK3.lightAll = function() {
         // Loop: blinking green while on, else barely white.
         self.setLed(at.loopPush, !engine.getValue(deck, "loop_enabled") ? self.DIM
             : self.ticks % 10 < 5 ? self.GREEN + 2 : 0);
-        self.setLed(at.play, self.GREEN + (engine.getValue(deck, "play_indicator") ? 2 : 0));
+        self.setLed(at.play, self.GREEN + (!engine.getValue(deck, "play_indicator") ? 0
+            : NILights.onBeat(deck) ? 3 : 2));
         self.setLed(at.cue, self.BLUE + (engine.getValue(deck, "cue_indicator") ? 2 : 0));
         self.setLed(at.rev, on(engine.getValue(deck, self.shift ? "slip_enabled" : "reverseroll")));
         // openDJ's default accent; a script can't read the one chosen.
-        self.setLed(at.sync, self.ACCENT + (engine.getValue(deck, "sync_enabled") ? 2 : 0));
-        // Underglow as in Traktor: green while a loop is active, blinking
-        // red when the playing track is near its end.
-        var glow = engine.getValue(deck, "loop_enabled") ? self.GREEN + 2 : 0;
-        var left = self.remaining(deck);
-        if (engine.getValue(deck, "play") && left > 0 && left < 30) {
-            glow = self.ticks % 10 < 5 ? self.RED : 0;
-        }
-        at.glow.forEach(function(led) { self.setLed(led, glow); });
+        self.setLed(at.sync, self.outOfSync(side) ? (self.ticks % 4 < 2 ? self.ACCENT + 3 : 0)
+            : self.ACCENT + (engine.getValue(deck, "sync_enabled") ? 2 : 0));
+        var glow = self.glow(deck);
+        at.glow.forEach(function(led, n) { self.setLed(led, glow[self.LAMPS[n]]); });
     });
     this.send();
 };

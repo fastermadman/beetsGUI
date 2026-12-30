@@ -78,25 +78,18 @@ TraktorX1MK3.loopIcon = function(buf, x, y, on) {
     }
 };
 
-// The beat the track is at. openDJ 0.9.8 has no beat_position, so there it
-// is counted from the start of the file, which ignores where the grid starts.
-TraktorX1MK3.beat = function(deck) {
-    var beat = engine.getValue(deck, "beat_position");
-    if (beat) {
-        return beat;
-    }
-    var bpm = engine.getValue(deck, "file_bpm") || engine.getValue(deck, "bpm");
-    return engine.getValue(deck, "playposition") * engine.getValue(deck, "duration") * bpm / 60;
-};
-
 // Where the track is in its phrase. A build of openDJ that shares its smart
 // counter gives the part and the number; otherwise bars to the next 16.
 TraktorX1MK3.counter = function(deck) {
+    var next = NILights.next(deck);
+    if (next && next.beats <= 64) {
+        return {number: String(Math.ceil(next.beats / 4)), name: next.name};
+    }
     var part = engine.getText(deck, "part");
     if (part) {
         return {number: engine.getText(deck, "part_count"), name: part.toUpperCase()};
     }
-    var beat = this.beat(deck);
+    var beat = NILights.beat(deck);
     var bar = Math.floor(Math.max(0, beat) / 4);
     return {number: String(16 - bar % 16), name: "BARS"};
 };
@@ -137,7 +130,7 @@ TraktorX1MK3.deckScreen = function(side) {
         NIScreens.text(buf, 49 - NIScreens.width("16x32", number) + dx, 14, "16x32", number);
     }
     NIScreens.text(buf, 55, 18, "8x16", count.name.slice(0, 5));
-    var beat = this.beat(deck);
+    var beat = NILights.beat(deck);
     var inBar = Math.floor(((beat % 4) + 4) % 4);
     for (var i = 0; i < 4; i++) {
         NIScreens.frame(buf, 55 + i * 9, 34, 7, 6);
@@ -164,46 +157,72 @@ TraktorX1MK3.deckScreen = function(side) {
     return buf;
 };
 
-// How far a deck's beat is ahead of the reference deck's, -0.5 to 0.5 beats,
-// or null unless both play. The reference is the sync leader, else the other
-// shown deck. Needs beat_position, which openDJ 0.9.8 does not have.
-TraktorX1MK3.phase = function(side) {
-    var deck = this.deck(side);
-    var leader = [1, 2, 3, 4].map(function(d) { return "[Channel" + d + "]"; })
-        .filter(function(d) { return engine.getValue(d, "sync_leader") > 0; })[0];
-    var other = leader || this.deck(0);
-    if (!engine.getValue(deck, "play") || !engine.getValue(other, "play")) {
-        return null;
+// The middle screen's waveforms: 8 beats wide whatever the tempo, so two
+// decks in sync show their beats under each other.
+TraktorX1MK3.WAVE = {left: 9, width: 119, height: 24, beats: 8, head: 30};
+
+// The deck's waveform at this many slices a beat, fetched once a track (and
+// again every 2 s while the analysis has not reached the end).
+TraktorX1MK3.wave = function(side, deck) {
+    var bpm = NILights.bpm(deck);
+    var duration = engine.getValue(deck, "duration");
+    var perSecond = this.WAVE.width / this.WAVE.beats * bpm / 60;
+    var key = deck + " " + duration + " " + bpm;
+    var had = this.waves[side];
+    var short = had && had.data.length / 4 < duration * perSecond - 2;
+    if (!had || had.key !== key || (short && this.ticks - had.at >= 20)) {
+        had = this.waves[side] = {key: key, at: this.ticks, perSecond: perSecond,
+            data: engine.getWaveform(deck, perSecond)};
     }
-    var a = engine.getValue(other, "beat_position"), b = engine.getValue(deck, "beat_position");
-    if (!a || !b) {
-        return null;
-    }
-    return (b - a) - Math.round(b - a);
+    return had;
 };
 
-// The middle screen: master tempo, and a slim phase meter for each deck.
+TraktorX1MK3.drawWave = function(buf, side, y) {
+    var deck = this.deck(side), w = this.WAVE;
+    NIScreens.text(buf, 0, y + 4, "8x16", "ABCD"[side + (this.cd ? 2 : 0)]);
+    if (!engine.getValue(deck, "track_loaded") || !NILights.bpm(deck)) {
+        return;
+    }
+    var wave = this.wave(side, deck);
+    var now = NILights.seconds(deck);
+    var from = Math.round(now * wave.perSecond) - w.head;
+    var middle = y + w.height / 2;
+    for (var i = 0; i < w.width; i++) {
+        var at = from + i;
+        if (at >= 0 && at * 4 + 3 < wave.data.length) {
+            var h = Math.round(wave.data[at * 4 + 3] / 255 * (w.height / 2 - 3));
+            NIScreens.box(buf, w.left + i, middle - h, 1, 2 * h + 1);
+        }
+    }
+    // A tick above and below on each beat, wider on the 1.
+    var beat = NILights.beat(deck), span = w.width / w.beats;
+    var first = Math.ceil(beat - w.head / span);
+    for (var b = first; (b - beat) * span + w.head < w.width; b++) {
+        var x = w.left + Math.round((b - beat) * span + w.head);
+        var wide = NILights.mod(b, 4) === 0 ? 3 : 1;
+        NIScreens.box(buf, x, y, wide, 3);
+        NIScreens.box(buf, x, y + w.height - 3, wide, 3);
+    }
+    // Where the track is now.
+    for (var dot = y; dot < y + w.height; dot += 2) {
+        NIScreens.pixel(buf, w.left + w.head - 1, dot);
+    }
+};
+
+// The middle screen: master tempo, and the two decks' waveforms.
 TraktorX1MK3.pairScreen = function() {
     var buf = NIScreens.buffer();
     var bpm = NIScreens.masterBpm();
-    NIScreens.centre(buf, 64, 0, "16x32", bpm > 0 ? bpm.toFixed(1) : "-");
+    NIScreens.centre(buf, 64, -1, "8x16", bpm > 0 ? bpm.toFixed(1) : "-");
     if (this.mode === this.MODE_MIXER) {
-        NIScreens.text(buf, 0, 0, "8x16", "MIX");
+        NIScreens.text(buf, 0, -1, "8x16", "MIX");
     }
-    for (var side = 0; side < 2; side++) {
-        var y = 37 + side * 14;
-        NIScreens.text(buf, 0, y - 3, "8x16", "ABCD"[side + (this.cd ? 2 : 0)]);
-        NIScreens.frame(buf, 14, y + 2, 114, 6);
-        NIScreens.box(buf, 70, y, 2, 10);
-        var phase = this.phase(side);
-        if (phase !== null) {
-            NIScreens.box(buf, 68 + Math.round(phase * 108), y + 1, 6, 8);
-        }
-    }
+    this.drawWave(buf, 0, 16);
+    this.drawWave(buf, 1, 40);
     return buf;
 };
 
-// Ten times a second: redraw what changed, and blink the underglow.
+// Ten times a second: redraw what changed.
 TraktorX1MK3.tick = function() {
     this.ticks++;
     NIScreens.show(this.sent, 0, this.fxScreen(0));
@@ -211,7 +230,4 @@ TraktorX1MK3.tick = function() {
     NIScreens.show(this.sent, 2, this.fxScreen(1));
     NIScreens.show(this.sent, 3, this.deckScreen(0));
     NIScreens.show(this.sent, 4, this.deckScreen(1));
-    if (this.ticks % 5 === 0) {
-        this.lightAll();
-    }
 };

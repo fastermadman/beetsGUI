@@ -14,6 +14,53 @@ TraktorZ1MK2.FX_COLOURS = [0x0C, 0x04, 0x1C, 0x2C, 0x14, 0x30, 0x24];
 TraktorZ1MK2.HELD_PRESETS = [6, 7];
 TraktorZ1MK2.LONG = 5;
 TraktorZ1MK2.BEAT_FX = "[EffectRack1_EffectUnit5_Effect1]";
+// The six lamps under each side, front to back. Not checked on the device.
+TraktorZ1MK2.LAMPS = [0, 1, 2, 3, 4, 5];
+// The deck switch's light: openDJ leaves this byte dark. Not checked either.
+TraktorZ1MK2.SWITCH_LED = 22;
+
+// Under one side: the deck's level in its key colour, dim with the fader
+// down, one step brighter on the beat, all white when it clips.
+TraktorZ1MK2.glow = function(deck) {
+    var out = [0, 0, 0, 0, 0, 0];
+    if (engine.getValue(deck, "peak_indicator") > 0) {
+        return out.map(function() { return NILights.WHITE + 2; });
+    }
+    if (!engine.getValue(deck, "track_loaded")) {
+        return out;
+    }
+    var colour = NILights.keyColour(deck);
+    var heard = engine.getValue(deck, "volume") > 0.05;
+    var lit = Math.round(6 * engine.getValue(deck, "vu_meter"));
+    var shade = !heard ? 0 : NILights.onBeat(deck) ? 3 : 2;
+    for (var i = 0; i < 6; i++) {
+        out[i] = i < lit ? colour + shade : 0;
+    }
+    // A loaded deck is never fully dark.
+    out[0] = out[0] || colour;
+    return out;
+};
+
+// The lights that say more than openDJ's script does, set just before sending.
+TraktorZ1MK2.overlay = function() {
+    for (var side = 0; side < 2; side++) {
+        var deck = this.deck(side);
+        var colour = NILights.deckColour(deck);
+        var stems = engine.getValue(deck, "stem_count") > 0;
+        // EQ or STEMS: the one in use bright.
+        this.leds[side ? 23 : 20] = colour + (this.stems[side] ? 0 : 2);
+        this.leds[side ? 24 : 21] = stems ? colour + (this.stems[side] ? 2 : 0) : 0;
+        this.leds[32 + side] = colour + (engine.getValue(deck, "pfl") ? 2 : 0);
+        var glow = this.glow(deck);
+        for (var i = 0; i < 6; i++) {
+            this.leds[34 + 6 * side + i] = glow[this.LAMPS[i]];
+        }
+    }
+    this.leds[this.SWITCH_LED] = NILights.PAIR[this.cd ? 1 : 0] + 2;
+    var on = engine.getValue(this.BEAT_FX, "enabled");
+    var pulse = on ? NILights.pulse("[EffectRack1_EffectUnit5]") : null;
+    this.leds[31] = this.WHITE + (pulse === null ? (on ? 2 : 0) : pulse ? 3 : 0);
+};
 
 // Where the knobs of one side are, from an input report.
 TraktorZ1MK2.readKnobs = function(data) {
@@ -98,12 +145,16 @@ TraktorZ1MK2.middleScreen = function() {
     var buf = NIScreens.buffer();
     var name = this.mixerName(0);
     if (this.mixerName(1) === name) {
-        NIScreens.centre(buf, 64, 4, name.length <= 8 ? "16x32" : "12x24", name);
+        NIScreens.centre(buf, 64, 4, name.length <= 6 ? "16x32" : "12x24", name);
     } else {
         // The channels differ: left one on top.
         var letters = this.cd ? "CD" : "AB";
         NIScreens.centre(buf, 64, 3, "8x16", letters[0] + " " + name);
         NIScreens.centre(buf, 64, 23, "8x16", letters[1] + " " + this.mixerName(1));
+    }
+    if (this.mixerName(1) === name) {
+        NIScreens.text(buf, 0, 4, "8x16", this.cd ? "C" : "A");
+        NIScreens.text(buf, 120, 4, "8x16", this.cd ? "D" : "B");
     }
     var on = engine.getValue(this.BEAT_FX, "enabled");
     NIScreens.box(buf, 0, 44, 128, on ? 20 : 1);
@@ -200,10 +251,24 @@ TraktorZ1MK2.tick = function() {
     var shutdown = TraktorZ1MK2.shutdown;
     var incoming = TraktorZ1MK2.incomingData;
     var lightAll = TraktorZ1MK2.lightAll;
+    var send = TraktorZ1MK2.send;
+
+    TraktorZ1MK2.send = function() {
+        if (!this.dark) {
+            this.overlay();
+        }
+        var now = this.leds.join();
+        if (now !== this.sentLights) {
+            this.sentLights = now;
+            send.apply(this, arguments);
+        }
+    };
 
     TraktorZ1MK2.init = function() {
         this.ticks = 0;
         this.sent = {};
+        this.sentLights = null;
+        this.dark = false;
         this.touched = [null, null];
         this.middle = null;
         this.filterHeld = null;
@@ -224,17 +289,20 @@ TraktorZ1MK2.tick = function() {
         var self = this;
         this.connections.push(engine.makeConnection(this.BEAT_FX, "enabled", function() { self.lightAll(); }));
         this.timer = engine.beginTimer(100, function() { TraktorZ1MK2.tick(); });
+        this.lightTimer = engine.beginTimer(40, function() { TraktorZ1MK2.send(); });
     };
 
     TraktorZ1MK2.shutdown = function() {
         engine.stopTimer(this.timer);
+        engine.stopTimer(this.lightTimer);
+        this.dark = true;
         for (var i = 0; i < 3; i++) {
             NIScreens.show(this.sent, i, NIScreens.blank());
         }
         shutdown.apply(this, arguments);
     };
 
-    // Each Mixer FX has its colour; FX ON shows the one in use on its channel. The FILTER button's light shows the Beat FX.
+    // Each Mixer FX has its colour; FX ON shows the one in use on its channel.
     TraktorZ1MK2.lightAll = function() {
         lightAll.apply(this, arguments);
         for (var side = 0; side < 2; side++) {
@@ -253,7 +321,6 @@ TraktorZ1MK2.tick = function() {
             }
             this.leds[27 + n] = this.FX_COLOURS[preset2 - 1] + (chosen.indexOf(preset2) >= 0 ? 2 : 0);
         }
-        this.leds[31] = this.WHITE + (engine.getValue(this.BEAT_FX, "enabled") ? 2 : 0);
         this.send();
     };
 
