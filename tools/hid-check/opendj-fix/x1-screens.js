@@ -132,32 +132,35 @@ TraktorX1MK3.deckScreen = function(side) {
     var count = this.counter(deck);
     var number = String(count.number).slice(0, 3);
     for (var dx = 0; dx < 3; dx++) {
-        NIScreens.text(buf, 49 - NIScreens.width("16x32", number) + dx, 14, "16x32", number);
+        NIScreens.text(buf, 71 - NIScreens.width("16x32", number) + dx, 16, "16x32", number);
     }
-    NIScreens.text(buf, 55, 18, "8x16", count.name.slice(0, 5));
     var beat = NILights.beat(deck);
     var inBar = Math.floor(((beat % 4) + 4) % 4);
     for (var i = 0; i < 4; i++) {
-        NIScreens.frame(buf, 55 + i * 10, 34, 9, 9);
+        NIScreens.frame(buf, 76 + i * 10, 32, 9, 9);
         if (i === inBar) {
-            NIScreens.box(buf, 55 + i * 10, 34, 9, 9);
+            NIScreens.box(buf, 76 + i * 10, 32, 9, 9);
         }
     }
+    // A loop takes the part's name's place.
     if (looping) {
-        NIScreens.box(buf, 96, 18, 32, 19);
-        this.loopIcon(buf, 97, 22, 0);
+        NIScreens.box(buf, 76, 17, 32, 14);
+        this.loopIcon(buf, 77, 18, 0);
         if (!blink) {
-            NIScreens.text(buf, 111, 19, "8x16", loop.text, 0);
+            NIScreens.text(buf, 91, 16, "8x16", loop.text, 0);
             if (loop.fraction) {
-                NIScreens.box(buf, 112, 20, loop.text.length * 8 - 2, 1, 0);
+                NIScreens.box(buf, 92, 17, loop.text.length * 8 - 2, 1, 0);
             }
         }
+    } else {
+        NIScreens.text(buf, 76, 16, "8x16", count.name.slice(0, 5));
     }
+    // The key under the deck letter, the time left toward the end.
+    NIScreens.text(buf, 0, 31, "12x24", this.key(deck).slice(0, 3));
     var left = Math.max(0, Math.round(this.remaining(deck)));
-    NIScreens.text(buf, 2, 41, "8x16", "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2));
-    var key = this.key(deck).slice(0, 3);
-    NIScreens.text(buf, 126 - NIScreens.width("12x24", key), 35, "12x24", key);
-    NIScreens.progress(buf, 55, 9, engine.getValue(deck, "playposition"));
+    var time = "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
+    NIScreens.text(buf, 126 - NIScreens.width("8x16", time), 41, "8x16", time);
+    NIScreens.progress(buf, 58, 5, engine.getValue(deck, "playposition"));
     return buf;
 };
 

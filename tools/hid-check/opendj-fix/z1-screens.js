@@ -189,7 +189,7 @@ TraktorZ1MK2.waveScreen = function(side) {
     var right = next && next.beats <= 64 ? next.name + " " + Math.ceil(next.beats / 4)
         : "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
     NIScreens.text(buf, 128 - NIScreens.width("8x16", right), 39, "8x16", right);
-    NIScreens.progress(buf, 56, 8, engine.getValue(deck, "playposition"));
+    NIScreens.progress(buf, 58, 5, engine.getValue(deck, "playposition"));
     return buf;
 };
 
