@@ -137,7 +137,7 @@ TraktorZ1MK2.sideScreen = function(side) {
     var pick = function(k) { return NIScreens.pick(knobs[k], faders[k][1]); };
     var turned = touched && this.ticks < touched.until ? touched.k : null;
     if (!this.stems[side] && engine.getValue(this.deck(side), "track_loaded")) {
-        var screen = this.waveScreen(side);
+        var screen = this.waveScreen(side, turned !== null);
         if (turned === 4) {
             this.amount(screen, this.mixerName(side), this.filterText(side), null, frame);
         } else if (turned !== null) {
@@ -179,11 +179,16 @@ TraktorZ1MK2.amount = function(buf, name, value, pick, frame) {
 
 // The track's progress, the waveform, then under a hairline the key, the bars
 // to the next part when one is coming, and the time left.
-TraktorZ1MK2.waveScreen = function(side) {
+// raised: the waveform moves up, smaller, to leave room for a knob's amount.
+TraktorZ1MK2.waveScreen = function(side, raised) {
     var deck = this.deck(side);
     var buf = NIScreens.buffer();
     NIScreens.progress(buf, 0, engine.getValue(deck, "playposition"));
-    NIScreens.wave(buf, deck, 0, 128, 25, 18, 11);
+    if (raised) {
+        NIScreens.wave(buf, deck, 0, 128, 15, 9, 7);
+    } else {
+        NIScreens.wave(buf, deck, 0, 128, 25, 18, 11);
+    }
     NIScreens.beats(buf, deck, 0, 128, 45, 3);
     NIScreens.box(buf, 0, 48, 128, 1);
     var key = NILights.keyText(deck);
