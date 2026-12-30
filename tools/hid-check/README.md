@@ -51,8 +51,9 @@ Under-lights show the track, buttons show the deck (`opendj-fix/lights.js`).
 - **Z1 under:** level meter in the key colour, dim with the fader down, white
   when clipping.
 - **Buttons:** deck colours on X1 hot cues and Z1 EQ/STEMS and CUE. Z1 deck
-  switch: purple A+B, lime C+D. SYNC blinks out of tempo or beat. Active
-  effects pulse at their division.
+  switch: purple A+B, lime C+D. SYNC blinks out of tempo or beat.
+- **Effects:** one with a division blinks at it, dim while off; hold its
+  button and turn its knob to set the division (1/8 to 4).
 - **Screens:** the X1's middle one shows both decks' waveforms, 8 beats wide.
 - **Needs** openDJ's Smart Cues on (pads 9-16) for the countdown and a
   trustworthy downbeat.

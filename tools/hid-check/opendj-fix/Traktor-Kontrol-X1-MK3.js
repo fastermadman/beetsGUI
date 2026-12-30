@@ -72,6 +72,8 @@ TraktorX1MK3.init = function() {
     this.sent = {};
     this.ticks = 0;
     this.waves = [null, null];
+    this.held = [null, null];
+    this.division = [null, null];
     this.sentLights = null;
     this.connectLights();
     this.lightAll();
@@ -149,6 +151,8 @@ TraktorX1MK3.incomingData = function(data) {
             this.mode = (this.mode + 1) % 3;
             this.cd = this.mode === this.MODE_FX34;
             this.touched = [null, null];
+            this.division = [null, null];
+            this.held = [null, null];
             this.lightAll();
         }
     });
@@ -224,8 +228,23 @@ TraktorX1MK3.knob = function(side, k, value) {
         return;
     }
     var unit = this.unit(side);
-    // Show this knob large on its screen for a moment.
     this.knobs[side][k] = value;
+    var held = this.held[side];
+    if (held && held.n === k) {
+        // Past the knob's jitter.
+        held.from = held.from === undefined ? value : held.from;
+        if (held.turned || Math.abs(value - held.from) > 0.02) {
+            held.turned = true;
+            var size = this.DIVISIONS[Math.min(5, Math.floor(value * 6))];
+            var sign = engine.getValue(held.group, "beats") < 0 ? -1 : 1;
+            engine.setValue(held.group, "beats", sign * size);
+            this.division[side] = {group: held.group, until: this.ticks + NIScreens.HOLD};
+            this.touched[side] = null;
+        }
+        return;
+    }
+    this.division[side] = null;
+    // Show this knob large on its screen for a moment.
     this.touched[side] = {k: k, until: this.ticks + NIScreens.HOLD};
     if (k === 0) {
         engine.setParameter(unit, "mix", value);
@@ -234,7 +253,27 @@ TraktorX1MK3.knob = function(side, k, value) {
     }
 };
 
+TraktorX1MK3.effect = function(side, n) {
+    return this.unit(side).slice(0, -1) + "_Effect" + n + "]";
+};
+
+// The divisions a knob picks from; openDJ limits what an effect can't do.
+TraktorX1MK3.DIVISIONS = [0.125, 0.25, 0.5, 1, 2, 4];
+
+// Holding an effect's button and turning its knob sets its division, so such
+// a button switches the effect when it is let go. Others switch at once.
 TraktorX1MK3.fxButton = function(side, n, down) {
+    var held = this.held[side];
+    if (!down && held && held.n === n) {
+        this.held[side] = null;
+        if (held.turned) {
+            // The knob has moved on: don't let the effect jump to it.
+            engine.softTakeoverIgnoreNextValue(held.group, "meta");
+        } else {
+            script.toggleControl(held.group, "enabled");
+        }
+        return;
+    }
     if (!down) {
         return;
     }
@@ -252,8 +291,10 @@ TraktorX1MK3.fxButton = function(side, n, down) {
         script.toggleControl(unit, "enabled");
     } else if (this.shift) {
         script.triggerControl(unit.slice(0, -1) + "_Effect" + n + "]", "next_effect");
+    } else if (engine.getValue(this.effect(side, n), "beats")) {
+        this.held[side] = {n: n, group: this.effect(side, n), from: this.knobs[side][n], turned: false};
     } else {
-        script.toggleControl(unit.slice(0, -1) + "_Effect" + n + "]", "enabled");
+        script.toggleControl(this.effect(side, n), "enabled");
     }
 };
 
@@ -522,9 +563,11 @@ TraktorX1MK3.lightAll = function() {
                 lit = n === 0 ? engine.getValue(unit, "enabled")
                     : engine.getValue(unit.slice(0, -1) + "_Effect" + n + "]", "enabled");
             }
-            // An active effect pulses at its unit's division.
-            var pulse = lit && self.mode !== self.MODE_MIXER ? NILights.pulse(self.unit(side)) : null;
-            self.setLed(at.fx[n], pulse === null ? fxOn(lit) : self.FX_DIM + (pulse ? 3 : 1));
+            // An effect with a division blinks at it, dim while off.
+            var pulse = n > 0 && self.mode !== self.MODE_MIXER
+                ? NILights.pulse(self.effect(side, n)) : null;
+            self.setLed(at.fx[n], pulse === null ? fxOn(lit)
+                : self.FX_DIM + (lit ? (pulse ? 3 : 1) : (pulse ? 1 : 0)));
             var set = engine.getValue(deck, "hotcue_" + (n + 1) + "_status") > 0;
             self.setLed(at.hotcue[n], set ? color + 2 : 0);
         }

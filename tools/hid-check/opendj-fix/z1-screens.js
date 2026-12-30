@@ -58,8 +58,9 @@ TraktorZ1MK2.overlay = function() {
     }
     this.leds[this.SWITCH_LED] = NILights.PAIR[this.cd ? 1 : 0] + 2;
     var on = engine.getValue(this.BEAT_FX, "enabled");
-    var pulse = on ? NILights.pulse("[EffectRack1_EffectUnit5]") : null;
-    this.leds[31] = this.WHITE + (pulse === null ? (on ? 2 : 0) : pulse ? 3 : 0);
+    var pulse = NILights.pulse(this.BEAT_FX);
+    this.leds[31] = this.WHITE + (pulse === null ? (on ? 2 : 0)
+        : on ? (pulse ? 3 : 1) : (pulse ? 1 : 0));
 };
 
 // Where the knobs of one side are, from an input report.
@@ -167,8 +168,8 @@ TraktorZ1MK2.showMiddle = function(title, value) {
 };
 
 TraktorZ1MK2.showBeatFx = function() {
-    var beats = engine.getValue("[EffectRack1_EffectUnit5]", "beats");
-    var length = !beats ? "" : beats < 1 ? " 1/" + Math.round(1 / beats) : " " + beats;
+    var beats = engine.getValue(this.BEAT_FX, "beats");
+    var length = beats ? " " + NILights.division(beats) : "";
     var on = engine.getValue(this.BEAT_FX, "enabled");
     this.showMiddle((on ? "BEAT FX" : "BEAT FX OFF") + length, NIScreens.effectName(this.BEAT_FX));
 };

@@ -90,16 +90,25 @@ NILights.ending = function(deck) {
     return engine.getValue(deck, "play") > 0 && left > 0 && left < 30;
 };
 
-// The pulse of an effect unit's division on a button: true or false while
-// pulsing, null to stay solid (nothing playing, or faster than 1/4 beat).
-NILights.pulse = function(unit) {
-    var size = engine.getValue(unit, "beats");
+// The pulse of an effect's division on its button: true or false while
+// pulsing, null to stay steady (no division, such as a slider effect, faster
+// than 1/4 beat, or nothing playing). openDJ keeps "beats" at 0 for an effect
+// without a division, and negative for a reversed sweep.
+NILights.pulse = function(effect) {
+    var size = Math.abs(engine.getValue(effect, "beats"));
     if (size < 0.25) {
         return null;
     }
+    var unit = effect.replace(/_Effect\d+\]$/, "]");
     var playing = [1, 2, 3, 4].map(function(d) { return "[Channel" + d + "]"; })
         .filter(function(d) { return engine.getValue(d, "play") > 0; });
     var assigned = playing.filter(function(d) { return engine.getValue(unit, "group_" + d + "_enable") > 0; });
     var deck = assigned[0] || playing[0];
     return deck ? this.mod(this.beat(deck) / size, 1) < 0.5 : null;
+};
+
+// A division as it is written: 1/4, 1, 2.
+NILights.division = function(size) {
+    var n = Math.abs(size);
+    return n < 1 ? "1/" + Math.round(1 / n) : String(n);
 };

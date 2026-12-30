@@ -35,6 +35,11 @@ TraktorX1MK3.fxScreen = function(side) {
     var rows = this.mode === this.MODE_MIXER ? this.mixerRows(side) : this.effectRows(side);
     var self = this;
     var pick = function(k) { return NIScreens.pick(self.knobs[side][k], rows[k][1]); };
+    var division = this.division[side];
+    if (division && this.ticks < division.until) {
+        return NIScreens.titled(NIScreens.effectName(division.group),
+            NILights.division(engine.getValue(division.group, "beats")));
+    }
     var touched = this.touched[side];
     if (touched && this.ticks < touched.until) {
         var k = touched.k;
