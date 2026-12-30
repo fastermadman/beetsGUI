@@ -157,44 +157,15 @@ TraktorX1MK3.deckScreen = function(side) {
     NIScreens.text(buf, 2, 41, "8x16", "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2));
     var key = this.key(deck).slice(0, 3);
     NIScreens.text(buf, 126 - NIScreens.width("12x24", key), 35, "12x24", key);
-    NIScreens.frame(buf, 0, 55, 128, 9);
-    NIScreens.box(buf, 0, 55, Math.round(128 * engine.getValue(deck, "playposition")), 9);
+    NIScreens.progress(buf, 55, 9, engine.getValue(deck, "playposition"));
     return buf;
 };
 
-// The middle screen's waveforms: 8 beats wide whatever the tempo, so two
-// decks in sync show their beats under each other.
-TraktorX1MK3.WAVE = {left: 9, width: 119, height: 19, beats: 8, head: 0};
-
+// The middle screen's waveforms: 8 beats wide.
 TraktorX1MK3.drawWave = function(buf, side, y) {
-    var deck = this.deck(side), w = this.WAVE;
     NIScreens.text(buf, 0, y + 4, "8x16", "ABCD"[side + (this.cd ? 2 : 0)]);
-    if (!engine.getValue(deck, "track_loaded") || !NILights.bpm(deck)) {
-        return;
-    }
-    var perSecond = w.width / w.beats * NILights.bpm(deck) / 60;
-    var wave = NILights.wave(deck, perSecond);
-    // Turning an EQ down shrinks what it takes away.
-    var gain = [NILights.eq(deck, 1), NILights.eq(deck, 2), NILights.eq(deck, 3)];
-    var now = NILights.seconds(deck);
-    var from = Math.round(now * perSecond) - w.head;
-    var middle = y + w.height / 2;
-    for (var i = 0; i < w.width; i++) {
-        var at = from + i;
-        if (at >= 0 && at * 4 + 3 < wave.data.length) {
-            var level = 0.7 * wave.data[at * 4] * gain[0] + 0.3 * wave.data[at * 4 + 1] * gain[1]
-                + 0.2 * wave.data[at * 4 + 2] * gain[2];
-            var h = Math.round(Math.min(1, level / 255) * (w.height / 2 - 3));
-            NIScreens.box(buf, w.left + i, middle - h, 1, 2 * h + 1);
-        }
-    }
-    // Beat ticks, wider on the 1, on the edge facing the other deck.
-    var beat = NILights.beat(deck), span = w.width / w.beats;
-    var first = Math.ceil(beat - w.head / span);
-    for (var b = first; (b - beat) * span + w.head < w.width; b++) {
-        var x = w.left + Math.round((b - beat) * span + w.head);
-        NIScreens.box(buf, x, side ? y - 3 : y + w.height, NILights.mod(b, 4) === 0 ? 4 : 1, 3);
-    }
+    // Beat ticks on the edge facing the other deck.
+    NIScreens.wave(buf, this.deck(side), 9, y, 119, 19, 8, side ? y - 3 : y + 19);
 };
 
 // The middle screen: master tempo, and the two decks' waveforms.

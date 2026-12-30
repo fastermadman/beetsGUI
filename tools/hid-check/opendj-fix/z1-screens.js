@@ -123,30 +123,35 @@ TraktorZ1MK2.filterScreen = function(side) {
     NIScreens.box(buf, 63, 29, 2, 16);
     var n = Math.round(61 * Math.abs(v));
     NIScreens.box(buf, v > 0 ? 64 : 64 - n, 32, n, 10);
-    var percent = Math.round(Math.abs(v) * 100);
-    NIScreens.centre(buf, 64, 42, "12x24", (percent === 0 ? "" : v > 0 ? "+" : "-") + percent + "%");
+    NIScreens.centre(buf, 64, 42, "12x24", this.filterText(side));
     return buf;
 };
 
+// A side screen is the deck's waveform; a knob being turned writes its amount
+// across it. Stems, and a deck with no track, show the four faders.
 TraktorZ1MK2.sideScreen = function(side) {
     var frame = Math.floor(this.ticks / 3) % 3 - 1;
     var touched = this.touched[side];
     var faders = this.faders(side);
     var knobs = this.knobs[side];
     var pick = function(k) { return NIScreens.pick(knobs[k], faders[k][1]); };
-    if (touched && this.ticks < touched.until) {
-        if (touched.k === 4) {
-            return this.filterScreen(side);
+    var turned = touched && this.ticks < touched.until ? touched.k : null;
+    if (!this.stems[side] && engine.getValue(this.deck(side), "track_loaded")) {
+        var screen = this.waveScreen(side);
+        if (turned === 4) {
+            this.amount(screen, this.mixerName(side), this.filterText(side), null, frame);
+        } else if (turned !== null) {
+            this.amount(screen, faders[turned][0], Math.round(faders[turned][1] * 100) + "%",
+                pick(turned), frame);
         }
-        var k = touched.k;
-        return NIScreens.big(faders[k][0] + " " + "ABCD"[side + (this.cd ? 2 : 0)],
-            Math.round(faders[k][1] * 100) + "%", pick(k), frame);
+        return screen;
     }
-    var resting = !this.stems[side] && faders.every(function(f, i) {
-        return Math.abs(f[1] - 0.5) < 0.02 && pick(i) === null;
-    });
-    if (resting && engine.getValue(this.deck(side), "track_loaded")) {
-        return this.overviewScreen(side);
+    if (turned === 4) {
+        return this.filterScreen(side);
+    }
+    if (turned !== null) {
+        return NIScreens.big(faders[turned][0] + " " + "ABCD"[side + (this.cd ? 2 : 0)],
+            Math.round(faders[turned][1] * 100) + "%", pick(turned), frame);
     }
     var buf = NIScreens.buffer();
     for (var i = 0; i < 4; i++) {
@@ -156,32 +161,43 @@ TraktorZ1MK2.sideScreen = function(side) {
     return buf;
 };
 
-// With every knob at rest: the whole track, what is played thinned out, its
-// key, and the bars to the next part or else the time left.
-TraktorZ1MK2.overviewScreen = function(side) {
+// A knob's name and amount over the waveform, with the way to turn it if its
+// position differs from the software's value.
+TraktorZ1MK2.amount = function(buf, name, value, pick, frame) {
+    var room = pick === null ? 124 : 104;
+    var str = name + " " + value;
+    var size = NIScreens.width("12x24", str) <= room ? "12x24" : "8x16";
+    var x = 64 - Math.floor(NIScreens.width(size, str) / 2) + (pick === null ? 0 : 8);
+    var y = size === "12x24" ? 6 : 10;
+    NIScreens.outlined(buf, x, y, size, str);
+    if (pick !== null) {
+        NIScreens.box(buf, x - 15, 9, 13, 19, 0);
+        NIScreens.chevrons(buf, x - 13, 14 + (pick ? 2 : -2), pick, frame, 1);
+    }
+};
+
+// The waveform as on the X1, twice as tall and 4 beats wide, then the key, the
+// bars to the next part or else the time left, and the track's progress.
+TraktorZ1MK2.waveScreen = function(side) {
     var deck = this.deck(side);
     var buf = NIScreens.buffer();
-    var duration = engine.getValue(deck, "duration");
-    var head = Math.round(127 * engine.getValue(deck, "playposition"));
-    if (duration > 0) {
-        var data = NILights.wave(deck, 128 / duration).data;
-        for (var x = 0; x * 4 + 3 < data.length && x < 128; x++) {
-            var h = Math.round(data[x * 4 + 3] / 255 * 19);
-            for (var y = 20 - h; y <= 20 + h; y++) {
-                if (x >= head || (x + y) % 2 === 0) {
-                    NIScreens.pixel(buf, x, y);
-                }
-            }
-        }
-    }
-    NIScreens.box(buf, head, 0, 2, 41);
-    NIScreens.text(buf, 0, 42, "12x24", NILights.keyText(deck));
+    NIScreens.wave(buf, deck, 0, 0, 128, 36, 4, 36);
+    NIScreens.text(buf, 0, 39, "8x16", NILights.keyText(deck));
     var next = NILights.next(deck);
-    var left = Math.max(0, Math.round(duration * (1 - engine.getValue(deck, "playposition"))));
+    var left = Math.max(0, Math.round(engine.getValue(deck, "duration")
+        * (1 - engine.getValue(deck, "playposition"))));
     var right = next && next.beats <= 64 ? next.name + " " + Math.ceil(next.beats / 4)
         : "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
-    NIScreens.text(buf, 128 - NIScreens.width("8x16", right), 46, "8x16", right);
+    NIScreens.text(buf, 128 - NIScreens.width("8x16", right), 39, "8x16", right);
+    NIScreens.progress(buf, 56, 8, engine.getValue(deck, "playposition"));
     return buf;
+};
+
+// The filter knob's amount, signed, "0%" in the middle.
+TraktorZ1MK2.filterText = function(side) {
+    var v = 2 * engine.getParameter("[QuickEffectRack1_" + this.deck(side) + "]", "super1") - 1;
+    var percent = Math.round(Math.abs(v) * 100);
+    return (percent === 0 ? "" : v > 0 ? "+" : "-") + percent + "%";
 };
 
 // At rest: the Mixer FX in use, and the Beat FX under it.

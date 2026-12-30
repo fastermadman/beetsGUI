@@ -174,6 +174,52 @@ NIScreens.titled = function(title, value) {
     return buf;
 };
 
+// A deck's scrolling waveform in a box, now at the left edge: `beats` across
+// whatever the tempo, so two decks in sync show their beats under each other,
+// and turning an EQ down shrinks what it takes away. tickY: where the beat
+// ticks go, wider on the 1.
+NIScreens.wave = function(buf, deck, x, y, width, height, beats, tickY) {
+    if (!engine.getValue(deck, "track_loaded")) {
+        return;
+    }
+    var bpm = NILights.bpm(deck) || 120;
+    var perSecond = width / beats * bpm / 60;
+    var wave = NILights.wave(deck, perSecond);
+    var gain = [NILights.eq(deck, 1), NILights.eq(deck, 2), NILights.eq(deck, 3)];
+    var from = Math.round(NILights.seconds(deck) * perSecond);
+    var half = Math.floor((height - 1) / 2);
+    for (var i = 0; i < width; i++) {
+        var at = from + i;
+        if (at >= 0 && at * 4 + 3 < wave.data.length) {
+            var level = 0.7 * wave.data[at * 4] * gain[0] + 0.3 * wave.data[at * 4 + 1] * gain[1]
+                + 0.2 * wave.data[at * 4 + 2] * gain[2];
+            // One pixel of air above and below a full column.
+            var h = Math.round(Math.min(1, level / 255) * (half - 1));
+            this.box(buf, x + i, y + half - h, 1, 2 * h + 1);
+        }
+    }
+    var beat = NILights.beat(deck), span = width / beats;
+    for (var b = Math.ceil(beat); (b - beat) * span < width; b++) {
+        this.box(buf, x + Math.round((b - beat) * span), tickY, NILights.mod(b, 4) === 0 ? 4 : 1, 3);
+    }
+};
+
+// A text with a clear rim, readable on top of a waveform.
+NIScreens.outlined = function(buf, x, y, size, str) {
+    for (var dx = -3; dx <= 3; dx++) {
+        for (var dy = -2; dy <= 2; dy++) {
+            this.text(buf, x + dx, y + dy, size, str, 0);
+        }
+    }
+    this.text(buf, x, y, size, str);
+};
+
+// The track's progress: two thirds of the screen wide, centred, at the bottom.
+NIScreens.progress = function(buf, y, height, position) {
+    this.frame(buf, 21, y, 86, height);
+    this.box(buf, 21, y, Math.round(86 * Math.max(0, Math.min(1, position))), height);
+};
+
 // Everything lit before inverting, so the screen goes dark.
 NIScreens.blank = function() {
     return new Uint8Array(1024).fill(0xFF);
