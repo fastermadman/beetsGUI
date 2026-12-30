@@ -57,11 +57,13 @@ Under-lights show the track, buttons show the deck (`opendj-fix/lights.js`).
   following openDJ's bank A/B; bank B in the Smart Cue colours. The arrows
   nudge; SHIFT + arrow jumps by the loop length. FX routing and flux are no
   longer on the X1.
-- **Z1 screens:** the deck's waveform (4 beats), its key, the bars to the next
-  part or the time left, and a progress bar. A turned knob writes its amount
+- **Z1 screens:** progress along the top, the deck's waveform, then its key,
+  the bars to the next part and the time left. A turned knob writes its amount
   over the waveform, which shrinks with the EQ. Stems and empty decks show faders.
-- **Screens:** the X1's middle one shows both decks' waveforms, 8 beats wide.
-  Progress bars are two thirds of a screen wide on both controllers.
+- **X1 screens:** the deck screens have progress along the top, key and time
+  left on the left, the counter and beat squares on the right. The middle one
+  shows both decks' waveforms with the tempo between them.
+- **Waveforms:** one bar across; bass as dots, mids and highs solid.
 - **Needs** openDJ's Smart Cues on (pads 9-16) for the countdown and a
   trustworthy downbeat.
 - **To check:** that lamp 1 is nearest on all four sides (`LAMPS`), whether the loop light can

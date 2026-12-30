@@ -122,65 +122,72 @@ TraktorX1MK3.deckScreen = function(side) {
         return big;
     }
     var buf = NIScreens.buffer();
-    NIScreens.box(buf, 0, 0, 20, 22);
-    NIScreens.text(buf, 4, -1, "12x24", letter, 0);
+    NIScreens.box(buf, 0, 0, 24, 22);
+    NIScreens.text(buf, 6, -1, "12x24", letter, 0);
     if (!engine.getValue(deck, "track_loaded")) {
-        NIScreens.centre(buf, 74, 24, "8x16", "EMPTY");
+        NIScreens.centre(buf, 76, 24, "8x16", "EMPTY");
         return buf;
     }
-    NIScreens.text(buf, 24, 3, "8x16", engine.getText(deck, "title").slice(0, 13));
+    NIScreens.progress(buf, 24, engine.getValue(deck, "playposition"));
+    NIScreens.text(buf, 30, 7, "8x16", engine.getText(deck, "title").slice(0, 12));
+    // The key under the deck letter, a size down when it is three characters.
+    var key = this.key(deck).slice(0, 3);
+    if (key.length > 2) {
+        NIScreens.text(buf, 0, 27, "8x16", key);
+    } else {
+        NIScreens.text(buf, 0, 23, "12x24", key);
+    }
+    var left = Math.max(0, Math.round(this.remaining(deck)));
+    NIScreens.text(buf, 0, 50, "8x16", "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2));
     var count = this.counter(deck);
     var number = String(count.number).slice(0, 3);
-    for (var dx = 0; dx < 3; dx++) {
-        NIScreens.text(buf, 71 - NIScreens.width("16x32", number) + dx, 16, "16x32", number);
+    // Drawn twice, a pixel apart, for weight.
+    for (var dx = 0; dx < 2; dx++) {
+        NIScreens.text(buf, 66 - NIScreens.width("16x32", number) + dx, 17, "16x32", number);
+    }
+    // A loop takes the part's name's place.
+    if (looping) {
+        NIScreens.box(buf, 68, 23, 60, 23);
+        this.loopIcon(buf, 73, 28, 0);
+        if (!blink) {
+            NIScreens.text(buf, 93, 23, "12x24", loop.text, 0);
+            if (loop.fraction) {
+                NIScreens.box(buf, 94, 26, loop.text.length * 12 - 2, 1, 0);
+            }
+        }
+    } else {
+        NIScreens.text(buf, 68, 23, "12x24", count.name.slice(0, 5));
     }
     var beat = NILights.beat(deck);
     var inBar = Math.floor(((beat % 4) + 4) % 4);
     for (var i = 0; i < 4; i++) {
-        NIScreens.frame(buf, 76 + i * 10, 32, 9, 9);
+        NIScreens.frame(buf, 68 + i * 15, 49, 13, 12);
         if (i === inBar) {
-            NIScreens.box(buf, 76 + i * 10, 32, 9, 9);
+            NIScreens.box(buf, 68 + i * 15, 49, 13, 12);
         }
     }
-    // A loop takes the part's name's place.
-    if (looping) {
-        NIScreens.box(buf, 76, 17, 32, 14);
-        this.loopIcon(buf, 77, 18, 0);
-        if (!blink) {
-            NIScreens.text(buf, 91, 16, "8x16", loop.text, 0);
-            if (loop.fraction) {
-                NIScreens.box(buf, 92, 17, loop.text.length * 8 - 2, 1, 0);
-            }
-        }
-    } else {
-        NIScreens.text(buf, 76, 16, "8x16", count.name.slice(0, 5));
-    }
-    // The key under the deck letter, the time left toward the end.
-    NIScreens.text(buf, 0, 31, "12x24", this.key(deck).slice(0, 3));
-    var left = Math.max(0, Math.round(this.remaining(deck)));
-    var time = "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
-    NIScreens.text(buf, 126 - NIScreens.width("8x16", time), 41, "8x16", time);
-    NIScreens.progress(buf, 58, 5, engine.getValue(deck, "playposition"));
     return buf;
 };
 
-// The middle screen's waveforms: 8 beats wide.
-TraktorX1MK3.drawWave = function(buf, side, y) {
-    NIScreens.text(buf, 0, y + 4, "8x16", "ABCD"[side + (this.cd ? 2 : 0)]);
-    // Beat ticks on the edge facing the other deck.
-    NIScreens.wave(buf, this.deck(side), 9, y, 119, 19, 8, side ? y - 3 : y + 19);
-};
-
-// The middle screen: master tempo, and the two decks' waveforms.
+// The middle screen: the two decks' waveforms, one bar across, so two decks in
+// sync show their beats under each other. The master tempo sits in the gap
+// between them, with each deck's beat ticks on its own side of it.
 TraktorX1MK3.pairScreen = function() {
     var buf = NIScreens.buffer();
-    var bpm = NIScreens.masterBpm();
-    NIScreens.centre(buf, 64, -1, "8x16", bpm > 0 ? bpm.toFixed(1) : "-");
-    if (this.mode === this.MODE_MIXER) {
-        NIScreens.text(buf, 0, -1, "8x16", "MIX");
+    var mixing = this.mode === this.MODE_MIXER;
+    var taken = function(x) { return (x > 39 && x < 86) || (mixing && x < 40); };
+    for (var side = 0; side < 2; side++) {
+        var deck = this.deck(side);
+        var mid = side ? 51 : 12;
+        NIScreens.text(buf, 0, mid - 12, "12x24", "ABCD"[side + (this.cd ? 2 : 0)]);
+        NIScreens.wave(buf, deck, 14, 114, mid, 11, 7);
+        NIScreens.beats(buf, deck, 14, 114, side ? 32 : 27, 5, taken);
     }
-    this.drawWave(buf, 0, 16);
-    this.drawWave(buf, 1, 45);
+    var bpm = NIScreens.masterBpm();
+    NIScreens.centre(buf, 64, 24, "8x16", bpm > 0 ? bpm.toFixed(1) : "-");
+    if (mixing) {
+        NIScreens.text(buf, 14, 24, "8x16", "MIX");
+    }
     return buf;
 };
 

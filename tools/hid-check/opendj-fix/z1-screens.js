@@ -176,20 +176,31 @@ TraktorZ1MK2.amount = function(buf, name, value, pick, frame) {
     }
 };
 
-// The waveform as on the X1, twice as tall and 4 beats wide, then the key, the
-// bars to the next part or else the time left, and the track's progress.
+// The track's progress, the waveform, then under a hairline the key, the bars
+// to the next part when one is coming, and the time left.
 TraktorZ1MK2.waveScreen = function(side) {
     var deck = this.deck(side);
     var buf = NIScreens.buffer();
-    NIScreens.wave(buf, deck, 0, 0, 128, 36, 4, 36);
-    NIScreens.text(buf, 0, 39, "8x16", NILights.keyText(deck));
-    var next = NILights.next(deck);
+    NIScreens.progress(buf, 0, engine.getValue(deck, "playposition"));
+    NIScreens.wave(buf, deck, 0, 128, 25, 18, 11);
+    NIScreens.beats(buf, deck, 0, 128, 45, 3);
+    NIScreens.box(buf, 0, 48, 128, 1);
+    var key = NILights.keyText(deck);
+    NIScreens.text(buf, 0, 49, "8x16", key);
     var left = Math.max(0, Math.round(engine.getValue(deck, "duration")
         * (1 - engine.getValue(deck, "playposition"))));
-    var right = next && next.beats <= 64 ? next.name + " " + Math.ceil(next.beats / 4)
-        : "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
-    NIScreens.text(buf, 128 - NIScreens.width("8x16", right), 39, "8x16", right);
-    NIScreens.progress(buf, 58, 5, engine.getValue(deck, "playposition"));
+    var time = "-" + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
+    var end = 128 - NIScreens.width("8x16", time);
+    NIScreens.text(buf, end, 49, "8x16", time);
+    var next = NILights.next(deck);
+    if (next && next.beats <= 64) {
+        var room = end - NIScreens.width("8x16", key);
+        var count = next.name + " " + Math.ceil(next.beats / 4);
+        if (NIScreens.width("8x16", count) > room) {
+            count = next.name + Math.ceil(next.beats / 4);
+        }
+        NIScreens.centre(buf, end - Math.floor(room / 2), 49, "8x16", count);
+    }
     return buf;
 };
 

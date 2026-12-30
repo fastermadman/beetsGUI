@@ -174,33 +174,63 @@ NIScreens.titled = function(title, value) {
     return buf;
 };
 
-// A deck's scrolling waveform in a box, now at the left edge: `beats` across
-// whatever the tempo, so two decks in sync show their beats under each other,
-// and turning an EQ down shrinks what it takes away. tickY: where the beat
-// ticks go, wider on the 1.
-NIScreens.wave = function(buf, deck, x, y, width, height, beats, tickY) {
+// A deck's scrolling waveform, 4 beats across with now at the left edge: the
+// bass as an outlined field of dots, mids and highs solid inside it. Each band
+// is measured against the track's own loud parts, so the kicks stand out, and
+// turning an EQ down shrinks what it takes away. mid: the centre row; bass and
+// rest: how many pixels each reaches above and below it.
+NIScreens.wave = function(buf, deck, x, width, mid, bass, rest) {
     if (!engine.getValue(deck, "track_loaded")) {
         return;
     }
-    var bpm = NILights.bpm(deck) || 120;
-    var perSecond = width / beats * bpm / 60;
+    var perSecond = width / 4 * (NILights.bpm(deck) || 120) / 60;
     var wave = NILights.wave(deck, perSecond);
     var gain = [NILights.eq(deck, 1), NILights.eq(deck, 2), NILights.eq(deck, 3)];
     var from = Math.round(NILights.seconds(deck) * perSecond);
-    var half = Math.floor((height - 1) / 2);
+    var reach = function(level, peak, power, size) {
+        return Math.round(Math.pow(Math.min(1, level / peak), power) * size);
+    };
+    var before = null;
     for (var i = 0; i < width; i++) {
-        var at = from + i;
-        if (at >= 0 && at * 4 + 3 < wave.data.length) {
-            var level = 0.7 * wave.data[at * 4] * gain[0] + 0.3 * wave.data[at * 4 + 1] * gain[1]
-                + 0.2 * wave.data[at * 4 + 2] * gain[2];
-            // One pixel of air above and below a full column.
-            var h = Math.round(Math.min(1, level / 255) * (half - 1));
-            this.box(buf, x + i, y + half - h, 1, 2 * h + 1);
+        var at = (from + i) * 4;
+        if (at < 0 || at + 3 >= wave.data.length) {
+            before = null;
+            continue;
         }
+        var low = Math.round(reach(wave.data[at], wave.peaks[0], 2, bass) * gain[0]);
+        var high = reach(wave.data[at + 1] * gain[1] + wave.data[at + 2] * gain[2],
+            wave.peaks[1] + wave.peaks[2], 1.6, rest);
+        for (var y = -low; y <= low; y++) {
+            if ((x + i + mid + y) % 2 === 0) {
+                this.pixel(buf, x + i, mid + y);
+            }
+        }
+        if (low > 0) {
+            // The edge joins this column to the one before it.
+            var near = before === null ? low : Math.min(low, before);
+            var far = before === null ? low : Math.max(low, before);
+            for (var e = near; e <= far; e++) {
+                this.pixel(buf, x + i, mid - e);
+                this.pixel(buf, x + i, mid + e);
+            }
+        }
+        before = low;
+        this.box(buf, x + i, mid - high, 1, 2 * high + 1);
     }
-    var beat = NILights.beat(deck), span = width / beats;
+};
+
+// The beat ticks under or over a waveform of the same place, wider on the 1.
+// skip(x): where something else is written.
+NIScreens.beats = function(buf, deck, x, width, y, height, skip) {
+    if (!engine.getValue(deck, "track_loaded")) {
+        return;
+    }
+    var beat = NILights.beat(deck), span = width / 4;
     for (var b = Math.ceil(beat); (b - beat) * span < width; b++) {
-        this.box(buf, x + Math.round((b - beat) * span), tickY, NILights.mod(b, 4) === 0 ? 4 : 1, 3);
+        var at = x + Math.round((b - beat) * span);
+        if (!skip || !skip(at)) {
+            this.box(buf, at, y, NILights.mod(b, 4) === 0 ? 4 : 1, height);
+        }
     }
 };
 
@@ -214,10 +244,12 @@ NIScreens.outlined = function(buf, x, y, size, str) {
     this.text(buf, x, y, size, str);
 };
 
-// The track's progress: two thirds of the screen wide, centred, at the bottom.
-NIScreens.progress = function(buf, y, height, position) {
-    this.frame(buf, 21, y, 86, height);
-    this.box(buf, 21, y, Math.round(86 * Math.max(0, Math.min(1, position))), height);
+// The track's progress along the top, from x to the right edge: only a line
+// under what is left.
+NIScreens.progress = function(buf, x, position) {
+    var width = 128 - x;
+    this.box(buf, x, 0, Math.round(width * Math.max(0, Math.min(1, position))), 5);
+    this.box(buf, x, 4, width, 1);
 };
 
 // Everything lit before inverting, so the screen goes dark.
