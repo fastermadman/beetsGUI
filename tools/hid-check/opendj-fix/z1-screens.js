@@ -168,11 +168,12 @@ TraktorZ1MK2.amount = function(buf, name, value, pick, frame) {
     var str = name + " " + value;
     var size = NIScreens.width("12x24", str) <= room ? "12x24" : "8x16";
     var x = 64 - Math.floor(NIScreens.width(size, str) / 2) + (pick === null ? 0 : 8);
-    var y = size === "12x24" ? 6 : 10;
+    // Its foot just above the hairline, clear of the middle of the waveform.
+    var y = size === "12x24" ? 24 : 30;
     NIScreens.outlined(buf, x, y, size, str);
     if (pick !== null) {
-        NIScreens.box(buf, x - 15, 9, 13, 19, 0);
-        NIScreens.chevrons(buf, x - 13, 14 + (pick ? 2 : -2), pick, frame, 1);
+        NIScreens.box(buf, x - 15, 27, 13, 19, 0);
+        NIScreens.chevrons(buf, x - 13, 32 + (pick ? 2 : -2), pick, frame, 1);
     }
 };
 
