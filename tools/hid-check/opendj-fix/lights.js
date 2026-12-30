@@ -43,11 +43,17 @@ NILights.bpm = function(deck) {
 // The beat the track is at, 0 on a downbeat of bar one. openDJ 0.9.8 shares
 // no beat position, so it is counted from a Smart Cue, which sits on a bar
 // line, or without one from the start of the file.
+NILights.shift = {};
+
 NILights.beat = function(deck) {
     var beat = engine.getValue(deck, "beat_position");
     if (beat) {
         return beat;
     }
+    return this.counted(deck) - (this.shift[deck] || 0);
+};
+
+NILights.counted = function(deck) {
     var anchor = 0;
     for (var pad = 9; pad <= 16; pad++) {
         if (engine.getValue(deck, "hotcue_" + pad + "_enabled") > 0) {
@@ -60,6 +66,21 @@ NILights.beat = function(deck) {
 
 NILights.mod = function(a, b) {
     return ((a % b) + b) % b;
+};
+
+// openDJ raises beat_active on the grid's own beats: each time, note how far
+// off our count is, so the lights follow the grid with or without Smart Cues.
+NILights.follow = function() {
+    var self = this;
+    return [1, 2, 3, 4].map(function(d) {
+        var deck = "[Channel" + d + "]";
+        return engine.makeConnection(deck, "beat_active", function(on) {
+            if (on > 0 && !engine.getValue(deck, "beat_position")) {
+                var at = self.counted(deck);
+                self.shift[deck] = at - Math.round(at);
+            }
+        });
+    });
 };
 
 // True in the first quarter of each beat of a playing deck.

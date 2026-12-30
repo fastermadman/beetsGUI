@@ -17,7 +17,7 @@ TraktorZ1MK2.LONG = 5;
 TraktorZ1MK2.BEAT_FX = "[EffectRack1_EffectUnit5_Effect1]";
 // The six lamps under each side: which one of ours each LED shows, so that
 // ours count from the end nearest you.
-TraktorZ1MK2.LAMPS = [5, 4, 3, 2, 1, 0];
+TraktorZ1MK2.LAMPS = [0, 1, 2, 3, 4, 5];
 // The deck switch's light: openDJ leaves this byte dark. Not checked either.
 TraktorZ1MK2.SWITCH_LED = 22;
 
@@ -44,12 +44,12 @@ TraktorZ1MK2.glow = function(deck) {
     var band = function(n) {
         return (wave.data[at + n] || 0) / wave.peaks[n] * NILights.eq(deck, n + 1);
     };
-    var lit = Math.round(6 * Math.max(0, Math.min(1, (band(0) - 0.35) / 0.65)));
+    var lit = Math.round(6 * Math.max(0, Math.min(1, (band(0) - 0.55) / 0.45)));
     var shade = engine.getValue(deck, "volume") > 0.05 ? 2 : 0;
     for (var i = 0; i < lit; i++) {
         out[i] = colour + shade;
     }
-    if (band(2) > 0.7) {
+    if (band(2) > 0.85) {
         out[5] = colour + (shade ? 3 : 0);
     }
     return out;
@@ -308,9 +308,10 @@ TraktorZ1MK2.tick = function() {
             this.last = report;
         }
         var self = this;
+        this.connections = this.connections.concat(NILights.follow());
         this.connections.push(engine.makeConnection(this.BEAT_FX, "enabled", function() { self.lightAll(); }));
         this.timer = engine.beginTimer(100, function() { TraktorZ1MK2.tick(); });
-        this.lightTimer = engine.beginTimer(40, function() { TraktorZ1MK2.send(); });
+        this.lightTimer = engine.beginTimer(20, function() { TraktorZ1MK2.send(); });
     };
 
     TraktorZ1MK2.shutdown = function() {

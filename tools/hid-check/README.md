@@ -57,7 +57,7 @@ Under-lights show the track, buttons show the deck (`opendj-fix/lights.js`).
 - **Screens:** the X1's middle one shows both decks' waveforms, 8 beats wide.
 - **Needs** openDJ's Smart Cues on (pads 9-16) for the countdown and a
   trustworthy downbeat.
-- **To check:** that lamp 1 is nearest on both sides (`LAMPS`), whether the loop light can
+- **To check:** that lamp 1 is nearest on all four sides (`LAMPS`), whether the loop light can
   be green, whether the Z1's deck switch
   lights (`SWITCH_LED`), beat timing and how smooth the waveforms scroll.
 

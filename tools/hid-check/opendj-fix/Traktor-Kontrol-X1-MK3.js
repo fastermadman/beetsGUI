@@ -75,6 +75,7 @@ TraktorX1MK3.init = function() {
     this.division = [null, null];
     this.sentLights = null;
     this.connectLights();
+    this.connections = this.connections.concat(NILights.follow());
     this.lightAll();
     this.touched = [null, null];
     this.view = [null, null];
@@ -90,7 +91,7 @@ TraktorX1MK3.init = function() {
     }
     this.timer = engine.beginTimer(100, function() { TraktorX1MK3.tick(); });
     // Faster than the screens, so the beat lands on the beat.
-    this.lightTimer = engine.beginTimer(40, function() { TraktorX1MK3.lightAll(); });
+    this.lightTimer = engine.beginTimer(20, function() { TraktorX1MK3.lightAll(); });
 };
 
 TraktorX1MK3.shutdown = function() {
@@ -468,7 +469,7 @@ TraktorX1MK3.BLUE = 0x2C;
 TraktorX1MK3.ACCENT = 0x30;
 // The six lamps under each side: which one of ours each LED shows, so that
 // ours count from the end nearest you.
-TraktorX1MK3.LAMPS = [5, 4, 3, 2, 1, 0];
+TraktorX1MK3.LAMPS = [[5, 4, 3, 2, 1, 0], [0, 1, 2, 3, 4, 5]];
 
 // Under one side. Most urgent first: the track ending (white), a countdown to
 // the next part (all lamps, faster as it nears), else the beat of the bar on
@@ -568,8 +569,8 @@ TraktorX1MK3.lightAll = function() {
         // openDJ's default accent; a script can't read the one chosen.
         self.setLed(at.sync, self.outOfSync(side) ? (self.ticks % 4 < 2 ? self.ACCENT + 3 : 0)
             : self.ACCENT + (engine.getValue(deck, "sync_enabled") ? 2 : 0));
-        var glow = self.glow(deck);
-        at.glow.forEach(function(led, n) { self.setLed(led, glow[self.LAMPS[n]]); });
+        var glow = self.glow(deck), order = self.LAMPS[side];
+        at.glow.forEach(function(led, n) { self.setLed(led, glow[order[n]]); });
     });
     this.send();
 };
