@@ -166,36 +166,25 @@ TraktorX1MK3.deckScreen = function(side) {
 // decks in sync show their beats under each other.
 TraktorX1MK3.WAVE = {left: 9, width: 119, height: 24, beats: 8, head: 30};
 
-// The deck's waveform at this many slices a beat, fetched once a track (and
-// again every 2 s while the analysis has not reached the end).
-TraktorX1MK3.wave = function(side, deck) {
-    var bpm = NILights.bpm(deck);
-    var duration = engine.getValue(deck, "duration");
-    var perSecond = this.WAVE.width / this.WAVE.beats * bpm / 60;
-    var key = deck + " " + duration + " " + bpm;
-    var had = this.waves[side];
-    var short = had && had.data.length / 4 < duration * perSecond - 2;
-    if (!had || had.key !== key || (short && this.ticks - had.at >= 20)) {
-        had = this.waves[side] = {key: key, at: this.ticks, perSecond: perSecond,
-            data: engine.getWaveform(deck, perSecond)};
-    }
-    return had;
-};
-
 TraktorX1MK3.drawWave = function(buf, side, y) {
     var deck = this.deck(side), w = this.WAVE;
     NIScreens.text(buf, 0, y + 4, "8x16", "ABCD"[side + (this.cd ? 2 : 0)]);
     if (!engine.getValue(deck, "track_loaded") || !NILights.bpm(deck)) {
         return;
     }
-    var wave = this.wave(side, deck);
+    var perSecond = w.width / w.beats * NILights.bpm(deck) / 60;
+    var wave = NILights.wave(deck, perSecond);
+    // Turning an EQ down shrinks what it takes away.
+    var gain = [NILights.eq(deck, 1), NILights.eq(deck, 2), NILights.eq(deck, 3)];
     var now = NILights.seconds(deck);
-    var from = Math.round(now * wave.perSecond) - w.head;
+    var from = Math.round(now * perSecond) - w.head;
     var middle = y + w.height / 2;
     for (var i = 0; i < w.width; i++) {
         var at = from + i;
         if (at >= 0 && at * 4 + 3 < wave.data.length) {
-            var h = Math.round(wave.data[at * 4 + 3] / 255 * (w.height / 2 - 3));
+            var level = 0.7 * wave.data[at * 4] * gain[0] + 0.3 * wave.data[at * 4 + 1] * gain[1]
+                + 0.2 * wave.data[at * 4 + 2] * gain[2];
+            var h = Math.round(Math.min(1, level / 255) * (w.height / 2 - 3));
             NIScreens.box(buf, w.left + i, middle - h, 1, 2 * h + 1);
         }
     }

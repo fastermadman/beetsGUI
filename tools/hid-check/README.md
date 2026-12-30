@@ -45,19 +45,20 @@ cd /Users/valdefar/Developer/beetsGUI && git fetch origin claude/project-thread-
 
 Under-lights show the track, buttons show the deck (`opendj-fix/lights.js`).
 
-- **X1 under:** beat of the bar in the track's key colour (middle four lamps,
-  ends on the 1). All six blink from 8 bars before a drop, break or outro,
+- **X1 under:** beat of the bar in the track's key colour (two lamps, moving
+  away from you). All six blink from 8 bars before a drop, break or outro,
   every beat from 4, solid in the last bar. White blink in the last 30 s.
-- **Z1 under:** level meter in the key colour, dim with the fader down, white
-  when clipping.
+- **Z1 under:** bass and hats of the track in the key colour, following the EQ,
+  dim with the fader down, white when clipping.
 - **Buttons:** deck colours on X1 hot cues and Z1 EQ/STEMS and CUE. Z1 deck
   switch: purple A+B, lime C+D. SYNC blinks out of tempo or beat.
-- **Effects:** one with a division blinks at it, dim while off; hold its
-  button and turn its knob to set the division (1/8 to 4).
+- **Effects:** tap to switch, hold to have it only while held. One with a
+  division blinks at it; SHIFT + its knob sets it (1/8 to 4).
 - **Screens:** the X1's middle one shows both decks' waveforms, 8 beats wide.
 - **Needs** openDJ's Smart Cues on (pads 9-16) for the countdown and a
   trustworthy downbeat.
-- **To check:** which end lamp 1 is (`LAMPS`), whether the Z1's deck switch
+- **To check:** that lamp 1 is nearest on both sides (`LAMPS`), whether the loop light can
+  be green, whether the Z1's deck switch
   lights (`SWITCH_LED`), beat timing and how smooth the waveforms scroll.
 
 ## Tools

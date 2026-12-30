@@ -112,3 +112,53 @@ NILights.division = function(size) {
     var n = Math.abs(size);
     return n < 1 ? "1/" + Math.round(1 / n) : String(n);
 };
+
+// A button held this long gives back what it took when let go.
+NILights.LONG_PRESS = 300;
+
+// Press: an effect that is off comes on at once. Release: a tap leaves it on,
+// a hold turns it off again. One that was on goes off on release.
+NILights.pressEffect = function(group) {
+    var was = engine.getValue(group, "enabled") > 0;
+    if (!was) {
+        engine.setValue(group, "enabled", 1);
+    }
+    return {group: group, was: was, at: Date.now()};
+};
+
+NILights.releaseEffect = function(held) {
+    if (held.was || Date.now() - held.at >= this.LONG_PRESS) {
+        engine.setValue(held.group, "enabled", 0);
+    }
+};
+
+// How much of a band (1 low, 2 mid, 3 high) the deck's EQ lets through, 0-1.
+NILights.eq = function(deck, band) {
+    var eq = "[EqualizerRack1_" + deck + "_Effect1]";
+    return engine.getValue(eq, "button_parameter" + band) > 0 ? 0
+        : Math.min(1, 2 * engine.getParameter(eq, "parameter" + band));
+};
+
+// The track's waveform (low, mid, high, whole per slice), fetched once per
+// deck and resolution, and again every 2 s while its analysis is running.
+NILights.waves = {};
+NILights.wave = function(deck, perSecond) {
+    var duration = engine.getValue(deck, "duration");
+    var key = deck + " " + perSecond;
+    var had = this.waves[key];
+    var short = had && had.data.length / 4 < duration * perSecond - 2;
+    if (!had || had.duration !== duration || (short && Date.now() - had.at >= 2000)) {
+        var data = engine.getWaveform(deck, perSecond);
+        // The level only the loudest twentieth of each band goes over.
+        var peaks = [0, 1, 2].map(function(band) {
+            var all = [];
+            for (var i = band; i < data.length; i += 4) {
+                all.push(data[i]);
+            }
+            all.sort(function(a, b) { return a - b; });
+            return all[Math.floor(all.length * 0.95)] || 255;
+        });
+        had = this.waves[key] = {duration: duration, at: Date.now(), data: data, peaks: peaks};
+    }
+    return had;
+};

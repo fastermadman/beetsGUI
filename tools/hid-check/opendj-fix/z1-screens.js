@@ -4,7 +4,8 @@
 // effects, deck B or D. FX 1-4 pick a Mixer FX and pressed again go back to the
 // filter; holding 1 picks Pitch and holding 2 Jet. With a side's FX ON held,
 // they set that channel only; FX ON alone still switches the filter effect.
-// FILTER switches the Beat FX on and off, and held, every effect off.
+// FILTER and FX ON: tap to switch, or hold to have the effect only while held.
+// FILTER held while the Beat FX is on switches every effect off.
 
 TraktorZ1MK2.MIXER_FX = ["Filter", "Space", "Dub Echo", "Noise", "Crush", "Pitch", "Jet"];
 // Filter, Space, Dub Echo, Noise, Crush, Pitch, Jet: orange, red, green, blue,
@@ -14,13 +15,16 @@ TraktorZ1MK2.FX_COLOURS = [0x0C, 0x04, 0x1C, 0x2C, 0x14, 0x30, 0x24];
 TraktorZ1MK2.HELD_PRESETS = [6, 7];
 TraktorZ1MK2.LONG = 5;
 TraktorZ1MK2.BEAT_FX = "[EffectRack1_EffectUnit5_Effect1]";
-// The six lamps under each side, front to back. Not checked on the device.
-TraktorZ1MK2.LAMPS = [0, 1, 2, 3, 4, 5];
+// The six lamps under each side: which one of ours each LED shows, so that
+// ours count from the end nearest you.
+TraktorZ1MK2.LAMPS = [5, 4, 3, 2, 1, 0];
 // The deck switch's light: openDJ leaves this byte dark. Not checked either.
 TraktorZ1MK2.SWITCH_LED = 22;
 
-// Under one side: the deck's level in its key colour, dim with the fader
-// down, one step brighter on the beat, all white when it clips.
+// Under one side, in the deck's key colour: the bass climbs from the near end
+// with every kick, the hats spark the far lamp. It follows the EQ, is dim with
+// the fader down, and all white when the deck clips. Only the top of the
+// track's own range is shown, so the lamps move instead of staying lit.
 TraktorZ1MK2.glow = function(deck) {
     var out = [0, 0, 0, 0, 0, 0];
     if (engine.getValue(deck, "peak_indicator") > 0) {
@@ -30,14 +34,24 @@ TraktorZ1MK2.glow = function(deck) {
         return out;
     }
     var colour = NILights.keyColour(deck);
-    var heard = engine.getValue(deck, "volume") > 0.05;
-    var lit = Math.round(6 * engine.getValue(deck, "vu_meter"));
-    var shade = !heard ? 0 : NILights.onBeat(deck) ? 3 : 2;
-    for (var i = 0; i < 6; i++) {
-        out[i] = i < lit ? colour + shade : 0;
+    if (!engine.getValue(deck, "play")) {
+        out[0] = colour;
+        return out;
     }
-    // A loaded deck is never fully dark.
-    out[0] = out[0] || colour;
+    var perSecond = 50;
+    var wave = NILights.wave(deck, perSecond);
+    var at = 4 * Math.floor(NILights.seconds(deck) * perSecond);
+    var band = function(n) {
+        return (wave.data[at + n] || 0) / wave.peaks[n] * NILights.eq(deck, n + 1);
+    };
+    var lit = Math.round(6 * Math.max(0, Math.min(1, (band(0) - 0.35) / 0.65)));
+    var shade = engine.getValue(deck, "volume") > 0.05 ? 2 : 0;
+    for (var i = 0; i < lit; i++) {
+        out[i] = colour + shade;
+    }
+    if (band(2) > 0.7) {
+        out[5] = colour + (shade ? 3 : 0);
+    }
     return out;
 };
 
@@ -198,7 +212,12 @@ TraktorZ1MK2.fxDown = function(n) {
     var sides = [];
     for (var side = 0; side < 2; side++) {
         if (this.onHeld[side]) {
-            this.onHeld[side].used = true;
+            var held = this.onHeld[side];
+            if (!held.used) {
+                // Used to pick an effect: put ON back as it was.
+                engine.setValue(held.effect.group, "enabled", held.effect.was ? 1 : 0);
+                held.used = true;
+            }
             sides.push(side);
         }
     }
@@ -238,7 +257,8 @@ TraktorZ1MK2.tick = function() {
             this.pickMixerFx(this.HELD_PRESETS[n], held.sides);
         }
     }
-    if (this.filterHeld !== null && this.ticks - this.filterHeld === 6) {
+    // Holding it when the Beat FX was already on switches every effect off.
+    if (this.filterHeld !== null && this.beatFx.was && this.ticks - this.filterHeld === 6) {
         this.allEffectsOff();
         this.filterHeld = null;
     }
@@ -341,19 +361,22 @@ TraktorZ1MK2.tick = function() {
 
         if (down(b2, was[1], 0x08)) {
             this.filterHeld = this.ticks;
+            this.beatFx = NILights.pressEffect(this.BEAT_FX);
+            this.showBeatFx();
         } else if (!(b2 & 0x08) && this.filterHeld !== null) {
             this.filterHeld = null;
-            script.toggleControl(this.BEAT_FX, "enabled");
+            NILights.releaseEffect(this.beatFx);
             this.showBeatFx();
         }
         // FX ON before FX 1-4, so both in one report count as held together.
         for (var on = 0; on < 2; on++) {
             var mask = on ? 0x40 : 0x20;
             if (down(b1, was[0], mask)) {
-                this.onHeld[on] = {used: false};
+                this.onHeld[on] = {used: false,
+                    effect: NILights.pressEffect("[QuickEffectRack1_" + this.deck(on) + "]")};
             } else if (!(b1 & mask) && this.onHeld[on]) {
                 if (!this.onHeld[on].used) {
-                    script.toggleControl("[QuickEffectRack1_" + this.deck(on) + "]", "enabled");
+                    NILights.releaseEffect(this.onHeld[on].effect);
                 }
                 this.onHeld[on] = null;
             }

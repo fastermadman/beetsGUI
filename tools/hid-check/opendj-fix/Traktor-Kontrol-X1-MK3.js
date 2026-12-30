@@ -71,8 +71,7 @@ TraktorX1MK3.init = function() {
     }
     this.sent = {};
     this.ticks = 0;
-    this.waves = [null, null];
-    this.held = [null, null];
+    this.held = [[], []];
     this.division = [null, null];
     this.sentLights = null;
     this.connectLights();
@@ -152,7 +151,7 @@ TraktorX1MK3.incomingData = function(data) {
             this.cd = this.mode === this.MODE_FX34;
             this.touched = [null, null];
             this.division = [null, null];
-            this.held = [null, null];
+            this.held = [[], []];
             this.lightAll();
         }
     });
@@ -229,18 +228,15 @@ TraktorX1MK3.knob = function(side, k, value) {
     }
     var unit = this.unit(side);
     this.knobs[side][k] = value;
-    var held = this.held[side];
-    if (held && held.n === k) {
-        // Past the knob's jitter.
-        held.from = held.from === undefined ? value : held.from;
-        if (held.turned || Math.abs(value - held.from) > 0.02) {
-            held.turned = true;
-            var size = this.DIVISIONS[Math.min(5, Math.floor(value * 6))];
-            var sign = engine.getValue(held.group, "beats") < 0 ? -1 : 1;
-            engine.setValue(held.group, "beats", sign * size);
-            this.division[side] = {group: held.group, until: this.ticks + NIScreens.HOLD};
-            this.touched[side] = null;
-        }
+    // SHIFT: the division of an effect that has one.
+    var effect = k > 0 ? this.effect(side, k) : null;
+    var now = effect && this.shift ? engine.getValue(effect, "beats") : 0;
+    if (now) {
+        var size = this.DIVISIONS[Math.min(5, Math.floor(value * 6))];
+        engine.setValue(effect, "beats", now < 0 ? -size : size);
+        engine.softTakeoverIgnoreNextValue(effect, "meta");
+        this.division[side] = {group: effect, until: this.ticks + NIScreens.HOLD};
+        this.touched[side] = null;
         return;
     }
     this.division[side] = null;
@@ -260,21 +256,14 @@ TraktorX1MK3.effect = function(side, n) {
 // The divisions a knob picks from; openDJ limits what an effect can't do.
 TraktorX1MK3.DIVISIONS = [0.125, 0.25, 0.5, 1, 2, 4];
 
-// Holding an effect's button and turning its knob sets its division, so such
-// a button switches the effect when it is let go. Others switch at once.
+// Press and hold for as long as you want the effect, or tap to leave it on.
 TraktorX1MK3.fxButton = function(side, n, down) {
-    var held = this.held[side];
-    if (!down && held && held.n === n) {
-        this.held[side] = null;
-        if (held.turned) {
-            // The knob has moved on: don't let the effect jump to it.
-            engine.softTakeoverIgnoreNextValue(held.group, "meta");
-        } else {
-            script.toggleControl(held.group, "enabled");
-        }
-        return;
-    }
     if (!down) {
+        var held = this.held[side][n];
+        this.held[side][n] = null;
+        if (held) {
+            NILights.releaseEffect(held);
+        }
         return;
     }
     if (this.mode === this.MODE_MIXER) {
@@ -286,15 +275,10 @@ TraktorX1MK3.fxButton = function(side, n, down) {
         }
         return;
     }
-    var unit = this.unit(side);
-    if (n === 0) {
-        script.toggleControl(unit, "enabled");
-    } else if (this.shift) {
-        script.triggerControl(unit.slice(0, -1) + "_Effect" + n + "]", "next_effect");
-    } else if (engine.getValue(this.effect(side, n), "beats")) {
-        this.held[side] = {n: n, group: this.effect(side, n), from: this.knobs[side][n], turned: false};
+    if (this.shift && n > 0) {
+        script.triggerControl(this.effect(side, n), "next_effect");
     } else {
-        script.toggleControl(this.effect(side, n), "enabled");
+        this.held[side][n] = NILights.pressEffect(n === 0 ? this.unit(side) : this.effect(side, n));
     }
 };
 
@@ -482,12 +466,13 @@ TraktorX1MK3.LIGHTS = [{
 TraktorX1MK3.GREEN = 0x1C;
 TraktorX1MK3.BLUE = 0x2C;
 TraktorX1MK3.ACCENT = 0x30;
-// The six lamps under each side, front to back. Not checked on the device.
-TraktorX1MK3.LAMPS = [0, 1, 2, 3, 4, 5];
+// The six lamps under each side: which one of ours each LED shows, so that
+// ours count from the end nearest you.
+TraktorX1MK3.LAMPS = [5, 4, 3, 2, 1, 0];
 
 // Under one side. Most urgent first: the track ending (white), a countdown to
 // the next part (all lamps, faster as it nears), else the beat of the bar on
-// the middle four lamps, brightest on the 1, which the end lamps frame.
+// two lamps a step from the near end, brightest on the 1.
 TraktorX1MK3.glow = function(deck) {
     var out = [0, 0, 0, 0, 0, 0];
     var fill = function(v) { return out.map(function() { return v; }); };
@@ -510,12 +495,9 @@ TraktorX1MK3.glow = function(deck) {
     if (!engine.getValue(deck, "play")) {
         return fill(colour);
     }
+    // Two lamps a beat, moving one lamp away from you each time.
     var step = NILights.mod(Math.floor(NILights.beat(deck)), 4);
-    out[step + 1] = colour + (step === 0 ? 3 : 1);
-    // The ends frame the 1.
-    if (step === 0) {
-        out[0] = out[5] = colour;
-    }
+    out[step] = out[step + 1] = colour + (step === 0 ? 3 : 1);
     return out;
 };
 
@@ -577,9 +559,8 @@ TraktorX1MK3.lightAll = function() {
                 "group_" + self.deck(to) + "_enable")));
         });
         at.nudge.forEach(function(led) { self.setLed(led, self.DIM); });
-        // Loop: blinking green while on, else barely white.
-        self.setLed(at.loopPush, !engine.getValue(deck, "loop_enabled") ? self.DIM
-            : self.ticks % 10 < 5 ? self.GREEN + 2 : 0);
+        // Loop: green while on, else barely white.
+        self.setLed(at.loopPush, engine.getValue(deck, "loop_enabled") ? self.GREEN + 2 : self.DIM);
         self.setLed(at.play, self.GREEN + (!engine.getValue(deck, "play_indicator") ? 0
             : NILights.onBeat(deck) ? 3 : 2));
         self.setLed(at.cue, self.BLUE + (engine.getValue(deck, "cue_indicator") ? 2 : 0));
