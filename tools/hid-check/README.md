@@ -1,5 +1,8 @@
 # Traktor X1 MK3 and Z1 MK2 on openDJ: handover
 
+How to use the mappings: [opendj-fix/README.md](opendj-fix/README.md). This file is the
+working notes.
+
 State on 2026-12-29, measured on the owner's hardware against openDJ `de162c3`.
 
 ## What was wrong in openDJ's X1 MK3 mapping
