@@ -170,6 +170,11 @@ The summary at the end is a check, not a tally. Things that break it silently:
 - **Tests must set `BEETSGUI_SUPPORT_DIR`** when they start a server (the
   `start_server()` harness does), or they write to the user's real app data.
 
+When the lookup is not sure, `auto` imports files a label has named (artist,
+title, album and label on every track) as they are, and splits them when they
+name different records (`_named_by_label`). Only the rest is parked. The release
+year comes from ID3 TDRL if beets read none.
+
 Resolving a parked album uses the stored files and the stored candidate. It never
 walks the folder again and never looks the candidate up again.
 

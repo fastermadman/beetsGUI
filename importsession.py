@@ -24,11 +24,13 @@ import contextlib
 import fnmatch
 import os
 import queue
+import re
 import shutil
 import threading
 import uuid
 
 import confuse
+import mutagen
 from beets import config, context, plugins, ui
 from beets import logging as beets_logging
 try:
@@ -412,6 +414,30 @@ def _audio_files(paths, recursive=False):
     return sorted(out)
 
 
+def _named_by_label(items):
+    """True if a publisher has named these files: artist, title and label on
+    every one, and a record name too. Ripped or loose files seldom carry a
+    label, so they are still asked about."""
+    return bool(items) and all(i.artist and i.title and i.album and i.label
+                               for i in items)
+
+
+def _fill_release_date(items):
+    """Labels' promos write the date as ID3 TDRL ("release time"), which
+    beets does not read. Fill the empty year from it."""
+    for item in items:
+        if item.year:
+            continue
+        try:
+            tags = mutagen.File(os.fsdecode(item.path)).tags
+            date = str(tags['TDRL'].text[0])
+        except Exception:        # no such tag, or not an ID3 file
+            continue
+        parts = re.match(r'(\d{4})(?:-(\d\d))?(?:-(\d\d))?', date)
+        if parts:
+            item.year, item.month, item.day = (int(p or 0) for p in parts.groups())
+
+
 def _snapshot(match):
     """A candidate as plain data, complete enough to apply later without
     looking it up again. beets' Info classes are dicts that take their own
@@ -456,6 +482,8 @@ class _Hooks(plugins.BeetsPlugin):
 
     def created(self, session, task):
         if isinstance(session, WebImportSession):
+            _fill_release_date(getattr(task, 'items', None)
+                               or filter(None, [getattr(task, 'item', None)]))
             session.remember(task)
 
     def files(self, session, task):
@@ -723,6 +751,12 @@ class WebImportSession(ImportSession):
                 self.settle(task.ledger_id, 'import.skipped.by_config', self._values(task))
             if action is not None:
                 return action
+        # The lookup is not sure. A label's own tags are the next best source.
+        items = task.items if task.is_album else [task.item]
+        if _named_by_label(items):
+            if task.is_album and len({i.album.casefold() for i in items}) > 1:
+                return Action.ALBUMS      # loose singles sharing a folder
+            return Action.ASIS
         self._park_match(task)
         return Action.SKIP
 

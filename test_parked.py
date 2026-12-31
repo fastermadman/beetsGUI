@@ -247,6 +247,33 @@ def test_mixed_folder():
     print('mixed folder: ok')
 
 
+def test_the_labels_tags_are_trusted():
+    """With no sure lookup, files a label has named go in by themselves, keep
+    their release date, and loose singles stay apart."""
+    from mutagen.id3 import ID3, TDRL, TPUB
+
+    def promo(path, artist, album, title):
+        t.make_track(path, artist, album, title, 1)
+        tags = ID3(path)
+        tags.add(TPUB(encoding=3, text='Some Label'))
+        tags.add(TDRL(encoding=3, text='2026-05-08'))
+        tags.save()
+
+    with env() as e:
+        promo(e.src / 'singles' / 'a.mp3', 'Ada', 'Lone One', 'Lone One')
+        promo(e.src / 'singles' / 'b.mp3', 'Bo', 'Lone Two', 'Lone Two')
+        promo(e.src / 'record' / 'c.mp3', 'Cy', 'Unsure Promo', 'Own Name')
+        summary, _ = auto(e.src)
+        assert waiting() == [] and summary['files']['imported'] == 3, summary
+        con = sqlite3.connect(e.beetsdir / 'library.db')
+        rows = con.execute('SELECT albumartist, album, year, month, day FROM albums '
+                           'ORDER BY album').fetchall()
+        con.close()
+        assert rows == [('Ada', 'Lone One', 2026, 5, 8), ('Bo', 'Lone Two', 2026, 5, 8),
+                        ('Cy', 'Unsure Promo', 2026, 5, 8)], rows
+    print('labelled promos: ok')
+
+
 def test_resolve_twice_and_bad_answers():
     with env() as e:
         make_album(e.src / 'c', 'Artist C', 'Unsure C', ['Four'])
