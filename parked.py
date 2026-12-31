@@ -61,6 +61,9 @@ MESSAGES = {
         'Skipped {album}: you already have the same recording in the same quality.',
     'import.skipped.not_in_release':
         'Tracks left behind because they are not part of the chosen release of {album}.',
+    'import.skipped.empty':
+        '{album} is empty (0 bytes), so the download has not finished. '
+        'Add it again when it has.',
     'import.skipped.already_done':     'An earlier import already handled {album}.',
     'import.skipped.already_waiting':  '{album} is already waiting for your answer.',
     'import.skipped.skipped_before':   '{album} was skipped before and has not changed.',

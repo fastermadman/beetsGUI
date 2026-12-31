@@ -28,7 +28,15 @@ from pathlib import Path
 
 import parked
 import test_importsession as t
-from test_importsession import make_album, make_track, post
+from test_importsession import make_album as _make_album, make_track, post
+
+
+def make_album(directory, artist, album, titles, ext='mp3'):
+    """These albums are meant to be asked about, so their files do not say who
+    made them; with an artist and a title they would go in as they are."""
+    if album.startswith(('Unsure', 'Many', 'Nothing')):
+        artist = ''
+    _make_album(directory, artist, album, titles, ext)
 
 HERE = Path(__file__).parent.resolve()
 
@@ -247,31 +255,60 @@ def test_mixed_folder():
     print('mixed folder: ok')
 
 
-def test_the_labels_tags_are_trusted():
-    """With no sure lookup, files a label has named go in by themselves, keep
-    their release date, and loose singles stay apart."""
-    from mutagen.id3 import ID3, TDRL, TPUB
-
-    def promo(path, artist, album, title):
-        t.make_track(path, artist, album, title, 1)
-        tags = ID3(path)
-        tags.add(TPUB(encoding=3, text='Some Label'))
-        tags.add(TDRL(encoding=3, text='2026-05-08'))
-        tags.save()
+def test_named_files_go_in_without_a_question():
+    """With no good lookup, files with an artist and a title go in as they are,
+    loose ones stay apart, a promo keeps its release date and an empty file is
+    named as such."""
+    from mutagen.id3 import ID3, TDRL
 
     with env() as e:
-        promo(e.src / 'singles' / 'a.mp3', 'Ada', 'Lone One', 'Lone One')
-        promo(e.src / 'singles' / 'b.mp3', 'Bo', 'Lone Two', 'Lone Two')
-        promo(e.src / 'record' / 'c.mp3', 'Cy', 'Unsure Promo', 'Own Name')
-        summary, _ = auto(e.src)
-        assert waiting() == [] and summary['files']['imported'] == 3, summary
+        t.make_track(e.src / 'loose' / 'a.mp3', 'Ada', 'Lone One', 'Lone One', 1)
+        t.make_track(e.src / 'loose' / 'b.mp3', 'Bo', 'Lone Two', 'Lone Two', 1)
+        t.make_track(e.src / 'single' / 'c.flac', 'Cy', '', 'No Record', 1)
+        t.make_track(e.src / 'g.mp3', 'Ed', 'Own Record', 'Dropped Alone', 1)
+        t.make_track(e.src / 'promo' / 'd.mp3', 'Di', 'Unsure Promo', 'Own Name', 1)
+        tags = ID3(e.src / 'promo' / 'd.mp3')
+        tags.add(TDRL(encoding=3, text='2026-05-08'))
+        tags.save()
+        (e.src / 'half').mkdir()
+        (e.src / 'half' / 'e.flac').touch()
+        (e.src / 'loose' / 'f.flac').touch()
+        summary, events = auto(e.src / 'loose', paths=[
+            str(e.src / d) for d in ('loose', 'single', 'promo', 'half', 'g.mp3')])
+        assert waiting() == [] and get('/parked')['failed'] == [], summary
+        assert summary['files']['imported'] == 5, summary
+        assert summary['reasons']['import.skipped.empty'] == 2, summary
+        assert e.titles() == ['Dropped Alone', 'Lone One', 'Lone Two', 'No Record',
+                              'Own Name']
+        # A file on its own is filed like any other record.
+        filed = [os.fsdecode(row[3]) for row in e.items() if row[0] == 'Dropped Alone']
+        assert filed[0].endswith('Ed/Own Record/01 Dropped Alone.mp3'), filed
         con = sqlite3.connect(e.beetsdir / 'library.db')
-        rows = con.execute('SELECT albumartist, album, year, month, day FROM albums '
-                           'ORDER BY album').fetchall()
+        rows = con.execute("SELECT album, year, month, day FROM albums "
+                           "ORDER BY album").fetchall()
         con.close()
-        assert rows == [('Ada', 'Lone One', 2026, 5, 8), ('Bo', 'Lone Two', 2026, 5, 8),
-                        ('Cy', 'Unsure Promo', 2026, 5, 8)], rows
-    print('labelled promos: ok')
+        assert rows == [('Lone One', 0, 0, 0), ('Lone Two', 0, 0, 0),
+                        ('No Record', 0, 0, 0), ('Own Record', 0, 0, 0),
+                        ('Unsure Promo', 2026, 5, 8)], rows
+    print('named files and empty files: ok')
+
+
+def test_a_sure_match_fills_gaps_only():
+    """The lookup ratifies the tags: nothing the file says is overwritten, what
+    it lacks is filled, and an untagged file is named from its file name."""
+    with env() as e:
+        t.make_track(e.src / 'a' / '1.mp3', 'My Artist', 'Sure A', 'My Title', 1)
+        t.make_track(e.src / 'b' / '02 Ada - From The Name.wav', '', '', '', 1)
+        summary, _ = auto(e.src)
+        assert waiting() == [] and summary['files']['imported'] == 2, summary
+        con = sqlite3.connect(e.beetsdir / 'library.db')
+        rows = dict((r[0], r[1:]) for r in con.execute(
+            'SELECT title, artist, album, year FROM items'))
+        con.close()
+        # The stub's release is from 1999; the files had no year.
+        assert rows['My Title'] == ('My Artist', 'Sure A', 1999), rows
+        assert rows['From The Name'] == ('Ada', 'From The Name', 0), rows
+    print('a sure match fills gaps only: ok')
 
 
 def test_resolve_twice_and_bad_answers():
@@ -443,18 +480,17 @@ def test_unreadable_files_are_reported():
         (e.src / 'b').mkdir()
         (e.src / 'b' / 'dead.flac').write_bytes(b'')
         summary, _ = auto(e.src)
-        assert counts(summary) == (1, 0, 0, 2), summary
-        assert counts(summary, 'files') == (1, 0, 0, 2), summary
-        assert summary['reasons']['import.failed.unreadable'] == 2, summary
+        assert counts(summary) == (1, 0, 1, 1), summary
+        assert counts(summary, 'files') == (1, 0, 1, 1), summary
+        assert summary['reasons']['import.skipped.empty'] == 1, summary
         failed = get('/parked')['failed']
-        assert len(failed) == 2 and all(f['choices'] == ['retry', 'skip'] for f in failed)
+        assert len(failed) == 1 and all(f['choices'] == ['retry', 'skip'] for f in failed)
 
         # Repaired, then tried again.
         broken = next(f for f in failed if f['paths'] == [str(e.src / 'a' / '02 broken.mp3')])
         make_track(e.src / 'a' / '02 broken.mp3', 'A', 'Lone', 'Mended', 2)
         again = resolve(broken, choice='retry')
-        assert again['state'] == 'parked' and again['code'] == 'import.parked.no_match', again
-        assert resolve(again, choice='asis')['state'] == 'imported'
+        assert again['state'] == 'imported' and again['code'] == 'import.imported.as_is', again
         assert 'Mended' in e.titles()
     print('unreadable files are reported: ok')
 
@@ -602,8 +638,8 @@ def test_albums_that_are_not_one_folder():
         assert e.titles() == ['D1', 'D2'], e.titles()
     with env('import:\n    group_albums: yes\n') as e:
         make_track(e.src / 'pile' / '1.mp3', 'A', 'Sure A', 'A1', 1)
-        make_track(e.src / 'pile' / '2.mp3', 'B', 'Unsure B', 'B1', 1)
-        make_track(e.src / 'pile' / '3.mp3', 'C', 'Unsure C', 'C1', 1)
+        make_track(e.src / 'pile' / '2.mp3', '', 'Unsure B', 'B1', 1)
+        make_track(e.src / 'pile' / '3.mp3', '', 'Unsure C', 'C1', 1)
         summary, _ = auto(e.src)
         assert counts(summary) == (1, 2, 0, 0) and summary['files']['found'] == 3, summary
         assert resolve(waiting('Unsure B'), choice='asis')['state'] == 'imported'
@@ -691,7 +727,7 @@ def test_answer_during_an_import():
 
         # And the other way: an import started while an answer is carried
         # out waits its turn instead of being refused.
-        make_album(e.src / 'e', 'E', 'Slow E', ['E'])
+        make_album(e.src / 'e', '', 'Slow E', ['E'])
         make_album(e.src / 'f', 'F', 'Sure F', ['F'])
         (e.plugins / 'offline').touch()
         auto(e.src / 'e')
@@ -928,7 +964,7 @@ def test_other_modes_keep_the_ledger_too():
         assert summary['reasons'] == {'import.imported.as_is': 1}, summary
         make_album(e.src / 'single', 'S', 'Sure S', ['S1', 'S2'])
         summary, _ = auto(e.src / 'single', singleton=True)
-        assert counts(summary) == (0, 2, 0, 0) and summary['files']['found'] == 2, summary
+        assert counts(summary) == (2, 0, 0, 0) and summary['files']['found'] == 2, summary
     print('other modes keep the ledger too: ok')
 
 

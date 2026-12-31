@@ -133,8 +133,6 @@
   "needs.search": "Search by hand",
   "needs.id": "Release ID or web address",
   "needs.retry": "Look again",
-  "needs.tracks": "As single tracks",
-  "needs.albums": "Split by record",
   "needs.new": "New",
   "needs.existing": "In your library",
   "needs.bitdepth": "{bitdepth} bit, {khz} kHz",

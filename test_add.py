@@ -39,7 +39,7 @@ def main():
         src = tmp / 'incoming'
         make_album(src / 'first' / 'sure', 'Canonical Artist', 'Canonical Album',
                    ['Canonical 1', 'Canonical 2'])
-        make_album(src / 'first' / 'unsure', 'Pending Artist', 'Pending Album', ['One'])
+        make_album(src / 'first' / 'unsure', '', 'Pending Album', ['One'])
         make_album(src / 'again', 'Canonical Artist', 'Canonical Album',
                    ['Canonical 1', 'Canonical 2'], ext='flac')
 
@@ -109,7 +109,7 @@ def main():
             assert len(albums_in(beetsdir)) == 2, albums_in(beetsdir)
 
             # Longer words, with a question open and then the Add music screen.
-            make_album(src / 'long', 'Another Artist', 'Another Album', ['Two'])
+            make_album(src / 'long', '', 'Another Album', ['Two'])
             page.click('.sidebar >> text=Add music')
             read(src / 'long')
             says('1 record needs you')

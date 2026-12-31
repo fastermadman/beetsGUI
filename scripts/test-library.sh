@@ -41,7 +41,7 @@ if [ ! -f "$sb/.ready2" ]; then   # 2: with cover pictures
   rm -rf "$sb"
   mkdir -p "$sb"/{home,beets,music,inbox,support,cache}
   touch "$sb/.segue-test"
-  printf 'directory: %s\nlibrary: %s\nimport:\n  copy: no\n  move: yes\n  write: no\n  duplicate_action: keep\nplugins: fetchart\nfetchart:\n  auto: yes\n  sources: filesystem\n' \
+  printf 'directory: %s\nlibrary: %s\nimport:\n  copy: no\n  move: yes\n  write: no\n  duplicate_action: keep\nplugins: musicbrainz fetchart\nfetchart:\n  auto: yes\n  sources: filesystem\n' \
     "$sb/music" "$sb/beets/library.db" > "$sb/beets/config.yaml"
 
   echo "Copying your test tracks…"
@@ -64,6 +64,9 @@ if [ ! -f "$sb/.ready2" ]; then   # 2: with cover pictures
   "$base" -m venv "$sb/venv"
   "$sb/venv/bin/pip" install -q beets==2.14.1 flask pywebview
 fi
+
+# Look releases up online, also in a test library made before that was the default.
+sed -i.bak 's/^plugins: fetchart$/plugins: musicbrainz fetchart/' "$sb/beets/config.yaml"
 
 # Proof that beets reads the test library and nothing else.
 (cd "$repo" && safe "$sb/venv/bin/python" -c '

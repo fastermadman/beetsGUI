@@ -76,8 +76,6 @@ const BUTTONS = [
   ['keep', 'needs.keep_both', 'A'],
   ['remove', 'needs.replace', ''],
   ['merge', 'needs.merge', ''],
-  ['tracks', 'needs.tracks', ''],
-  ['albums', 'needs.albums', ''],
   ['retry', 'needs.retry', ''],
   ['skip', 'needs.skip', 'S'],
 ] as const
