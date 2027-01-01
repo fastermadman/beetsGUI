@@ -23,13 +23,15 @@ if [ "${1:-}" = pr ]; then
   [ -n "${2:-}" ] || die "which pull request? e.g. check.sh pr 264"
   git -C "$here" fetch -q origin "pull/$2/head" || die "could not fetch pull request $2"
   mkdir -p "$work"
+  # The checkout below may replace or remove this very script, so run a copy.
+  cp "${BASH_SOURCE[0]}" "$work/runner.sh" || die "could not write to $work"
   if [ -e "$work/code/.git" ]; then
     git -C "$work/code" checkout -q --detach -f "$(git -C "$here" rev-parse FETCH_HEAD)" || die "could not switch to it"
   else
     git -C "$here" worktree add -q --detach "$work/code" FETCH_HEAD || die "could not check it out"
   fi
   shift 2
-  SEGUE_CHECK_DIR="$work" SEGUE_CHECK_REPO="$work/code" exec bash "${BASH_SOURCE[0]}" "$@"
+  SEGUE_CHECK_DIR="$work" SEGUE_CHECK_REPO="$work/code" exec bash "$work/runner.sh" "$@"
 fi
 
 for tool in npm ffmpeg git; do
