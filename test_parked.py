@@ -283,7 +283,7 @@ def test_named_files_go_in_without_a_question():
                               'Own Name']
         # A file on its own is filed like any other record.
         filed = [os.fsdecode(row[3]) for row in e.items() if row[0] == 'Dropped Alone']
-        assert filed[0].endswith('Ed/Own Record/01 Dropped Alone.mp3'), filed
+        assert filed[0].endswith('Ed - Own Record/01 Dropped Alone.mp3'), filed
         con = sqlite3.connect(e.beetsdir / 'library.db')
         rows = con.execute("SELECT album, year, month, day FROM albums "
                            "ORDER BY album").fetchall()
