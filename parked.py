@@ -61,6 +61,9 @@ MESSAGES = {
         'Skipped {album}: you already have the same recording in the same quality.',
     'import.skipped.not_in_release':
         'Tracks left behind because they are not part of the chosen release of {album}.',
+    'import.skipped.empty':
+        '{album} is empty (0 bytes), so the download has not finished. '
+        'Add it again when it has.',
     'import.skipped.already_done':     'An earlier import already handled {album}.',
     'import.skipped.already_waiting':  '{album} is already waiting for your answer.',
     'import.skipped.skipped_before':   '{album} was skipped before and has not changed.',
@@ -276,6 +279,23 @@ class Store:
             'balanced': (found == sum(files.get(s, 0) for s in STATES)
                          and 'import.failed.unaccounted' not in reasons),
         }
+
+    def latest(self, recent=30):
+        """The newest run and what it settled last, for the Add music screen.
+        None before the first import."""
+        with self._lock:
+            row = self._db.execute('SELECT id, options FROM runs ORDER BY started DESC, '
+                                   'rowid DESC LIMIT 1').fetchone()
+            if not row:
+                return None
+            rows = self._db.execute(
+                "SELECT id, code, vals FROM entries WHERE run_id = ? AND code IS NOT NULL "
+                "AND state != 'split' ORDER BY updated DESC LIMIT ?",
+                (row['id'], recent)).fetchall()
+        return {'summary': self.summary(row['id']),
+                'paths': json.loads(row['options']).get('paths', []),
+                'recent': [{'id': r['id'], 'code': r['code'], 'values': json.loads(r['vals'])}
+                           for r in rows]}
 
     # -- entries, while a run is going --
 

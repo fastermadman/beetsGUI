@@ -5,6 +5,7 @@ import { say } from './message'
 import { lookup, t } from './texts'
 
 export interface Job {
+  id: string
   kind: string
   queued: number
   waiting: boolean
@@ -30,6 +31,9 @@ export const jobName = (kind: string) => {
   return name.startsWith(code) ? t('jobkind.other') : name
 }
 
+/** Ask at once, after starting something. */
+export let checkJobs = () => {}
+
 export function watchJobs() {
   let timer = 0
   let events: EventSource | null = null
@@ -48,7 +52,7 @@ export function watchJobs() {
       }
       follow(now.id)
       job.value = now.id
-        ? { kind: now.kind ?? '', queued: now.queued?.length ?? 0, waiting: !!now.decision }
+        ? { id: now.id, kind: now.kind ?? '', queued: now.queued?.length ?? 0, waiting: !!now.decision }
         : null
     } catch (error) {
       // Too slow: keep what we knew and ask again. Server away: say nothing
@@ -81,5 +85,6 @@ export function watchJobs() {
     if (!document.hidden) void poll()
   })
 
+  checkJobs = () => void poll()
   void poll()
 }

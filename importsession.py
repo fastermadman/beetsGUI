@@ -24,11 +24,13 @@ import contextlib
 import fnmatch
 import os
 import queue
+import re
 import shutil
 import threading
 import uuid
 
 import confuse
+import mutagen
 from beets import config, context, plugins, ui
 from beets import logging as beets_logging
 try:
@@ -39,7 +41,8 @@ try:
     from beets.importer import DuplicateAction    # beets >= 2.13
 except ImportError:
     DuplicateAction = None                        # beets < 2.13
-from beets.importer import Action, ImportAbortError, ImportSession
+from beets.importer import (Action, ImportAbortError, ImportSession, ImportTask,
+                            SingletonImportTask)
 from beets.dbcore.query import PathQuery
 from beets.library import Item, ReadError
 from beets.util import MoveOperation, displayable_path, get_most_common_tags
@@ -412,6 +415,161 @@ def _audio_files(paths, recursive=False):
     return sorted(out)
 
 
+def _named(items):
+    """True if the files say who and what they are: artist and title on every
+    one. Then they can go in as they are."""
+    return bool(items) and all(i.artist and i.title for i in items)
+
+
+# "03 Artist - Title", with or without the number.
+_FILENAME = re.compile(r'^(?:(\d+)[\s._-]+)?(.+?)\s+-\s+(.+)$')
+# The number alone counts only when something sets it off: "7 Rings" is a title.
+_NUMBERED = re.compile(r'^(\d{1,3})(?:\.\s*|\s+-\s+|_)')
+# What a mastering house tacks on: " _SomeEngineer_Mastering24bit/44100".
+_MASTERING = re.compile(r'\s+_[^()]*(?:\d\d[\s-]?bit|44100|48000|master)[^()]*$', re.I)
+
+
+def _names_from_filename(items):
+    """Fill what the tags lack from the file's name: the track number, and for
+    a file with neither artist nor title (many WAVs) those two."""
+    for item in items:
+        stem = os.path.splitext(os.path.basename(os.fsdecode(item.path)))[0]
+        stem = _MASTERING.sub('', stem)
+        names = _FILENAME.match(stem)
+        number = names if names and names[1] else _NUMBERED.match(stem)
+        # Four digits are a disc and a track run together, not a number.
+        if number and len(number[1]) <= 3 and not item.track:
+            item.track = int(number[1])
+        if names and not (item.artist or item.title or names[2].isdigit()):
+            item.artist, item.title = names[2].strip(), names[3].strip()
+
+
+# A remixer in the artist field: "Name (Someone Remix)".
+_REMIXER = re.compile(
+    r'\s*[(\[]([^()\[\]]*\b(?:remix|mix|edit|rework|dub|version))[)\]]\s*$', re.I)
+# The same written after a dash: "Title - Someone Remix".
+_DASHED = re.compile(
+    r'\s+[-–—]\s+([^-–—()\[\]]*\b(?:remix|mix|edit|rework|dub|version))\s*$', re.I)
+
+
+def _without_remixer(name):
+    """A release or folder name without a remixer on the end."""
+    return _DASHED.sub('', _REMIXER.sub('', name)) or name
+
+
+def _without_repeat(name, artist):
+    """`name` without "Artist - " in front of it."""
+    repeated = artist and re.match(re.escape(artist) + r'\s+[-–—]\s+(?=\S)', name, re.I)
+    return name[repeated.end():] if repeated else name
+
+
+def _tidy_names(items):
+    """The names as they should read, whatever the tags say: a remixer goes in
+    brackets after the title, not in the artist or the album, and neither title
+    nor album repeats the artist. Returns the items it changed."""
+    changed = []
+    for item in items:
+        artist, albumartist, title = item.artist, item.albumartist, item.title
+        album = item.album
+        while (m := _REMIXER.search(artist)) and m.start():
+            artist = artist[:m.start()]
+            if m[1].casefold() not in title.casefold():
+                title = f'{title} ({m[1]})'
+        while (m := _REMIXER.search(albumartist)) and m.start():
+            albumartist = albumartist[:m.start()]
+        title = _DASHED.sub(r' (\1)', _without_repeat(title, artist))
+        album = _without_remixer(_without_repeat(album, albumartist or artist))
+        if (artist, albumartist, title, album) == (
+                item.artist, item.albumartist, item.title, item.album):
+            continue
+        if artist != item.artist:
+            item.artist, item.artists = artist, [artist]
+        if albumartist != item.albumartist:
+            item.albumartist, item.albumartists = albumartist, [albumartist]
+        item.title, item.album = title, album
+        changed.append(item)
+    return changed
+
+
+def _extra_copies(items):
+    """Files in one drop holding the same recording (an .aif and an .m4a of one
+    track): every one but the best, as (item, why it is left out)."""
+    groups = []
+    for item in sorted(items, key=_track_quality, reverse=True):
+        if not (item.artist and item.title):
+            continue
+        name = (item.artist.casefold(), item.title.casefold())
+        for best, key in groups:
+            if key == name and abs(best.length - item.length) < 2:
+                same = _track_quality(best) == _track_quality(item)
+                yield item, ('import.skipped.identical_copy' if same
+                             else 'import.skipped.lower_quality')
+                break
+        else:
+            groups.append((item, name))
+
+
+# Fields that describe another one and must not be taken from elsewhere once
+# that one is kept.
+_COMPANIONS = {
+    'artist': ('artists', 'artist_sort', 'artists_sort', 'artist_credit', 'artists_credit'),
+    'albumartist': ('albumartists', 'albumartist_sort', 'albumartists_sort',
+                    'albumartist_credit', 'albumartists_credit'),
+    'year': ('month', 'day'),
+}
+
+
+def _keep_own_tags(task, match):
+    """A sure match ratifies the files' tags, it does not overrule them.
+    Remember what they say, so that only empty fields are filled (see
+    `_restore_own_tags`)."""
+    items = task.items if task.is_album else [task.item]
+    task.own_tags = []
+    for item in items:
+        own = {k: v for k, v in dict(item).items() if v}
+        for field, others in _COMPANIONS.items():
+            if field in own:
+                own.update({k: item.get(k) for k in others})
+        task.own_tags.append((item, own))
+    # The duplicate search and the summary read these names off the match.
+    likely = get_most_common_tags(items) if task.is_album else dict(items[0])
+    match.info.artist = likely.get('artist') or match.info.artist
+    name = 'album' if task.is_album else 'title'
+    setattr(match.info, name, likely.get(name) or getattr(match.info, name))
+    return match
+
+
+def _restore_own_tags(task):
+    for item, own in getattr(task, 'own_tags', ()):
+        for key, value in own.items():
+            if item.get(key) != value:
+                item[key] = value
+
+
+def _empty(path):
+    """A download that has not started to arrive: a file of 0 bytes."""
+    try:
+        return os.path.getsize(path) == 0
+    except OSError:
+        return False
+
+
+def _fill_release_date(items):
+    """Labels' promos write the date as ID3 TDRL ("release time"), which
+    beets does not read. Fill the empty year from it."""
+    for item in items:
+        if item.year:
+            continue
+        try:
+            tags = mutagen.File(os.fsdecode(item.path)).tags
+            date = str(tags['TDRL'].text[0])
+        except Exception:        # no such tag, or not an ID3 file
+            continue
+        parts = re.match(r'(\d{4})(?:-(\d\d))?(?:-(\d\d))?', date)
+        if parts:
+            item.year, item.month, item.day = (int(p or 0) for p in parts.groups())
+
+
 def _snapshot(match):
     """A candidate as plain data, complete enough to apply later without
     looking it up again. beets' Info classes are dicts that take their own
@@ -450,13 +608,31 @@ class _Hooks(plugins.BeetsPlugin):
     def __init__(self):
         super().__init__('beetsgui')
         self.register_listener('import_task_created', self.created)
+        self.register_listener('import_task_apply', self.applied)
         self.register_listener('import_task_files', self.files)
         self.register_listener('before_item_moved', self.moving)
         self.register_listener('item_copied', self.moving)
 
     def created(self, session, task):
         if isinstance(session, WebImportSession):
+            items = list(getattr(task, 'items', None)
+                         or filter(None, [getattr(task, 'item', None)]))
+            _fill_release_date(items)
+            if session.job.mode == 'auto':
+                _names_from_filename(items)
+                session.tidied.update(map(id, _tidy_names(items)))
+            if session.lone_file(task):
+                # beets would file it outside Artist/Album as a "single". One
+                # file is still a record with one track.
+                album = ImportTask(task.toppath, [task.item.path], [task.item])
+                return album.handle_created(session)
             session.remember(task)
+            if session.job.mode == 'auto' and task.is_album:
+                session.leave_out_copies(task)
+
+    def applied(self, session, task):
+        if isinstance(session, WebImportSession):
+            _restore_own_tags(task)
 
     def files(self, session, task):
         if isinstance(session, WebImportSession):
@@ -479,6 +655,7 @@ class WebImportSession(ImportSession):
         self.current = None       # the task last touched, to name a culprit
         self._reading = None      # the path the user gave that is being read
         self._aliases = {}        # where an archive was unpacked: the archive
+        self.tidied = set()       # id() of items whose names were put right
 
     # -- the ledger --
 
@@ -537,6 +714,8 @@ class WebImportSession(ImportSession):
 
     def _passed_over(self, names, files, done):
         """Why an album found again needs no new look, or None if it does."""
+        if all(map(_empty, files.values())):
+            return 'import.skipped.empty'
         auto = self.job.mode == 'auto'
         earlier = self.ledger.earlier(self.job.run_id, names) if done or auto else None
         same = earlier and (
@@ -551,6 +730,13 @@ class WebImportSession(ImportSession):
             if same and earlier['state'] == 'skipped':
                 return 'import.skipped.skipped_before'
         return 'import.skipped.already_done' if done else None
+
+    def lone_file(self, task):
+        """A file dropped by itself, in the new app."""
+        return (self.job.mode == 'auto' and not self.job.singleton
+                and isinstance(self, WebImportSession)
+                and not isinstance(self, ResolveSession)
+                and isinstance(task, SingletonImportTask) and task.toppath == task.item.path)
 
     def remember(self, task):
         """Tie a beets task to its ledger entry, once per task."""
@@ -572,6 +758,15 @@ class WebImportSession(ImportSession):
         self.current = task
         return task.ledger_id
 
+    def leave_out_copies(self, task):
+        """Take the weaker of two copies of a track out of a task, and say so."""
+        for item, code in list(_extra_copies(task.items)):
+            path = task.found_as[id(item)]
+            values = {**self._values(task), 'album': os.path.basename(path)}
+            self.settle(self.ledger.split(task.ledger_id, 'item', [path], [path], values),
+                        code, values)
+            task.items.remove(item)
+
     def _unread(self, task, entry, files):
         """beets drops a file it cannot read without a word and imports the
         rest of the album. Give those files an entry of their own."""
@@ -585,10 +780,15 @@ class WebImportSession(ImportSession):
                 lost.discard(old)
             else:
                 self.ledger.add_files(entry['id'], {path: path})
-        if lost:
-            values = self._values(task)
-            split = self.ledger.split(entry['id'], 'item', sorted(lost), lost, values)
-            self.settle(split, 'import.failed.unreadable', values)
+        empty = {p for p in lost if _empty(p)}
+        for paths, code in ((empty, 'import.skipped.empty'),
+                            (lost - empty, 'import.failed.unreadable')):
+            if paths:
+                values = self._values(task)
+                if code == 'import.skipped.empty':
+                    values['album'] = ', '.join(sorted(map(os.path.basename, paths)))
+                split = self.ledger.split(entry['id'], 'item', sorted(paths), paths, values)
+                self.settle(split, code, values)
 
     def _branch(self, task, paths, files, values):
         """A task beets made out of another one: a single track, an album
@@ -614,6 +814,13 @@ class WebImportSession(ImportSession):
     def imported(self, task):
         """The files are in place and stored in the library."""
         entry_id = self.remember(task)
+        # beets writes tags only for a matched release. Names put right must
+        # reach the library's own copy too, never the file that was dropped.
+        options = config['import']
+        if options['write'] and (options['copy'] or options['move']):
+            for item in task.imported_items():
+                if id(item) in self.tidied:
+                    item.try_write()
         entry = self.ledger.get(entry_id)
         done = {task.found_as[id(i)] for i in task.imported_items() if id(i) in task.found_as}
         left = {f['path'] for f in entry['files']} - done
@@ -714,7 +921,7 @@ class WebImportSession(ImportSession):
         candidates = task.candidates or []
         rec = task.rec.name if task.rec is not None else 'none'
         if candidates and rec == 'strong':
-            return candidates[0]
+            return _keep_own_tags(task, candidates[0])
         if rec == 'none':
             # The user's own beets setting for hopeless matches. Default: ask.
             action = config['import']['none_rec_action'].as_choice(
@@ -723,6 +930,15 @@ class WebImportSession(ImportSession):
                 self.settle(task.ledger_id, 'import.skipped.by_config', self._values(task))
             if action is not None:
                 return action
+        # No sure match, released or not: nothing waits for it.
+        items = task.items if task.is_album else [task.item]
+        if _named(items):
+            for item in items:
+                # A track on its own is a record named after itself.
+                item.album = item.album or _without_remixer(item.title)
+            if task.is_album and len({i.album.casefold() for i in items}) > 1:
+                return Action.ALBUMS      # loose files sharing a folder
+            return Action.ASIS
         self._park_match(task)
         return Action.SKIP
 
@@ -979,7 +1195,6 @@ class ResolveSession(WebImportSession):
             pass
 
     def _tasks(self):
-        from beets.importer import ImportTask, SingletonImportTask
         entry, items, found_as = self.entry, [], {}
         for f in entry['files']:
             try:
@@ -1091,6 +1306,35 @@ def get_library():
     return _lib
 
 
+try:
+    from beets.util.pathformats import get_path_formats
+except ImportError:           # beets before 2.14
+    get_path_formats = ui.get_path_formats
+
+# One folder per release. Only where the user's beets config leaves beets' own
+# layout in place; their own `paths:` wins.
+_BEETS_PATHS = {'default': '$albumartist/$album%aunique{}/$track $title',
+                'singleton': 'Non-Album/$artist/$title',
+                'comp': 'Compilations/$album%aunique{}/$track $title'}
+_RELEASE_FOLDER = ('%if{$albumartist,$albumartist,%if{$comp,Various Artists,$artist}}'
+                   ' - $album%aunique{}/$track $title')
+
+
+@contextlib.contextmanager
+def _release_folders(lib):
+    """File what is being added as "Artist - Album". For the length of one
+    job only, so that nothing already in the library is ever moved to match."""
+    before = lib.path_formats
+    if dict(config['paths'].get(dict)) == _BEETS_PATHS:
+        wanted = {**_BEETS_PATHS, 'default': _RELEASE_FOLDER, 'comp': _RELEASE_FOLDER}
+        lib.path_formats = get_path_formats(confuse.RootView(
+            [confuse.ConfigSource.of({'paths': wanted})])['paths'])
+    try:
+        yield
+    finally:
+        lib.path_formats = before
+
+
 @contextlib.contextmanager
 def _import_options():
     """Let an import change beets' config, and take every change back after.
@@ -1141,6 +1385,7 @@ def _run(job):
     """The import itself. jobs.start() owns the thread, the error handling
     and the final 'done' event."""
     lib = get_library()
+    _finish_half_placed(job)
     paths = [os.fsencode(p) for p in job.paths]
     label = job.paths[0] if len(job.paths) == 1 else f'{len(job.paths)} folders'
     job.emit('status', message=f'Importing {label} ({job.mode})')
@@ -1153,7 +1398,8 @@ def _run(job):
         with _import_options():
             _apply_options(job)
             if job.mode == 'auto':
-                _run_past_errors(job, lib, paths)
+                with _release_folders(lib):
+                    _run_past_errors(job, lib, paths)
             else:
                 WebImportSession(job, lib, None, paths, None).run()
         status = 'stopped' if job.aborted.is_set() else 'finished'
@@ -1373,7 +1619,9 @@ def _roll_forward(job):
             continue              # not that story; it stays listed as failed
         held = any(f['held'] for f in entry['files'])
         handling = store.run(entry['run_id'])['options'].get('handling')
-        with _import_options():
+        auto = store.run(entry['run_id'])['options'].get('mode') == 'auto'
+        with (_release_folders(lib) if auto else contextlib.nullcontext()), \
+                _import_options():
             _set_file_handling('move' if held else handling)
             for item in found:
                 item.store()
@@ -1388,7 +1636,18 @@ def _roll_forward(job):
             'album': found[0].album or entry['vals']['album']})
 
 
+def _finish_half_placed(job):
+    """Every job that imports does this first. The one wake() starts is not
+    enough: an import or an answer can take the job slot before it does, and
+    would then meet the half-placed album and ask about it as a duplicate."""
+    try:
+        _roll_forward(job)
+    except Exception as e:      # that album stays listed as failed
+        job.emit('error', message=_error_text(e))
+
+
 def _run_resolve(job):
+    _finish_half_placed(job)
     store = parked.store()
     entry = store.get(job.entry_id)
     if not entry or entry['state'] not in parked.OPEN or not entry['answer']:
@@ -1403,7 +1662,9 @@ def _run_resolve(job):
             return store.settle(entry['id'], problem, entry['vals'])
         entry = store.get(entry['id'])
         lib = get_library()
-        with _import_options():
+        auto = options.get('mode') == 'auto'
+        with (_release_folders(lib) if auto else contextlib.nullcontext()), \
+                _import_options():
             _apply_resolve_options(entry, answer, options)
             session = ResolveSession(job, lib, entry, answer, recheck=bool(problem))
             try:

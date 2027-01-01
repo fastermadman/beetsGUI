@@ -19,6 +19,7 @@ Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
 - `npm --prefix ui run check`: tokens, types, shared definitions, texts, actions.
   Each fails with one line that says what to do. `test_frame.py` drives the new
   app's frame: places, keys, job line.
+- Add music and Needs you (`views/AddMusic.tsx`, `NeedsYou.tsx`) always import in `auto`; `test_add.py` drives them.
 - Places are hash addresses in `ui/src/router.ts`; every action and key is in
   `ui/src/actions.ts`. `test_parts.py` checks the Parts
   page (contrast and overflow, both themes, longer words) on the built page.
@@ -168,6 +169,14 @@ The summary at the end is a check, not a tally. Things that break it silently:
   again and acts on every hit. `_real_duplicates()` limits it to the ones shown.
 - **Tests must set `BEETSGUI_SUPPORT_DIR`** when they start a server (the
   `start_server()` harness does), or they write to the user's real app data.
+
+Everything is looked up. A sure match only fills empty fields, it never
+overwrites a tag (`_keep_own_tags`); a missing track number, and an untagged file's artist and title, come
+from its name. Without one, `auto` imports
+files that
+have an artist and a title as they are; loose files sharing a folder become
+separate records or single tracks. A file of 0 bytes is skipped with its own
+text, never asked about. The release year comes from ID3 TDRL if beets read none.
 
 Resolving a parked album uses the stored files and the stored candidate. It never
 walks the folder again and never looks the candidate up again.

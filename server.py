@@ -1750,6 +1750,13 @@ def import_decide(job_id):
     return jsonify({'ok': True})
 
 
+@app.route('/import/latest')
+def import_latest():
+    """The newest import: its summary so far and the albums settled last.
+    Cheap enough to ask while it runs; `latest` is null before the first one."""
+    return jsonify({'ok': True, 'latest': parked.store().latest()})
+
+
 @app.route('/import/runs/<run_id>')
 def import_run(run_id):
     """One import's page in the ledger: how many albums and files it found,

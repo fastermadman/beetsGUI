@@ -35,6 +35,7 @@
   "import.skipped.already_waiting": "{album} is already waiting for your answer.",
   "import.skipped.by_config": "Skipped {album}: your beets settings skip albums without a match.",
   "import.skipped.by_you": "You skipped {album}.",
+  "import.skipped.empty": "{album} is empty (0 bytes), so the download has not finished. Add it again when it has.",
   "import.skipped.identical_copy": "Skipped {album}: you already have the same recording in the same quality.",
   "import.skipped.lower_quality": "Skipped {album}: you already have it in better quality.",
   "import.skipped.no_confident_match": "Skipped {album}: no confident match, and this import does not ask.",
