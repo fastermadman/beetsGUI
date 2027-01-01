@@ -444,6 +444,56 @@ def _names_from_filename(items):
             item.artist, item.title = names[2].strip(), names[3].strip()
 
 
+# A remixer in the artist field: "Name (Someone Remix)".
+_REMIXER = re.compile(
+    r'\s*[(\[]([^()\[\]]*\b(?:remix|mix|edit|rework|dub|version))[)\]]\s*$', re.I)
+
+
+def _tidy_names(items):
+    """The names as they should read, whatever the tags say: a remixer goes
+    after the title, not in the artist, and the title does not repeat the
+    artist. Returns the items it changed."""
+    changed = []
+    for item in items:
+        artist, albumartist, title = item.artist, item.albumartist, item.title
+        while (m := _REMIXER.search(artist)) and m.start():
+            artist = artist[:m.start()]
+            if m[1].casefold() not in title.casefold():
+                title = f'{title} ({m[1]})'
+        while (m := _REMIXER.search(albumartist)) and m.start():
+            albumartist = albumartist[:m.start()]
+        repeated = re.match(re.escape(artist) + r'\s+[-–—]\s+(?=\S)', title, re.I)
+        if artist and repeated:
+            title = title[repeated.end():]
+        if (artist, albumartist, title) == (item.artist, item.albumartist, item.title):
+            continue
+        if artist != item.artist:
+            item.artist, item.artists = artist, [artist]
+        if albumartist != item.albumartist:
+            item.albumartist, item.albumartists = albumartist, [albumartist]
+        item.title = title
+        changed.append(item)
+    return changed
+
+
+def _extra_copies(items):
+    """Files in one drop holding the same recording (an .aif and an .m4a of one
+    track): every one but the best, as (item, why it is left out)."""
+    groups = []
+    for item in sorted(items, key=_track_quality, reverse=True):
+        if not (item.artist and item.title):
+            continue
+        name = (item.artist.casefold(), item.title.casefold())
+        for best, key in groups:
+            if key == name and abs(best.length - item.length) < 2:
+                same = _track_quality(best) == _track_quality(item)
+                yield item, ('import.skipped.identical_copy' if same
+                             else 'import.skipped.lower_quality')
+                break
+        else:
+            groups.append((item, name))
+
+
 # Fields that describe another one and must not be taken from elsewhere once
 # that one is kept.
 _COMPANIONS = {
@@ -555,12 +605,15 @@ class _Hooks(plugins.BeetsPlugin):
             _fill_release_date(items)
             if session.job.mode == 'auto':
                 _names_from_filename(items)
+                session.tidied.update(map(id, _tidy_names(items)))
             if session.lone_file(task):
                 # beets would file it outside Artist/Album as a "single". One
                 # file is still a record with one track.
                 album = ImportTask(task.toppath, [task.item.path], [task.item])
                 return album.handle_created(session)
             session.remember(task)
+            if session.job.mode == 'auto' and task.is_album:
+                session.leave_out_copies(task)
 
     def applied(self, session, task):
         if isinstance(session, WebImportSession):
@@ -587,6 +640,7 @@ class WebImportSession(ImportSession):
         self.current = None       # the task last touched, to name a culprit
         self._reading = None      # the path the user gave that is being read
         self._aliases = {}        # where an archive was unpacked: the archive
+        self.tidied = set()       # id() of items whose names were put right
 
     # -- the ledger --
 
@@ -689,6 +743,15 @@ class WebImportSession(ImportSession):
         self.current = task
         return task.ledger_id
 
+    def leave_out_copies(self, task):
+        """Take the weaker of two copies of a track out of a task, and say so."""
+        for item, code in list(_extra_copies(task.items)):
+            path = task.found_as[id(item)]
+            values = {**self._values(task), 'album': os.path.basename(path)}
+            self.settle(self.ledger.split(task.ledger_id, 'item', [path], [path], values),
+                        code, values)
+            task.items.remove(item)
+
     def _unread(self, task, entry, files):
         """beets drops a file it cannot read without a word and imports the
         rest of the album. Give those files an entry of their own."""
@@ -736,6 +799,13 @@ class WebImportSession(ImportSession):
     def imported(self, task):
         """The files are in place and stored in the library."""
         entry_id = self.remember(task)
+        # beets writes tags only for a matched release. Names put right must
+        # reach the library's own copy too, never the file that was dropped.
+        options = config['import']
+        if options['write'] and (options['copy'] or options['move']):
+            for item in task.imported_items():
+                if id(item) in self.tidied:
+                    item.try_write()
         entry = self.ledger.get(entry_id)
         done = {task.found_as[id(i)] for i in task.imported_items() if id(i) in task.found_as}
         left = {f['path'] for f in entry['files']} - done
