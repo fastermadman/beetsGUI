@@ -17,14 +17,17 @@ import threading
 import urllib.request
 from pathlib import Path
 
+from mutagen.aiff import AIFF
 from mutagen.id3 import ID3, TALB, TIT2, TPE1
 from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from test_importsession import BASE, make_track, start_server, stop_server
+from test_importsession import (BASE, make_track, make_track_encoded, start_server,
+                                stop_server)
 from test_smoke import _setup
 
+ID3_AIFF = ['-write_id3v2', '1']
 MASTERED = '2. Ada - Filename Only _Someone_Mastering24bit 44100.wav'
 
 
@@ -45,6 +48,12 @@ def messy_download(folder):
     flac = folder / 'id3.flac'
     flac.write_bytes(block.read_bytes() + flac.read_bytes())
     block.unlink()
+    # A remixer in the artist field, and a title that repeats the artist.
+    make_track_encoded(folder / 'remix.aif', 'Fa (Gu Remix)', 'Fa Record', 'Night (Gu Remix)', 1, ID3_AIFF)
+    make_track_encoded(folder / 'repeat.aif', 'Hu', 'Hu Record', 'Hu - Again', 1, ID3_AIFF)
+    # One track in two formats.
+    make_track_encoded(folder / 'twice.aif', 'Ix', 'Ix Record', 'Twice', 1, ID3_AIFF)
+    make_track(folder / 'twice.m4a', 'Ix', 'Ix Record', 'Twice', 1)
     # A download that has not arrived.
     (folder / 'Eve - Still Downloading.flac').touch()
 
@@ -93,7 +102,8 @@ def main():
     tmp, beetsdir = _setup()
     # No lookup source: as when a release is not in any database.
     config = beetsdir / 'config.yaml'
-    config.write_text(config.read_text().replace('plugins: [stubsource]', 'plugins: []'))
+    config.write_text(config.read_text().replace('plugins: [stubsource]', 'plugins: []')
+                      .replace('write: no', 'write: yes'))
     download = tmp / 'download'
     messy_download(download)
     proc = start_server(beetsdir)
@@ -122,8 +132,8 @@ def main():
             page.click('.sidebar >> text=Library')
             page.evaluate('paths => window.segueDrop(paths)', [str(download)])
             page.wait_for_selector(
-                'main >> text=5 files read: 4 in your library, 0 waiting for you, '
-                '1 skipped, 0 could not be added', timeout=20000)
+                'main >> text=9 files read: 7 in your library, 0 waiting for you, '
+                '2 skipped, 0 could not be added', timeout=20000)
             page.wait_for_selector('main >> text=Eve - Still Downloading.flac is empty')
             assert get('/parked/count')['count'] == 0, get('/parked')
 
@@ -132,8 +142,18 @@ def main():
             want = [('Ada', 'Filename Only', 'Filename Only'),
                     ('Bo', 'Loose One', 'Bo Record'),
                     ('Cy', 'Loose Two', 'Cy Record'),
-                    ('Di', 'Tagged Twice', 'Di Record')]
+                    ('Di', 'Tagged Twice', 'Di Record'),
+                    ('Fa', 'Night (Gu Remix)', 'Fa Record'),
+                    ('Hu', 'Again', 'Hu Record'),
+                    ('Ix', 'Twice', 'Ix Record')]
             assert got == want, got
+            # The better copy stayed, and the library's files say the same.
+            library = list((tmp / 'library').rglob('*'))
+            assert not [p for p in library if p.suffix == '.m4a'], library
+            for suffix, field, text in (('Night (Gu Remix).aif', 'TPE1', 'Fa'),
+                                        ('Again.aif', 'TIT2', 'Again')):
+                (file,) = [p for p in library if p.name.endswith(suffix)]
+                assert str(AIFF(file)[field]) == text, AIFF(file)
 
             page.keyboard.press('Control+k')
             page.fill('.find input', 'loose two')
