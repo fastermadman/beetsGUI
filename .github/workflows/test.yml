@@ -155,6 +155,9 @@ jobs:
       - name: Run test_desktop.py
         run: python test_desktop.py
 
+      - name: Run test_server_process.py
+        run: python test_server_process.py
+
       # Fetches and builds three stretchers from GitHub at fixed commits (#209).
       - name: Run test_keylock.py
         run: python test_keylock.py

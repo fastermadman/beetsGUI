@@ -34,8 +34,11 @@ Read `docs/building.md` before writing anything in `ui/` or `contracts/`.
 (`contracts/waveform.md`).
 
 `app.py` is the desktop shell: a pywebview (WKWebView,
-not Chromium — ALAC playback depends on that) window that runs
-`server.py` in-process, or attaches to one already on the port.
+not Chromium — ALAC playback depends on that) window that starts the server
+as its own process (`window_server.py`, #194), or attaches to one a Terminal
+or the LaunchAgent already has on the port. The server process ends, ffmpeg
+included, when the window's end of its stdin pipe closes. One server per
+library: `serverlock.py`, taken in `get_library()`, only in a server.
 `scripts/build-app.sh` wraps it as `beetsGUI.app` via a py2app alias build
 (see `setup_app.py`). `python server.py` + a browser still works and
 must keep working; page JS gates desktop-only behaviour on

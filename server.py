@@ -18,6 +18,8 @@ import threading
 import time
 from pathlib import Path
 
+import serverlock
+
 
 try:
     from flask import (Flask, Response, redirect, request, send_file,
@@ -1291,6 +1293,7 @@ def status():
         'beet':         find_beet(),
         'volumes':      list_volumes(),
         'port':         PORT,
+        'window_server': os.environ.get('BEETSGUI_WINDOW') == '1',
         'config_error': error,
         'library_unavailable': missing,
         **paths,
@@ -1818,6 +1821,12 @@ def parked_skip(entry_id):
 
 # ── Start ───────────────────────────────────────────────────────────────────────
 if __name__ == '__main__':
+    try:
+        serverlock.enable()
+    except serverlock.AlreadyOpen as e:
+        print(e)
+        sys.exit(serverlock.EXIT_ALREADY_OPEN)
+
     beet = find_beet()
     vols = list_volumes()
 
