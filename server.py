@@ -33,6 +33,7 @@ try:
     import configwriter
     import duplicates
     import fingerprint
+    import identity
     import importsession
     import jobs
     import keynames
@@ -1835,6 +1836,7 @@ if __name__ == '__main__':
 
     # Answers given before the last shutdown but not carried out yet.
     threading.Thread(target=importsession.wake, daemon=True).start()
+    identity.start(get_library_db_path)
 
     try:
         app.run(
