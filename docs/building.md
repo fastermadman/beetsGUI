@@ -47,6 +47,14 @@ If not, write a small one of our own. Two things that only look alike may stay a
 - **Delete what is replaced** in the same PR.
 - **The PR says** what was reused, and what was written new and why.
 
+## One command
+
+`bash scripts/check.sh` runs every check on a Mac or Linux, with throwaway libraries. CI runs the same tests on Linux only.
+
+- A new `test_*.py` is picked up by itself; give it a CI step too (`scripts/check_repo.py` insists).
+- A feature arrives with its check. A mistake found by hand gets a case (`test_promos.py` holds the first ones) before it is fixed.
+- A person is asked to look only at what a check cannot judge, and the PR says what that is.
+
 ## Checks, not promises
 
 A rule without a check is forgotten. Each one fails CI with a single line, and each is proven once with a planted mistake.

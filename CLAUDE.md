@@ -227,6 +227,10 @@ loader, on a fresh object (not the global `config`, which jobs mutate). No
 
 ## Testing
 
+`bash scripts/check.sh` runs all of them and prints one line each (`failed`,
+`pr <n>`, `try <folder>`: see its header). Use it; don't ask the user to click
+through what it can check.
+
 Every suite is a `test_*.py` at repo root, each runnable standalone:
 `~/.local/pipx/venvs/beets/bin/python test_<name>.py`. Most need `ffmpeg`
 on PATH; check your beets/Python version matches CI's pin first (see

@@ -79,6 +79,8 @@ jobs:
         run: python test_library.py
       - name: Check Add music and Needs you (test_add.py)
         run: python test_add.py
+      - name: Check what used to be checked by hand (test_promos.py)
+        run: python test_promos.py
       - name: Run test_contracts.py
         run: python test_contracts.py
 
