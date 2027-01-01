@@ -609,7 +609,7 @@ def test_one_bad_album_does_not_stop_the_rest():
             make_album(e.src / n, f'Artist {n}', f'Sure {n}', [f'Song {n}'])
         # beets needs a folder here and finds a file.
         e.library.mkdir()
-        (e.library / 'Artist c').write_text('in the way')
+        (e.library / 'Artist c - Sure c').write_text('in the way')
         summary, _ = auto(e.src)
         assert counts(summary) == (4, 0, 0, 1), summary
         assert e.titles() == [f'Song {n}' for n in 'abcde'], e.titles()
