@@ -51,6 +51,8 @@ def messy_download(folder):
     # A remixer in the artist field, and a title that repeats the artist.
     make_track_encoded(folder / 'remix.aif', 'Fa (Gu Remix)', 'Fa Record', 'Night (Gu Remix)', 1, ID3_AIFF)
     make_track_encoded(folder / 'repeat.aif', 'Hu', 'Hu Record', 'Hu - Again', 1, ID3_AIFF)
+    # A remixer after a dash, and an album that repeats the artist.
+    make_track(folder / 'dash.flac', 'Jo', 'Jo – Jo Record', 'Dawn - Ko Remix', 1)
     # One track in two formats.
     make_track_encoded(folder / 'twice.aif', 'Ix', 'Ix Record', 'Twice', 1, ID3_AIFF)
     make_track(folder / 'twice.m4a', 'Ix', 'Ix Record', 'Twice', 1)
@@ -132,7 +134,7 @@ def main():
             page.click('.sidebar >> text=Library')
             page.evaluate('paths => window.segueDrop(paths)', [str(download)])
             page.wait_for_selector(
-                'main >> text=9 files read: 7 in your library, 0 waiting for you, '
+                'main >> text=10 files read: 8 in your library, 0 waiting for you, '
                 '2 skipped, 0 could not be added', timeout=20000)
             page.wait_for_selector('main >> text=Eve - Still Downloading.flac is empty')
             assert get('/parked/count')['count'] == 0, get('/parked')
@@ -145,8 +147,13 @@ def main():
                     ('Di', 'Tagged Twice', 'Di Record'),
                     ('Fa', 'Night (Gu Remix)', 'Fa Record'),
                     ('Hu', 'Again', 'Hu Record'),
-                    ('Ix', 'Twice', 'Ix Record')]
+                    ('Ix', 'Twice', 'Ix Record'),
+                    ('Jo', 'Dawn (Ko Remix)', 'Jo Record')]
             assert got == want, got
+            # One folder per release, named for artist and album.
+            folders = sorted(str(p.relative_to(tmp / 'library'))
+                             for p in (tmp / 'library').iterdir())
+            assert 'Jo - Jo Record' in folders and len(folders) == 8, folders
             # The better copy stayed, and the library's files say the same.
             library = list((tmp / 'library').rglob('*'))
             assert not [p for p in library if p.suffix == '.m4a'], library
