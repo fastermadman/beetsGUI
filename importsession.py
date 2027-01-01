@@ -447,31 +447,46 @@ def _names_from_filename(items):
 # A remixer in the artist field: "Name (Someone Remix)".
 _REMIXER = re.compile(
     r'\s*[(\[]([^()\[\]]*\b(?:remix|mix|edit|rework|dub|version))[)\]]\s*$', re.I)
+# The same written after a dash: "Title - Someone Remix".
+_DASHED = re.compile(
+    r'\s+[-–—]\s+([^-–—()\[\]]*\b(?:remix|mix|edit|rework|dub|version))\s*$', re.I)
+
+
+def _without_remixer(name):
+    """A release or folder name without a remixer on the end."""
+    return _DASHED.sub('', _REMIXER.sub('', name)) or name
+
+
+def _without_repeat(name, artist):
+    """`name` without "Artist - " in front of it."""
+    repeated = artist and re.match(re.escape(artist) + r'\s+[-–—]\s+(?=\S)', name, re.I)
+    return name[repeated.end():] if repeated else name
 
 
 def _tidy_names(items):
-    """The names as they should read, whatever the tags say: a remixer goes
-    after the title, not in the artist, and the title does not repeat the
-    artist. Returns the items it changed."""
+    """The names as they should read, whatever the tags say: a remixer goes in
+    brackets after the title, not in the artist or the album, and neither title
+    nor album repeats the artist. Returns the items it changed."""
     changed = []
     for item in items:
         artist, albumartist, title = item.artist, item.albumartist, item.title
+        album = item.album
         while (m := _REMIXER.search(artist)) and m.start():
             artist = artist[:m.start()]
             if m[1].casefold() not in title.casefold():
                 title = f'{title} ({m[1]})'
         while (m := _REMIXER.search(albumartist)) and m.start():
             albumartist = albumartist[:m.start()]
-        repeated = re.match(re.escape(artist) + r'\s+[-–—]\s+(?=\S)', title, re.I)
-        if artist and repeated:
-            title = title[repeated.end():]
-        if (artist, albumartist, title) == (item.artist, item.albumartist, item.title):
+        title = _DASHED.sub(r' (\1)', _without_repeat(title, artist))
+        album = _without_remixer(_without_repeat(album, albumartist or artist))
+        if (artist, albumartist, title, album) == (
+                item.artist, item.albumartist, item.title, item.album):
             continue
         if artist != item.artist:
             item.artist, item.artists = artist, [artist]
         if albumartist != item.albumartist:
             item.albumartist, item.albumartists = albumartist, [albumartist]
-        item.title = title
+        item.title, item.album = title, album
         changed.append(item)
     return changed
 
@@ -920,7 +935,7 @@ class WebImportSession(ImportSession):
         if _named(items):
             for item in items:
                 # A track on its own is a record named after itself.
-                item.album = item.album or item.title
+                item.album = item.album or _without_remixer(item.title)
             if task.is_album and len({i.album.casefold() for i in items}) > 1:
                 return Action.ALBUMS      # loose files sharing a folder
             return Action.ASIS
@@ -1291,6 +1306,30 @@ def get_library():
     return _lib
 
 
+# One folder per release. Only where the user's beets config leaves beets' own
+# layout in place; their own `paths:` wins.
+_BEETS_PATHS = {'default': '$albumartist/$album%aunique{}/$track $title',
+                'singleton': 'Non-Album/$artist/$title',
+                'comp': 'Compilations/$album%aunique{}/$track $title'}
+_RELEASE_FOLDER = ('%if{$albumartist,$albumartist,%if{$comp,Various Artists,$artist}}'
+                   ' - $album%aunique{}/$track $title')
+
+
+@contextlib.contextmanager
+def _release_folders(lib):
+    """File what is being added as "Artist - Album". For the length of one
+    job only, so that nothing already in the library is ever moved to match."""
+    before = lib.path_formats
+    if dict(config['paths'].get(dict)) == _BEETS_PATHS:
+        wanted = {**_BEETS_PATHS, 'default': _RELEASE_FOLDER, 'comp': _RELEASE_FOLDER}
+        lib.path_formats = ui.get_path_formats(confuse.RootView(
+            [confuse.ConfigSource.of({'paths': wanted})])['paths'])
+    try:
+        yield
+    finally:
+        lib.path_formats = before
+
+
 @contextlib.contextmanager
 def _import_options():
     """Let an import change beets' config, and take every change back after.
@@ -1354,7 +1393,8 @@ def _run(job):
         with _import_options():
             _apply_options(job)
             if job.mode == 'auto':
-                _run_past_errors(job, lib, paths)
+                with _release_folders(lib):
+                    _run_past_errors(job, lib, paths)
             else:
                 WebImportSession(job, lib, None, paths, None).run()
         status = 'stopped' if job.aborted.is_set() else 'finished'
@@ -1574,7 +1614,9 @@ def _roll_forward(job):
             continue              # not that story; it stays listed as failed
         held = any(f['held'] for f in entry['files'])
         handling = store.run(entry['run_id'])['options'].get('handling')
-        with _import_options():
+        auto = store.run(entry['run_id'])['options'].get('mode') == 'auto'
+        with (_release_folders(lib) if auto else contextlib.nullcontext()), \
+                _import_options():
             _set_file_handling('move' if held else handling)
             for item in found:
                 item.store()
@@ -1615,7 +1657,9 @@ def _run_resolve(job):
             return store.settle(entry['id'], problem, entry['vals'])
         entry = store.get(entry['id'])
         lib = get_library()
-        with _import_options():
+        auto = options.get('mode') == 'auto'
+        with (_release_folders(lib) if auto else contextlib.nullcontext()), \
+                _import_options():
             _apply_resolve_options(entry, answer, options)
             session = ResolveSession(job, lib, entry, answer, recheck=bool(problem))
             try:
