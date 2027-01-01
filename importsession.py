@@ -1306,6 +1306,11 @@ def get_library():
     return _lib
 
 
+try:
+    from beets.util.pathformats import get_path_formats
+except ImportError:           # beets before 2.14
+    get_path_formats = ui.get_path_formats
+
 # One folder per release. Only where the user's beets config leaves beets' own
 # layout in place; their own `paths:` wins.
 _BEETS_PATHS = {'default': '$albumartist/$album%aunique{}/$track $title',
@@ -1322,7 +1327,7 @@ def _release_folders(lib):
     before = lib.path_formats
     if dict(config['paths'].get(dict)) == _BEETS_PATHS:
         wanted = {**_BEETS_PATHS, 'default': _RELEASE_FOLDER, 'comp': _RELEASE_FOLDER}
-        lib.path_formats = ui.get_path_formats(confuse.RootView(
+        lib.path_formats = get_path_formats(confuse.RootView(
             [confuse.ConfigSource.of({'paths': wanted})])['paths'])
     try:
         yield
