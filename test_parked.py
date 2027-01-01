@@ -21,6 +21,7 @@ import sqlite3
 import subprocess
 import tempfile
 import time
+import types
 import urllib.error
 import urllib.request
 import zipfile
@@ -309,6 +310,23 @@ def test_a_sure_match_fills_gaps_only():
         assert rows['My Title'] == ('My Artist', 'Sure A', 1999), rows
         assert rows['From The Name'] == ('Ada', 'From The Name', 0), rows
     print('a sure match fills gaps only: ok')
+
+
+def test_what_a_file_name_fills_in():
+    from importsession import _names_from_filename
+
+    def read(name, artist='', title='', track=0):
+        item = types.SimpleNamespace(path=f'/x/{name}', artist=artist, title=title, track=track)
+        _names_from_filename([item])
+        return item.artist, item.title, item.track
+
+    tail = ' _SomeOne_Mastering24bit:44100'
+    assert read(f'2. Mutul - Nica (Original Mix){tail}.wav') == ('Mutul', 'Nica (Original Mix)', 2)
+    assert read(f'1. Mutul - Bendicion{tail}.aif', 'Mutul', 'Bendicion') == ('Mutul', 'Bendicion', 1)
+    assert read('0107 - Symphorine.flac') == ('', '', 0)
+    assert read('7 Rings.mp3', 'A', '7 Rings') == ('A', '7 Rings', 0)
+    assert read('03 Ada - Tagged.wav', 'Bo', 'Own', 9) == ('Bo', 'Own', 9)
+    print('file names fill what tags lack: ok')
 
 
 def test_resolve_twice_and_bad_answers():

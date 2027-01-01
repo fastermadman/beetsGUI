@@ -93,6 +93,14 @@ def main():
             page.wait_for_selector('.sidebar .badge', state='detached')
             assert len(albums_in(beetsdir)) == 2, albums_in(beetsdir)
 
+            # Find finds music too, and choosing it opens the Library.
+            page.keyboard.press('Control+k')
+            page.fill('.find input', 'canonical 2')
+            page.wait_for_selector('.find li button:has-text("Canonical Artist – Canonical 2")')
+            page.press('.find input', 'Enter')
+            page.wait_for_selector('.player')
+            assert page.url.endswith('#/library'), page.url
+
             # A better copy of the sure record: asked, and replacing is confirmed.
             page.click('.sidebar >> text=Add music')
             read(src / 'again')

@@ -19,6 +19,8 @@ body {
 h1 { font-size: var(--size-title); font-weight: var(--weight-strong); margin: 0; }
 h2 { font-size: var(--size-bar); font-weight: var(--weight-strong); margin: 0; }
 p { margin: 0; color: var(--dim); }
+/* Clicking a row or a cover plays or picks it; it must not select its text. */
+.table, .covers, .record-head, .sidebar, .player { -webkit-user-select: none; user-select: none; }
 a { color: var(--ink); text-underline-offset: var(--space-1); }
 :focus-visible { outline: var(--stroke-focus) solid var(--hand); outline-offset: var(--stroke); }
 

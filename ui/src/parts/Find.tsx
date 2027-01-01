@@ -7,8 +7,15 @@ export interface Found {
   id: string
   label: string
   keycap?: string
+  /** What it is matched on, when more than the label. */
+  words?: string
+  /** Offered only once something is typed. */
+  typed?: boolean
   run: () => void
 }
+
+// A library holds thousands; type more to narrow.
+const MOST = 30
 
 /** Type, arrow, Enter. Escape or a click outside closes it. */
 export function Find({ items, onClose }: { items: Found[]; onClose: () => void }) {
@@ -21,7 +28,11 @@ export function Find({ items, onClose }: { items: Found[]; onClose: () => void }
     input.current?.focus({ preventScroll: true })
     return () => before?.focus()
   }, [])
-  const hits = items.filter((item) => item.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+  const asked = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
+  const hits = items.filter((item) => {
+    const words = (item.words ?? item.label).toLocaleLowerCase()
+    return (!item.typed || asked.length > 0) && asked.every((word) => words.includes(word))
+  }).slice(0, MOST)
   const chosen = Math.min(at, hits.length - 1)
   const pick = (item: Found | undefined) => {
     if (!item) return

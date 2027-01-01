@@ -52,6 +52,14 @@ desktop.segueDrop = (paths) => {
   void start(paths)
 }
 
+/** A drop outside the desktop window: a browser does not say where the file is. */
+export function droppedAnywhere() {
+  over.value = false
+  if (desktop.pywebview) return
+  go('/add')
+  trouble.value = t('add.no_path')
+}
+
 async function choose(kind: 'folder' | 'file') {
   try {
     const own = desktop.pywebview?.api?.pick_path
@@ -70,16 +78,10 @@ async function openAll(run: string) {
   }
 }
 
-// A drop outside the app's window would otherwise replace the page.
+// Lights up the drop box; the drop itself is taken in app.tsx.
 const hold = (event: DragEvent) => {
   event.preventDefault()
   over.value = event.type === 'dragover'
-}
-
-function dropped(event: DragEvent) {
-  hold(event)
-  // Only the desktop window knows where a dropped item is (segueDrop).
-  if (!desktop.pywebview) trouble.value = t('add.no_path')
 }
 
 function How() {
@@ -108,7 +110,7 @@ export function AddMusic() {
   const running = job.value?.kind === 'import' && last?.summary.status === 'running'
   const where = last?.paths.length === 1 ? last.paths[0]! : t('add.more', { path: last?.paths[0] ?? '', count: (last?.paths.length ?? 1) - 1 })
   return (
-    <div class="view" onDragOver={hold} onDragLeave={() => (over.value = false)} onDrop={dropped}>
+    <div class="view" onDragOver={hold} onDragLeave={() => (over.value = false)}>
       <div class="row">
         <h1>{t('place.add')}</h1>
         <Button on={how.value} onClick={() => (how.value = !how.value)}>{t('add.how')}</Button>

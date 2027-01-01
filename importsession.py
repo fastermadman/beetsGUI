@@ -422,19 +422,26 @@ def _named(items):
 
 
 # "03 Artist - Title", with or without the number.
-_FILENAME = re.compile(r'^(?:\d+[\s._-]+)?(.+?)\s+-\s+(.+)$')
+_FILENAME = re.compile(r'^(?:(\d+)[\s._-]+)?(.+?)\s+-\s+(.+)$')
+# The number alone counts only when something sets it off: "7 Rings" is a title.
+_NUMBERED = re.compile(r'^(\d{1,3})(?:\.\s*|\s+-\s+|_)')
+# What a mastering house tacks on: " _SomeEngineer_Mastering24bit/44100".
+_MASTERING = re.compile(r'\s+_[^()]*(?:\d\d[\s-]?bit|44100|48000|master)[^()]*$', re.I)
 
 
 def _names_from_filename(items):
-    """A file with neither artist nor title (many WAVs) often says both in its
-    name."""
+    """Fill what the tags lack from the file's name: the track number, and for
+    a file with neither artist nor title (many WAVs) those two."""
     for item in items:
-        if item.artist or item.title:
-            continue
         stem = os.path.splitext(os.path.basename(os.fsdecode(item.path)))[0]
-        parts = _FILENAME.match(stem)
-        if parts and not parts[1].isdigit():
-            item.artist, item.title = parts[1].strip(), parts[2].strip()
+        stem = _MASTERING.sub('', stem)
+        names = _FILENAME.match(stem)
+        number = names if names and names[1] else _NUMBERED.match(stem)
+        # Four digits are a disc and a track run together, not a number.
+        if number and len(number[1]) <= 3 and not item.track:
+            item.track = int(number[1])
+        if names and not (item.artist or item.title or names[2].isdigit()):
+            item.artist, item.title = names[2].strip(), names[3].strip()
 
 
 # Fields that describe another one and must not be taken from elsewhere once

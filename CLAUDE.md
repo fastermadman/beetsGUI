@@ -171,7 +171,7 @@ The summary at the end is a check, not a tally. Things that break it silently:
   `start_server()` harness does), or they write to the user's real app data.
 
 Everything is looked up. A sure match only fills empty fields, it never
-overwrites a tag (`_keep_own_tags`); an untagged file takes artist and title
+overwrites a tag (`_keep_own_tags`); a missing track number, and an untagged file's artist and title, come
 from its name. Without one, `auto` imports
 files that
 have an artist and a title as they are; loose files sharing a folder become
