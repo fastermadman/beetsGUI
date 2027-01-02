@@ -7,8 +7,10 @@ import { play, toggle } from './player'
 import { look, record } from './records'
 import { dismissNewest } from './parts/dismiss'
 import { keepAsIs, pick, skip, useIt } from './needs'
-import { go, ROUTES, where } from './router'
+import { OLD_JOBS } from './oldjobs'
+import { go, where } from './router'
 import { t } from './texts'
+import { addMusic } from './views/AddMusic'
 
 export const finding = signal(false)
 // A shortcut can change the place under Find; it closes rather than stay on top.
@@ -21,24 +23,16 @@ export interface Action {
   key?: string
   /** Offered in Find. */
   found?: boolean
+  /** In Find only once something is typed. */
+  typed?: boolean
   /** Returns false when there was nothing to do, so the browser gets the key. */
   run: () => boolean | void
-}
-
-const inSet = (view: string) => () => {
-  const { id } = where.value
-  if (id === undefined) return false
-  go(`/set/${id}/${view}`)
 }
 
 export const actions = (): Action[] => [
   { id: 'find', label: t('find.title'), key: 'mod+k', run: () => void (finding.value = !finding.value) },
   { id: 'back', label: t('action.back'), key: 'escape', run: dismissNewest },
   { id: 'undo', label: t('message.undo'), key: 'mod+z', run: undo },
-  { id: 'shape', label: t('place.shape'), key: 'mod+1', run: inSet('shape') },
-  { id: 'explore', label: t('place.explore'), key: 'mod+2', run: inSet('explore') },
-  { id: 'timeline', label: t('place.timeline'), key: 'mod+3', run: inSet('timeline') },
-  { id: 'play', label: t('place.play'), key: 'mod+4', run: inSet('play') },
   { id: 'search', label: t('library.search'), key: '/', run: () => onLibrary(focusSearch) },
   { id: 'focus', label: t('library.focus'), key: 'f', run: () => onLibrary(() => (focusOpen.value ? closeFocus() : (focusOpen.value = true))) },
   { id: 'playpause', label: t('action.playpause'), key: ' ', run: () => onLibrary(toggle) },
@@ -55,11 +49,16 @@ export const actions = (): Action[] => [
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({
     id: `pick${n}`, label: t('needs.pick', { number: n }), key: String(n), run: () => pick(n - 1),
   })),
-  ...ROUTES.filter((r) => r.icon && r.path !== '/prefs').map((r) => ({
-    id: r.path, label: t(r.title), found: true, run: () => go(r.path),
-  })),
-  { id: 'prefs', label: t('place.prefs'), key: 'mod+,', found: true, run: () => go('/prefs') },
+  { id: 'library', label: t('place.library'), found: true, run: () => go('/library') },
+  { id: 'inbox', label: t('place.inbox'), found: true, run: () => go('/inbox') },
+  { id: 'add', label: t('place.add'), found: true, run: addMusic },
+  { id: 'settings', label: t('place.settings'), key: 'mod+,', found: true, run: () => go('/settings') },
   { id: 'old', label: t('place.old'), found: true, run: () => location.assign('/old') },
+  // The old page's jobs, by their old names, until each is ported (#272).
+  ...OLD_JOBS.map(([id, target]) => ({
+    id: `old.${id}`, label: t(`oldjob.${id}`), found: true, typed: true,
+    run: () => location.assign(`/old#do=${encodeURIComponent(target)}`),
+  })),
 ]
 
 /** The arrows move in the list on screen; among albums and artists they stay the browser's. */

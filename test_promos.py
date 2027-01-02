@@ -127,8 +127,8 @@ def main():
                 document.querySelector('.sidebar').dispatchEvent(
                     new DragEvent('drop', {dataTransfer: data, bubbles: true, cancelable: true}))
             }""")
-            page.wait_for_selector('main [role=alert]')
-            assert page.url.endswith('#/add'), page.url
+            page.wait_for_selector('.sheet [role=alert]')
+            page.click('.sheet >> button:has-text("Close")')
 
             # A drop in the Mac window, while on another screen.
             page.click('.sidebar >> text=Library')

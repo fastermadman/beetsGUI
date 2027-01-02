@@ -8,6 +8,8 @@ source-artifact: https://claude.ai/artifact/LeWHJxFkXH9JLENe5akRZ8
 
 > **Changed 2026-12-27 by [build-plan.md](build-plan.md):** the new app is built beside today's page, which moves to `/old`. The split, the legacy bridge, the facades and the four PR slices no longer apply. Preact replaces the hand-written `dom.js`, `actions.js` and `bus.js`. The places, hash routes, views that stay alive, macOS 13 and the first launch on Add music stand.
 
+> **Changed 2027-01-02 (#140):** the places are Library and Inbox, with Settings as a screen. The app opens on the Library, and music is added from a sheet, not a place. Old jobs are reached from Find and open `/old#do=<the button's onclick>`, which shows the button without pressing it.
+
 > **Source of truth** for the #140 app shell (router, view contract, legacy coexistence, native drop).
 > If code and this document disagree, fix one of them in the same PR. Index: [README.md](README.md).
 >

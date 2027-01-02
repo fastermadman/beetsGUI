@@ -70,7 +70,7 @@ export function Player({ title, artist, albumId, src, length, wave, problem, aud
           seek(e.currentTarget, at + (e.key === 'ArrowLeft' ? -STEP : STEP))
         }}>
         <Waveform wave={wave} size="player" />
-        <span class="player-ahead" style={{ left: `${share * 100}%` }} />
+        <span class="player-played" style={{ width: `${share * 100}%` }} />
       </div>
       <span class="player-time">{formatDuration(at)} / {formatDuration(total)}</span>
       <audio ref={audioRef} src={src || undefined} autoPlay preload="metadata" onEnded={onEnded} onError={onError}

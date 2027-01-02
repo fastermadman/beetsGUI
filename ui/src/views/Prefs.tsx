@@ -9,7 +9,7 @@ const NOTATIONS: Notation[] = ['openkey', 'camelot']
 export function Prefs() {
   return (
     <>
-      <h1>{t('place.prefs')}</h1>
+      <h1>{t('place.settings')}</h1>
       <h2>{t('prefs.theme')}</h2>
       <div class="row">
         {THEMES.map((theme) => (
@@ -28,7 +28,7 @@ export function Prefs() {
         <Button on={keyColours.value} onClick={() => (keyColours.value = !keyColours.value)}>{t('library.colours')}</Button>
       </div>
       <p>{t('prefs.rest')}</p>
-      <a href="/old">{t('place.old_open')}</a>
+      <a href={`/old#do=${encodeURIComponent('openPrefs()')}`}>{t('place.old_open')}</a>
     </>
   )
 }

@@ -3586,7 +3586,29 @@ function initGnomonShadow(){
   shadow.style.fontVariationSettings=`'TOTD' ${totd.toFixed(1)}, 'DIST' ${dist.toFixed(1)}`;
   face.style.fontVariationSettings=`'TOTD' ${totd.toFixed(1)}, 'DIST' 0`;
 }
-updatePathPreview();loadImportExclusions();checkCurrentImport();checkCurrentJob();pollJobQueue();loadModFields();checkFirstRun();initGnomonShadow();
+// The new app's Find sends you here with #do=<a button's onclick> (#140). The
+// button is brought into view; it is never pressed for you.
+function showFromAddress(){
+  if(!location.hash.startsWith('#do='))return;
+  const wanted=decodeURIComponent(location.hash.slice(4));
+  const el=[...document.querySelectorAll('[onclick]')].find(e=>e.getAttribute('onclick')===wanted);
+  if(!el)return;
+  if(el.classList.contains('tab-btn')){el.click();el.focus();return;}
+  if(wanted==='openPrefs()'){openPrefs();return;}
+  const panel=el.closest('.tab-panel');
+  if(panel){
+    const name=panel.id.slice(4);
+    switchTab(name,document.querySelector('.tab-btn[onclick*="\''+name+'\'"]'));
+  }
+  if(el.closest('#prefs-dialog'))openPrefs();
+  for(let d=el.closest('details');d;d=d.parentElement.closest('details'))d.open=true;
+  const card=el.closest('.auth-card');
+  if(card)card.classList.add('open');
+  el.scrollIntoView({block:'center'});
+  el.focus({preventScroll:true});
+}
+addEventListener('hashchange',showFromAddress);
+updatePathPreview();loadImportExclusions();checkCurrentImport();checkCurrentJob();pollJobQueue();loadModFields();checkFirstRun();initGnomonShadow();showFromAddress();
 </script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Add music and Needs you in the new app (#142), in a real browser: a folder is
+Adding music and the Inbox in the new app (#142, #140), in a real browser: a folder is
 read, the sure record lands by itself, the unsure one is answered with one key,
-a second copy is asked about, and both screens hold 40 % longer words in both
+a second copy is asked about, and the sheet and the Inbox hold 40 % longer words in both
 themes.
 
 Run: ~/.local/pipx/venvs/beets/bin/python test_add.py
@@ -64,18 +64,21 @@ def main():
                     assert not found, (name, theme, found)
 
             def read(folder):
-                page.fill('main label:has-text("Or type a path") input', str(folder))
-                page.press('main label:has-text("Or type a path") input', 'Enter')
+                page.click('.bar >> button:has-text("Add music")')
+                page.fill('.sheet label:has-text("Or type a path") input', str(folder))
+                page.press('.sheet label:has-text("Or type a path") input', 'Enter')
+                page.wait_for_selector('.sheet', state='detached')
+                assert page.url.endswith('#/inbox'), page.url
 
-            page.goto(f'{BASE}/#/add')
-            says('Drop a folder, files or a zip')
+            page.goto(f'{BASE}/#/library')
+            page.wait_for_selector('.bar')
             read(src / 'first')
             says('1 record needs you')
             says('3 files read: 2 in your library, 1 waiting for you, 0 skipped, 0 could not be added')
             says('Imported as Canonical Artist – Canonical Album.')
             assert page.text_content('.sidebar .badge') == '1'
             assert [a for _, a in albums_in(beetsdir)] == ['Canonical Album']
-            shot('add')
+            shot('done')
             page.click('main >> text=Everything it read')
             page.wait_for_selector('.sheet li')
             page.wait_for_timeout(200)   # Escape is listened for after the first paint
@@ -102,7 +105,7 @@ def main():
             assert page.url.endswith('#/library'), page.url
 
             # A better copy of the sure record: asked, and replacing is confirmed.
-            page.click('.sidebar >> text=Add music')
+            page.click('.sidebar >> text=Library')
             read(src / 'again')
             says('1 record needs you')
             page.click('main >> text=Answer')
@@ -118,16 +121,19 @@ def main():
 
             # Longer words, with a question open and then the Add music screen.
             make_album(src / 'long', '', 'Another Album', ['Two'])
-            page.click('.sidebar >> text=Add music')
+            page.click('.sidebar >> text=Library')
             read(src / 'long')
             says('1 record needs you')
-            page.goto(f'{BASE}/?longer#/add')
-            page.wait_for_selector('.box')
-            page.click('main >> button:has-text("How to add")')
-            fits('add')
-            page.goto(f'{BASE}/?longer#/needs')
+            page.goto(f'{BASE}/?longer#/inbox')
             page.wait_for_selector('.question')
-            fits('needs')
+            fits('questions')
+            page.click('.bar >> button:has-text("Done")')
+            page.wait_for_selector('.box')
+            fits('done')
+            page.goto(f'{BASE}/?longer#/library')
+            page.click('.bar >> button:has-text("Add music")')
+            page.click('.sheet >> button:has-text("How to add")')
+            fits('add')
             browser.close()
         assert not errors, errors
     finally:

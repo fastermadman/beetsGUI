@@ -1,7 +1,5 @@
 // One question at a time, never in the way of the import that asked it.
-import { useEffect } from 'preact/hooks'
-import '../add.css'
-import { items, trouble, watchImports, type Candidate, type Copy, type Parked } from '../importing'
+import { items, type Candidate, type Copy, type Parked } from '../importing'
 import { answer, candidate, confirming, current, give, primary, releaseId, searching, show } from '../needs'
 import { Button } from '../parts/Button'
 import { Field } from '../parts/Field'
@@ -146,40 +144,28 @@ function Question({ item }: { item: Parked }) {
   )
 }
 
-export function NeedsYou() {
-  useEffect(() => {
-    show(null)
-    return watchImports()
-  }, [])
+export function Questions() {
   const list = items.value
   const item = current.value
-  const left = list?.filter((i) => !i.answered).length ?? 0
-  return (
-    <div class="needs">
-      <header class="bar">
-        <Button kind="quiet" onClick={() => go('/add')}>{t('place.add')}</Button>
-        <h1>{t('place.needs')}</h1>
-        {left > 0 && <span class="count">{t('needs.left', { count: left })}</span>}
-      </header>
-      {trouble.value && <p class="strip" role="alert">{t('add.error', { why: trouble.value })}</p>}
-      {item ? (
-        <div class="needs-body">
-          <nav aria-label={t('place.needs')}>
-            {list!.map((i) => (
-              <button type="button" key={i.id} class={`${i.id === item.id ? 'on' : ''}${i.answered ? ' done' : ''}`} onClick={() => show(i.id)}>
-                <b>{name(i)}</b>
-                <small>{why(i)}</small>
-              </button>
-            ))}
-          </nav>
-          <Question item={item} />
-        </div>
-      ) : list && (
-        <div class="view">
-          <h2>{t('needs.none')}</h2>
-          <Button kind="primary" onClick={() => go('/library')}>{t('place.library')}</Button>
-        </div>
-      )}
+  if (item) {
+    return (
+      <div class="needs-body">
+        <nav aria-label={t('inbox.questions')}>
+          {list!.map((i) => (
+            <button type="button" key={i.id} class={`${i.id === item.id ? 'on' : ''}${i.answered ? ' done' : ''}`} onClick={() => show(i.id)}>
+              <b>{name(i)}</b>
+              <small>{why(i)}</small>
+            </button>
+          ))}
+        </nav>
+        <Question item={item} />
+      </div>
+    )
+  }
+  return list && (
+    <div class="view">
+      <h2>{t('needs.none')}</h2>
+      <Button kind="primary" onClick={() => go('/library')}>{t('place.library')}</Button>
     </div>
   )
 }

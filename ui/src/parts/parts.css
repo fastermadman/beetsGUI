@@ -76,15 +76,9 @@
 .sidebar .brand { font-size: var(--size-bar); font-weight: var(--weight-strong); color: var(--ink); }
 .find-button { min-height: var(--height-control); margin-bottom: var(--space-2); padding: 0 var(--space-2); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font: inherit; text-align: left; color: var(--dim); background: none; border: var(--stroke) solid var(--line2); border-radius: var(--radius-control); cursor: pointer; }
 .sidebar .places { flex: 1; min-height: 0; overflow: auto; }
-.sidebar h4 { margin: var(--space-4) var(--space-2) var(--space-1); font-size: var(--size-small); font-weight: var(--weight-medium); color: var(--dim); }
-.sidebar .empty { margin: 0 var(--space-2); font-size: var(--size-small); }
 .sidebar .foot { padding: var(--space-2) 0; border-top: var(--stroke) solid var(--line); }
 .sidebar .job { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; margin: 0 calc(-1 * var(--space-2)); padding: var(--space-2) var(--space-4); color: var(--ink); border-radius: 0; border-top: var(--stroke-focus) solid var(--ink); }
 .sidebar .job small { color: var(--dim); font-size: var(--size-small); }
-.sidebar.narrow { width: var(--width-side-narrow); }
-.sidebar.narrow :is(.label, h4, .empty, .keycap, .find-button) { display: none; }
-.sidebar.narrow a { justify-content: center; }
-.sidebar.narrow .job { min-height: var(--height-control); }
 
 .find { display: flex; justify-content: center; align-items: flex-start; }
 .find-box { width: var(--width-find); max-width: 100%; background: var(--raise); border: var(--stroke) solid var(--line2); border-radius: var(--radius-pop); box-shadow: var(--shadow); overflow: hidden; }
@@ -109,7 +103,7 @@
 .player-what { flex: none; width: var(--width-cover); overflow-wrap: anywhere; }
 .player-what small { display: block; color: var(--dim); font-size: var(--size-small); }
 .player-line { position: relative; flex: 1; min-width: 0; cursor: pointer; touch-action: none; }
-.player-ahead { position: absolute; top: 0; bottom: 0; right: 0; background: color-mix(in srgb, var(--raise) 60%, transparent); border-left: var(--stroke-focus) solid var(--hand); pointer-events: none; }
+.player-played { position: absolute; top: 0; bottom: 0; left: 0; background: color-mix(in srgb, var(--raise) 60%, transparent); border-right: var(--stroke-focus) solid var(--hand); pointer-events: none; }
 .player-time { flex: none; color: var(--dim); font-size: var(--size-small); }
 
 .cover { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--raise); color: var(--dim); font-size: var(--size-title); border-radius: var(--radius-cover); }
