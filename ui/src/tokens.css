@@ -101,6 +101,9 @@
   --height-pip: 12px;
   --height-wave: 24px;
   --height-wave-large: 72px;
+  --height-wave-player: 48px;
+  --width-thumb: 28px;
+  --width-thumb-large: 44px;
   --gap-pip: 3px;
 
   --radius-small: 4px;

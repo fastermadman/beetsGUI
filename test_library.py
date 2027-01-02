@@ -95,7 +95,7 @@ def main():
                 't => document.querySelector(".library .count")?.textContent === t',
                 arg=text, timeout=10000)
             rows = lambda: page.locator('.library .table-row').count()
-            current = lambda: page.locator('.table-row.current .col-title').inner_text()
+            current = lambda: page.locator('.table-row.current .col-title .name').inner_text()
 
             page.goto(f'{BASE}/#/add')
             page.wait_for_selector('.sidebar')
@@ -139,6 +139,18 @@ def main():
             page.click('.sidebar >> text=Health')
             paused(False)
             page.click('.sidebar >> text=Library')
+            page.wait_for_selector('.player [role="img"][aria-label="Waveform"], .player [role="img"]')
+            line = page.locator('.player-line')
+            line.focus()
+            page.keyboard.press('ArrowRight')
+            assert line.get_attribute('aria-valuenow') >= '5'
+            line.click(position={'x': 1, 'y': 5})
+            assert line.get_attribute('aria-valuenow') == '0'
+            page.click('.player-button')
+            paused(True)
+            page.click('.player-button')
+            paused(False)
+            page.evaluate('document.activeElement.blur()')
             page.locator('.table-row >> text=Track 00000').dblclick()
             page.wait_for_selector('.player [role="alert"]:has-text("missing")')
             page.keyboard.press('End')
@@ -186,10 +198,10 @@ def main():
             page.keyboard.press('Enter')
             page.wait_for_selector('.strip', state='detached')
 
-            # Covers: the focus narrows the records; a record opens, plays and closes.
+            # Albums: the focus narrows the records; a record opens, plays and closes.
             page.keyboard.press('Escape')
             page.wait_for_selector('.wheel', state='detached')
-            page.click('.bar >> text=Covers')
+            page.click('.bar >> text=Albums')
             page.wait_for_selector('.covers li')
             narrowed = page.locator('.covers li').count()
             assert narrowed == 5000, narrowed   # no albums here, so a record per track
@@ -197,11 +209,19 @@ def main():
             page.locator('.covers button').first.click()
             page.wait_for_selector(f'.record-head h2:has-text("{title}")')
             assert rows() > 0
-            page.click('.record-head >> text=Play record')
+            page.click('.record-head >> text=Play album')
             page.wait_for_selector('.player')
             page.evaluate('document.activeElement.blur()')
             page.keyboard.press('Escape')
             page.wait_for_selector('.covers li')
+            # The player: its own button pauses, and the arrows move in the waveform.
+            page.wait_for_selector('.player canvas')
+            page.click('.bar >> text=Artists')
+            page.wait_for_selector('.artists li')
+            page.locator('.artists button').first.click()
+            page.wait_for_selector('.covers li')
+            page.keyboard.press('Escape')
+            page.wait_for_selector('.artists li')
             page.click('.bar >> text=Tracks')
             page.keyboard.press('f')
             page.wait_for_selector('.wheel')

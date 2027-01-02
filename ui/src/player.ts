@@ -2,10 +2,12 @@
 // around. The <audio> element is the Player part; this is what it plays.
 import { signal } from '@preact/signals'
 import type { Track } from './contracts'
+import { readWaveform, type Waveform } from './draw/waveform'
 import { current, shown } from './library'
 import { t } from './texts'
 
 export const playing = signal<Track | null>(null)
+export const wave = signal<Waveform | null>(null)
 export const playProblem = signal<string | null>(null)
 /** What came after it where it was started; it follows on from there. */
 let queue: Track[] = []
@@ -20,6 +22,7 @@ export function play(id: number, list: Track[] = shown.value) {
   playProblem.value = null
   const same = playing.value?.id === id
   playing.value = track
+  if (!same) void draw(track)
   if (same && audio.current) {
     audio.current.currentTime = 0
     void audio.current.play().catch(() => {})
@@ -39,6 +42,18 @@ export function playNext() {
   const at = queue.findIndex((t) => t.id === playing.value?.id)
   const next = at < 0 ? undefined : queue[at + 1]
   if (next) play(next.id, queue)
+}
+
+/** The server makes it now if the background has not got there. Without one the line is dashed. */
+async function draw(track: Track) {
+  wave.value = null
+  try {
+    const reply = await fetch(`/waveform/${track.id}`)
+    const read = reply.ok ? readWaveform(await reply.arrayBuffer()) : null
+    if (playing.value === track) wave.value = read
+  } catch {
+    // No drawing; the music plays all the same.
+  }
 }
 
 /** <audio> only says that it failed; the server says why. */

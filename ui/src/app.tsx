@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks'
 import { actions, finding, keycap, listen } from './actions'
 import { checkDrive, missingPath, watchDrive } from './drive'
-import { audio, explain, play, playing, playNext, playProblem } from './player'
+import { audio, explain, play, playing, playNext, playProblem, wave } from './player'
 import { waiting } from './importing'
 import { job, jobName, watchJobs } from './job'
 import { said, undo } from './message'
@@ -71,7 +71,8 @@ function Shell() {
           {!at.route?.keep && <View key={at.path} at={at} />}
         </main>
         {playing.value && (
-          <Player title={playing.value.title} artist={playing.value.artist} src={`/stream/${playing.value.id}`}
+          <Player title={playing.value.title} artist={playing.value.artist} albumId={playing.value.album_id}
+            length={playing.value.length} wave={wave.value} src={`/stream/${playing.value.id}`}
             problem={playProblem.value} audioRef={audio} onEnded={playNext} onError={explain} />
         )}
       </div>

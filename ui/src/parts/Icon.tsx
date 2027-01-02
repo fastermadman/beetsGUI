@@ -1,8 +1,10 @@
-import { Activity, Compass, Download, FolderDown, Headphones, History, Library, Settings2, Share, Wrench } from 'lucide-preact'
+import { Activity, Compass, Download, FolderDown, Headphones, History, Library, Pause, Play, Settings2, Share, Wrench } from 'lucide-preact'
 
 // The one door to Lucide (ISC), so a screen never imports icons itself.
 const ICONS = {
   add: FolderDown,
+  play: Play,
+  pause: Pause,
   library: Library,
   listen: Headphones,
   health: Activity,

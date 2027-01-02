@@ -62,9 +62,9 @@ export const actions = (): Action[] => [
   { id: 'old', label: t('place.old'), found: true, run: () => location.assign('/old') },
 ]
 
-/** The arrows move in the list on screen; among the covers they stay the browser's. */
+/** The arrows move in the list on screen; among albums and artists they stay the browser's. */
 const onList = (by: number) =>
-  !(look.value === 'covers' && !record.value) && onLibrary(() => move(by, record.value?.tracks))
+  !(look.value !== 'tracks' && !record.value) && onLibrary(() => move(by, record.value?.tracks))
 
 /** How a key is written on a keycap. */
 export const keycap = (key: string) =>
