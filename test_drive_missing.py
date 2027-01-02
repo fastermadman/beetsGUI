@@ -50,7 +50,7 @@ def main():
     client = server.app.test_client()
 
     for url in ('/library', '/library/albums', '/library/tracks',
-                '/library/artists', '/duplicates', '/info/stats'):
+                '/library/artists', '/duplicates', '/info/stats', '/waveform/1'):
         refused(client, 'GET', url, drive / 'db')
     for url in ('/library/count', '/import/start', '/artwork/start',
                 '/convert/start', '/sync/start', '/fingerprint/start',

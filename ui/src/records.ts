@@ -28,16 +28,37 @@ function group(list: Track[]): Record[] {
 /** The records with a track in the focus, in the list's order. */
 export const records = computed(() => group(shown.value))
 
-export type Look = 'covers' | 'tracks'
+export interface Artist {
+  name: string
+  records: Record[]
+  tracks: number
+}
+
+/** By the album's artist, so a compilation is not scattered over its guests. */
+export const artists = computed(() => {
+  const found = new Map<string, Artist>()
+  for (const r of records.value) {
+    const artist = found.get(r.artist) ?? { name: r.artist, records: [], tracks: 0 }
+    artist.records.push(r)
+    artist.tracks += r.tracks.length
+    found.set(r.artist, artist)
+  }
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
+})
+
+export type Look = 'tracks' | 'albums' | 'artists'
 const KEPT = 'segue.library'
-export const look = signal<Look>(localStorage.getItem(KEPT) === 'covers' ? 'covers' : 'tracks')
+const stored = localStorage.getItem(KEPT)
+export const look = signal<Look>(stored === 'albums' || stored === 'artists' ? stored : 'tracks')
 export const lookAs = (next: Look) => {
   localStorage.setItem(KEPT, next)
   look.value = next
   opened.value = null
+  openedArtist.value = null
 }
 
 export const opened = signal<number | null>(null)
+export const openedArtist = signal<string | null>(null)
 
 /** The open record with all its tracks, also those outside the focus. */
 export const record = computed(() => {

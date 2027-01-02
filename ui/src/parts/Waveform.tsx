@@ -7,7 +7,7 @@ import { theme } from '../theme'
 interface Props {
   /** null while the file has not been read yet, or cannot be. */
   wave: Data | null
-  size?: 'row' | 'large'
+  size?: 'row' | 'large' | 'player'
 }
 
 export function Waveform({ wave, size = 'row' }: Props) {

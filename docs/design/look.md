@@ -5,6 +5,8 @@ language: en
 issues: [233, 139, 140, 142, 144, 146, 147, 184, 153, 154, 168, 171, 213, 214, 215]
 ---
 
+> **2027-01-02:** the places are now two, Library and Inbox (see [build-plan.md](build-plan.md)). Colours, type, parts and key colours below still hold.
+
 > **Approved by FasterMadman on 2026-12-27,** including key colours as the one exception to "colour means sound" (a setting, off at first, built from the start), black as "what you decided" in the light theme, and Preferences as a screen. Where the build order or the changes to issues below differ from [build-plan.md](build-plan.md), the plan wins. Design only, no app code. Index: [README.md](README.md).
 
 # How Segue looks and feels
@@ -56,7 +58,7 @@ A word has an icon from [Lucide](https://lucide.dev) (ISC licence, packed in the
 
 | Place | What it holds | Replaces today |
 |---|---|---|
-| **Library** | Covers, Tracks, Artists, a record's page. Focus panel with words, key wheel, tempo, energy, states and the raw beets query | Library tab, filters, presets, Columns |
+| **Library** | Tracks (with a small cover per row), Albums, Artists, an album's page. Focus panel with words, key wheel, tempo, energy, states and the raw beets query | Library tab, filters, presets, Columns |
 | **Add music** | Drop area, what happened to every file, folders watched, "How to add", "Look first" | Inbox, Scan for new music |
 | **Needs you** | One question at a time, a list on the left, one answer for several alike | Import decision cards |
 | **New in** | One track at a time: for sets, just listening, later, not for me | Nothing |
@@ -129,7 +131,7 @@ Every component is on the **Parts** page of the file: buttons, keycaps, segments
 - **G has two jobs:** fill the gaps in Shape, grab to pad in Timeline. They are never on the same screen.
 - **Edit in the cell:** E or double-click, Enter saves, Tab goes on, Esc leaves.
 - **Undo is offered in the message** at the top, not asked for beforehand.
-- **Words:** plain and short. "Record", not "release group". Say what happened and what to do. Say "could not be read", not "failed".
+- **Words:** plain and short. "Album", not "release group". Say what happened and what to do. Say "could not be read", not "failed".
 - **No sentence is stored in code** (#184). Every text needs room for 40 % more. Only the reason beside a candidate in Explore may end in "…", because Compare shows it whole. Music names always may.
 - **A missing cover** is a ring of the track's own sound.
 - **10,412 tracks** scroll in the file by drawing only the rows on screen. The app must do the same.

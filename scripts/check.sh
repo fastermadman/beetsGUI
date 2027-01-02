@@ -86,7 +86,11 @@ step() { # name, command...
   fi
 }
 
-page() { npm --prefix ui ci --no-audit --no-fund && npm --prefix ui run build; }
+page() {
+  npm --prefix ui ci --no-audit --no-fund && npm --prefix ui run build || return
+  # test_analysis needs the waveform reader, as in CI.
+  ! command -v cargo >/dev/null || cargo build --release --locked --manifest-path engine/Cargo.toml -p peaks
+}
 
 run_one() {
   case "$1" in

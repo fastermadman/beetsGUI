@@ -131,7 +131,7 @@ export function PartsPage() {
         <Banner title={t('drive.missing')} detail={t('parts.sample.path')} onRetry={nothing} />
       </Part>
       <Part name="Player">
-        <Player title={t('parts.sample.message')} artist={t('app.name')} src="" />
+        <Player title={t('parts.sample.message')} artist={t('app.name')} albumId={null} length={240} wave={SAMPLE} src="" />
       </Part>
       <Part name="Cover">
         <div class="sample-cover"><Cover albumId={null} title={t('app.name')} size={200} /></div>

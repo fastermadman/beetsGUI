@@ -35,3 +35,9 @@ shifted here; an importer of another program's grids needs the case.
 | 4 (D) | LAME tag, checksum right |
 
 `examples/waveform.sgwv` has four columns, case D, 44,100 Hz and 1,176 frames.
+
+## Served as
+
+`GET /waveform/<beets item id>` is the overview, `?detail=1` the full detail.
+`analysis.py` stores both in `analysis.db`, keyed on the sound signature, and
+answers 404 with `reason` (`no_item`, `unreadable`, `failed`) when there is none.
