@@ -20,6 +20,8 @@ Segue is the organiser beside [openDJ](https://github.com/Hexcede/openDJ): add m
 
 Find (⌘K) holds the rare jobs, also by their old names. Settings is a screen.
 
+**Undo** arrives with #145, the first step that changes tracks (FasterMadman, 2027-01-02): Undo and Redo, with the usual keys (⌘Z and ⇧⌘Z). Inside a text field the keys stay the field's own.
+
 **One rule decides what you see:** Segue fills empty fields and tidies without loss by itself. It asks before it replaces or removes something. The rest is an action on chosen tracks.
 
 This replaces the many places in [look.md](look.md). Its colours, type, parts and key colours stay. beets, pywebview and Preact stay.
