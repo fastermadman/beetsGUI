@@ -95,7 +95,7 @@ bash scripts/start.sh
 ```
 
 The new app is at http://localhost:1612/ and today's page at
-http://localhost:1612/old ("Old tools" in the sidebar). Without a build, `/` shows
+http://localhost:1612/old ("Old tools" in Find, ⌘K). Without a build, `/` shows
 today's page. To run without building:
 
 ```bash

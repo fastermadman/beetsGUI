@@ -53,10 +53,10 @@ export function PartsPage() {
   // Columns run 1 to 12 in whichever notation is shown.
   const keys = [...KEYS].sort((a, b) => parseInt(keyName(a, notation.value), 10) - parseInt(keyName(b, notation.value), 10))
   const links: Link[] = [
-    { href: '#/add', title: 'place.add', icon: 'add', badge: 3 },
+    { href: '#/inbox', title: 'place.inbox', icon: 'needs', badge: 3 },
     { href: '#/library', title: 'place.library', icon: 'library', on: true },
   ]
-  const foot: Link[] = [{ href: '#/prefs', title: 'place.prefs', icon: 'prefs', keycap: '⌘,' }]
+  const foot: Link[] = [{ href: '#/settings', title: 'place.settings', icon: 'prefs', keycap: '⌘,' }]
   const job = { text: t('job.running', { job: t('jobkind.import') }), detail: t('job.queued', { count: 2 }), href: '#/parts' }
   return (
     <div class="view">
@@ -122,10 +122,9 @@ export function PartsPage() {
       </Part>
       <Part name="Sidebar">
         <Sidebar links={links} foot={foot} job={job} onFind={nothing} />
-        <Sidebar narrow links={links} foot={foot} job={job} onFind={nothing} />
       </Part>
       <Part name="Find">
-        <Find items={[{ id: 'a', label: t('place.library'), run: nothing }, { id: 'b', label: t('place.prefs'), keycap: '⌘,', run: nothing }]} onClose={nothing} />
+        <Find items={[{ id: 'a', label: t('place.library'), run: nothing }, { id: 'b', label: t('place.settings'), keycap: '⌘,', run: nothing }]} onClose={nothing} />
       </Part>
       <Part name="Banner">
         <Banner title={t('drive.missing')} detail={t('parts.sample.path')} onRetry={nothing} />

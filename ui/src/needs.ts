@@ -4,6 +4,8 @@ import { ask, items, refresh, trouble, type Parked } from './importing'
 import { checkJobs } from './job'
 import { where } from './router'
 
+/** Which half of the Inbox is shown; null when you are not there. */
+export const inboxTab = signal<'questions' | 'done' | null>(null)
 const chosen = signal<string | null>(null)
 export const candidate = signal(0)
 export const confirming = signal(false)
@@ -54,7 +56,7 @@ export function give(item: Parked, choice: string) {
 /** Runs a key on the open question; false leaves the key to the browser. */
 function onQuestion(run: (item: Parked) => boolean | void): boolean {
   const item = current.value
-  if (where.value.path !== '/needs' || !item || item.answered || confirming.value) return false
+  if (where.value.path !== '/inbox' || inboxTab.value !== 'questions' || !item || item.answered || confirming.value) return false
   return run(item) !== false
 }
 

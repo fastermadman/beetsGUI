@@ -13,8 +13,6 @@ export interface Link {
 }
 
 interface Props {
-  /** 58 px inside a set, 212 px otherwise. */
-  narrow?: boolean
   links: Link[]
   foot: Link[]
   /** A running job, one line at the very foot. */
@@ -22,9 +20,9 @@ interface Props {
   onFind: () => void
 }
 
-function Row({ link, narrow }: { link: Link; narrow: boolean }) {
+function Row({ link }: { link: Link }) {
   return (
-    <a href={link.href} class={link.on ? 'on' : ''} aria-current={link.on ? 'page' : undefined} title={narrow ? t(link.title) : undefined} aria-label={narrow ? t(link.title) : undefined}>
+    <a href={link.href} class={link.on ? 'on' : ''} aria-current={link.on ? 'page' : undefined}>
       <Icon name={link.icon} />
       <span class="label">{t(link.title)}</span>
       {!!link.badge && <em class="badge">{link.badge}</em>}
@@ -33,22 +31,16 @@ function Row({ link, narrow }: { link: Link; narrow: boolean }) {
   )
 }
 
-export function Sidebar({ narrow = false, links, foot, job, onFind }: Props) {
+export function Sidebar({ links, foot, job, onFind }: Props) {
   return (
-    <nav class={narrow ? 'sidebar narrow' : 'sidebar'} aria-label={t('app.name')}>
-      <a class="brand" href="#/library">{t(narrow ? 'app.initial' : 'app.name')}</a>
+    <nav class="sidebar" aria-label={t('app.name')}>
+      <a class="brand" href="#/library">{t('app.name')}</a>
       <button type="button" class="find-button" onClick={onFind} aria-label={t('find.title')}>
         <span class="label">{t('find.title')}</span>
         <Keycap name="⌘K" />
       </button>
-      <div class="places">
-        {links.map((link) => <Row key={link.href} link={link} narrow={narrow} />)}
-        <h4>{t('sidebar.collections')}</h4>
-        <p class="empty">{t('sidebar.none')}</p>
-        <h4>{t('sidebar.sets')}</h4>
-        <p class="empty">{t('sidebar.none')}</p>
-      </div>
-      <div class="foot">{foot.map((link) => <Row key={link.href} link={link} narrow={narrow} />)}</div>
+      <div class="places">{links.map((link) => <Row key={link.href} link={link} />)}</div>
+      <div class="foot">{foot.map((link) => <Row key={link.href} link={link} />)}</div>
       {job && (
         <a class="job" href={job.href} title={job.text}>
           <span class="label" role="status">{job.text}</span>

@@ -15,6 +15,7 @@ import { AlbumPage, Albums, ArtistPage, Artists } from './Albums'
 import { columns } from './columns'
 import { look, lookAs, openedArtist, record } from '../records'
 import { t } from '../texts'
+import { addMusic } from './AddMusic'
 
 const bpm = (text: string) => (text.trim() && Number.isFinite(+text) ? +text : null)
 
@@ -79,6 +80,7 @@ export function Library() {
           onValue={(v) => (search.value = v)} />
         <Button on={focusOpen.value} keycap="F" onClick={() => (focusOpen.value = !focusOpen.value)}>{t('library.focus')}</Button>
         <Chips />
+        <Button onClick={addMusic}>{t('place.add')}</Button>
         <span class="count">
           {all && (list.length === all.length ? t('library.count', { count: all.length }) : t('library.count_of', { shown: list.length, count: all.length }))}
         </span>
@@ -89,7 +91,7 @@ export function Library() {
       {one ? <AlbumPage record={one} />
         : look.value === 'artists' && openedArtist.value !== null ? <ArtistPage name={openedArtist.value} />
         : !all ? !failed && <p class="strip">{t('library.loading')}</p>
-        : !all.length ? <div class="view"><h2>{t('library.empty')}</h2><a href="#/add">{t('place.add')}</a></div>
+        : !all.length ? <div class="view"><h2>{t('library.empty')}</h2><Button kind="primary" onClick={addMusic}>{t('place.add')}</Button></div>
           : !list.length ? <div class="view"><h2>{t('library.nothing')}</h2><Button onClick={clearFocus}>{t('library.clear')}</Button></div>
             : look.value === 'albums' ? <Albums /> : look.value === 'artists' ? <Artists /> : (
               <Table label={t('library.list')} columns={columns()} rows={list} rowId={(r) => r.id} current={current.value}

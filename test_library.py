@@ -97,7 +97,7 @@ def main():
             rows = lambda: page.locator('.library .table-row').count()
             current = lambda: page.locator('.table-row.current .col-title .name').inner_text()
 
-            page.goto(f'{BASE}/#/add')
+            page.goto(f'{BASE}/#/inbox')
             page.wait_for_selector('.sidebar')
             start = time.monotonic()
             page.click('.sidebar >> text=Library')
@@ -136,7 +136,7 @@ def main():
             paused(True)
             page.keyboard.press(' ')
             paused(False)
-            page.click('.sidebar >> text=Health')
+            page.click('.sidebar >> text=Inbox')
             paused(False)
             page.click('.sidebar >> text=Library')
             page.wait_for_selector('.player [role="img"][aria-label="Waveform"], .player [role="img"]')
@@ -160,7 +160,7 @@ def main():
             page.keyboard.press('End')
 
             # A list you leave comes back where it was.
-            page.click('.sidebar >> text=Health')
+            page.click('.sidebar >> text=Inbox')
             page.click('.sidebar >> text=Library')
             page.wait_for_selector('.table-row >> text=Track 09999')
 

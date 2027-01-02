@@ -1,14 +1,14 @@
-import { useEffect } from 'preact/hooks'
 import { signal } from '@preact/signals'
 import '../add.css'
-import { ask, latest, refresh, trouble, waiting, watchImports, type Line } from '../importing'
-import { checkJobs, job } from '../job'
+import { ask, refresh, trouble } from '../importing'
+import { checkJobs } from '../job'
 import { Button } from '../parts/Button'
 import { Field } from '../parts/Field'
 import { Popover } from '../parts/Popover'
 import { Sheet } from '../parts/Sheet'
+import { inboxTab } from '../needs'
 import { go } from '../router'
-import { lookup, t } from '../texts'
+import { t } from '../texts'
 
 type Handling = 'copy' | 'move' | 'keep'
 const HANDLING: Handling[] = ['copy', 'move', 'keep']
@@ -21,7 +21,13 @@ const logPath = signal('')
 const how = signal(false)
 const path = signal('')
 const over = signal(false)
-const everything = signal<(Line & { files: number })[] | null>(null)
+/** The sheet that adds music is open. */
+export const adding = signal(false)
+
+export function addMusic() {
+  trouble.value = null
+  adding.value = true
+}
 
 const failed = (error: unknown) => void (trouble.value = (error as Error).message)
 
@@ -33,6 +39,9 @@ async function start(paths: string[]) {
       singleton: singleton.value, log_path: logPath.value || null,
     })
     path.value = ''
+    adding.value = false
+    inboxTab.value = 'done'
+    go('/inbox')
     checkJobs()
     await refresh(true)
   } catch (error) {
@@ -48,7 +57,7 @@ interface Window {
 const desktop = window as unknown as Window
 
 desktop.segueDrop = (paths) => {
-  go('/add')
+  adding.value = true // stays open only if it could not be started
   void start(paths)
 }
 
@@ -56,7 +65,7 @@ desktop.segueDrop = (paths) => {
 export function droppedAnywhere() {
   over.value = false
   if (desktop.pywebview) return
-  go('/add')
+  addMusic()
   trouble.value = t('add.no_path')
 }
 
@@ -65,14 +74,6 @@ async function choose(kind: 'folder' | 'file') {
     const own = desktop.pywebview?.api?.pick_path
     const picked = own ? await own(kind) : await ask<{ ok: boolean; path?: string }>('/pick', { kind })
     if (picked.ok && picked.path) await start([picked.path])
-  } catch (error) {
-    failed(error)
-  }
-}
-
-async function openAll(run: string) {
-  try {
-    everything.value = (await ask<{ entries: (Line & { files: number })[] }>(`/import/runs/${run}`)).entries
   } catch (error) {
     failed(error)
   }
@@ -98,69 +99,34 @@ function How() {
       </div>
       <Field label={t('add.log')} value={logPath.value} settled onValue={(v) => (logPath.value = v.trim())} />
       <p>{t('add.other')}</p>
-      <a href="/old">{t('place.old_open')}</a>
+      <a href={`/old#do=${encodeURIComponent('startImport()')}`}>{t('place.old_open')}</a>
     </Popover>
   )
 }
 
-export function AddMusic() {
-  useEffect(watchImports, [])
-  const last = latest.value
-  const files = last?.summary.files
-  const running = job.value?.kind === 'import' && last?.summary.status === 'running'
-  const where = last?.paths.length === 1 ? last.paths[0]! : t('add.more', { path: last?.paths[0] ?? '', count: (last?.paths.length ?? 1) - 1 })
+export function AddSheet() {
   return (
-    <div class="view" onDragOver={hold} onDragLeave={() => (over.value = false)}>
-      <div class="row">
-        <h1>{t('place.add')}</h1>
-        <Button on={how.value} onClick={() => (how.value = !how.value)}>{t('add.how')}</Button>
-      </div>
-      {how.value && <How />}
-      <div class={over.value ? 'drop over' : 'drop'}>
-        <h2>{t('add.drop')}</h2>
-        <p>{t(`add.drop_${handling.value}`)}</p>
-        <div class="row">
-          <Button kind="primary" onClick={() => void choose('folder')}>{t('add.folder')}</Button>
-          <Button onClick={() => void choose('file')}>{t('add.file')}</Button>
+    <div class="foot-sheet" onDragOver={hold} onDragLeave={() => (over.value = false)}>
+      <Sheet title={t('place.add')} onClose={() => (adding.value = false)}
+        actions={
+          <>
+            <Button kind="primary" onClick={() => void choose('folder')}>{t('add.folder')}</Button>
+            <Button onClick={() => void choose('file')}>{t('add.file')}</Button>
+            <Button on={how.value} onClick={() => (how.value = !how.value)}>{t('add.how')}</Button>
+            <Button kind="quiet" onClick={() => (adding.value = false)}>{t('add.close')}</Button>
+          </>
+        }>
+        {how.value && <How />}
+        <div class={over.value ? 'drop over' : 'drop'}>
+          <h2>{t('add.drop')}</h2>
+          <p>{t(`add.drop_${handling.value}`)}</p>
+          {/* A form, so only Enter starts it: leaving the field must not. */}
+          <form onSubmit={(e) => { e.preventDefault(); if (path.value.trim()) void start([path.value.trim()]) }}>
+            <Field label={t('add.path')} value={path.value} onValue={(v) => (path.value = v)} />
+          </form>
         </div>
-        {/* A form, so only Enter starts it: leaving the field must not. */}
-        <form onSubmit={(e) => { e.preventDefault(); if (path.value.trim()) void start([path.value.trim()]) }}>
-          <Field label={t('add.path')} value={path.value} onValue={(v) => (path.value = v)} />
-        </form>
-      </div>
-      {trouble.value && <p role="alert">{t('add.error', { why: trouble.value })}</p>}
-      {waiting.value > 0 && (
-        <div class="box">
-          <h2>{t('add.needs', { count: waiting.value })}</h2>
-          <Button onClick={() => go('/needs')}>{t('add.answer')}</Button>
-        </div>
-      )}
-      {last && files && (
-        <div class="box">
-          <h2>{t(running ? 'add.reading' : 'add.last', { path: where })}</h2>
-          <p role="status">{t('add.counts', { ...files })}</p>
-          {!running && !last.summary.balanced && <p role="alert">{t('add.unaccounted')}</p>}
-          <div class="row">
-            {running && <Button onClick={() => void ask(`/jobs/${job.value!.id}/abort`, {}).then(checkJobs, failed)}>{t('add.stop')}</Button>}
-            <Button onClick={() => void openAll(last.summary.run)}>{t('add.all')}</Button>
-          </div>
-          <ul class="lines">
-            {last.recent.map((line) => <li key={line.id}>{lookup(line.code, line.values)}</li>)}
-          </ul>
-        </div>
-      )}
-      {everything.value && (
-        <div class="foot-sheet">
-          <Sheet title={t('add.all')} onClose={() => (everything.value = null)}
-            actions={<Button kind="primary" onClick={() => (everything.value = null)}>{t('add.close')}</Button>}>
-            <ul class="lines scroll">
-              {everything.value.map((entry) => (
-                <li key={entry.id}>{entry.code ? lookup(entry.code, entry.values) : entry.values.folder} ({t('add.row_files', { count: entry.files })})</li>
-              ))}
-            </ul>
-          </Sheet>
-        </div>
-      )}
+        {trouble.value && <p role="alert">{t('add.error', { why: trouble.value })}</p>}
+      </Sheet>
     </div>
   )
 }

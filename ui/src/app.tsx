@@ -12,12 +12,11 @@ import { Player } from './parts/Player'
 import { PartsPage } from './parts/PartsPage'
 import { Sidebar, type Link } from './parts/Sidebar'
 import { clearFocus, load, tracks } from './library'
-import { go, inSet, kept, match, ROUTES, where, type Where } from './router'
+import { go, kept, match, ROUTES, where, type Where } from './router'
 import { t } from './texts'
-import { AddMusic, droppedAnywhere } from './views/AddMusic'
+import { adding, AddSheet, droppedAnywhere } from './views/AddMusic'
+import { Inbox } from './views/Inbox'
 import { Library } from './views/Library'
-import { NeedsYou } from './views/NeedsYou'
-import { Placeholder } from './views/Placeholder'
 import { Prefs } from './views/Prefs'
 
 listen()
@@ -32,44 +31,44 @@ addEventListener('drop', (event) => {
   droppedAnywhere()
 })
 
-const SIDE = ['/add', '/library', '/listen', '/health', '/history', '/export']
+const SIDE = ['/library', '/inbox']
 
 function View({ at }: { at: Where }) {
-  if (at.route?.path === '/parts') return <PartsPage />
-  if (at.route?.path === '/library') return <Library />
-  if (at.route?.path === '/add') return <AddMusic />
-  if (at.route?.path === '/needs') return <NeedsYou />
-  return <div class="view">{at.route?.path === '/prefs' ? <Prefs /> : <Placeholder at={at} />}</div>
+  if (at.path === '/parts') return <PartsPage />
+  if (at.path === '/library') return <Library />
+  if (at.path === '/inbox') return <Inbox />
+  return <div class="view"><Prefs /></div>
 }
 
 function Shell() {
   const at = where.value
   const links: Link[] = ROUTES.filter((r) => SIDE.includes(r.path)).map((r) => ({
-    href: `#${r.path}`, title: r.title, icon: r.icon!, on: at.path === r.path || (r.path === '/add' && at.path === '/needs'),
-    badge: r.path === '/add' ? waiting.value : undefined,
+    href: `#${r.path}`, title: r.title, icon: r.icon!, on: at.path === r.path,
+    badge: r.path === '/inbox' ? waiting.value : undefined,
   }))
   const foot: Link[] = [
-    { href: '/old', title: 'place.old', icon: 'tools' },
-    { href: '#/prefs', title: 'place.prefs', icon: 'prefs', keycap: keycap('mod+,'), on: at.path === '/prefs' },
+    { href: '#/settings', title: 'place.settings', icon: 'prefs', keycap: keycap('mod+,'), on: at.path === '/settings' },
   ]
   const running = job.value
   const line = running && {
     text: running.waiting ? t('job.waiting') : t('job.running', { job: jobName(running.kind) }),
     detail: running.queued ? t('job.queued', { count: running.queued }) : undefined,
-    // Aborting and answering still happen on the old page.
-    href: '/old',
+    // An import's questions are in the Inbox. Other jobs, and an import that
+    // waits in the old page's own way, are still followed there.
+    href: running.kind === 'import' && !running.waiting ? '#/inbox' : '/old',
   }
   return (
     <div class="shell">
-      <Sidebar narrow={inSet.value} links={links} foot={foot} job={line} onFind={() => (finding.value = true)} />
+      <Sidebar links={links} foot={foot} job={line} onFind={() => (finding.value = true)} />
       <div class="stage">
         {missingPath.value !== null && <Banner title={t('drive.missing')} detail={missingPath.value} onRetry={checkDrive} />}
         <main>
           {kept.value.map((path) => (
             <div key={path} data-kept={path} hidden={path !== at.path}><View at={match(path)} /></div>
           ))}
-          {!at.route?.keep && <View key={at.path} at={at} />}
+          {!at.route.keep && <View key={at.path} at={at} />}
         </main>
+        {adding.value && <AddSheet />}
         {playing.value && (
           <Player title={playing.value.title} artist={playing.value.artist} albumId={playing.value.album_id}
             length={playing.value.length} wave={wave.value} src={`/stream/${playing.value.id}`}
@@ -98,7 +97,7 @@ export function App() {
         {said.value && <Message text={said.value.text} onUndo={said.value.undo && undo} />}
         {finding.value && (
           <Find
-            items={[...actions().filter((a) => a.found).map((a) => ({ id: a.id, label: a.label, keycap: a.key && keycap(a.key), run: a.run })), ...found()]}
+            items={[...actions().filter((a) => a.found).map((a) => ({ id: a.id, label: a.label, keycap: a.key && keycap(a.key), typed: a.typed, run: a.run })), ...found()]}
             onClose={() => (finding.value = false)}
           />
         )}
