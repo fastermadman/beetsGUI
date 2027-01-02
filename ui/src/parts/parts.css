@@ -159,5 +159,5 @@
 .wheel .segment:focus-visible path, .wheel .segment:focus-visible circle { stroke: var(--hand); }
 
 .wave { display: block; flex-basis: 100%; min-width: 0; width: 100%; height: var(--height-wave); }
-.wave.large { height: var(--height-wave-large); }
-.wave.player { height: var(--height-wave-player); }
+.wave-large { height: var(--height-wave-large); }
+.wave-player { height: var(--height-wave-player); }
