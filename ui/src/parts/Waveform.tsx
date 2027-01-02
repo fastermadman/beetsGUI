@@ -29,5 +29,5 @@ export function Waveform({ wave, size = 'row' }: Props) {
       stop()
     }
   }, [wave])
-  return <canvas ref={ref} class={`wave ${size}`} role="img" aria-label={t(wave ? 'waveform.shown' : 'waveform.none')} />
+  return <canvas ref={ref} class={`wave wave-${size}`} role="img" aria-label={t(wave ? 'waveform.shown' : 'waveform.none')} />
 }

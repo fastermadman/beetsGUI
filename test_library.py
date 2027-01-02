@@ -141,6 +141,10 @@ def main():
             page.click('.sidebar >> text=Library')
             page.wait_for_selector('.player [role="img"][aria-label="Waveform"], .player [role="img"]')
             line = page.locator('.player-line')
+            # The drawing fills the line, so the playhead starts where the sound does.
+            drawn = line.locator('canvas').evaluate(
+                'c => { const s = getComputedStyle(c); return parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) }')
+            assert drawn == 0 and line.locator('canvas').bounding_box()['width'] == line.bounding_box()['width']
             line.focus()
             page.keyboard.press('ArrowRight')
             assert line.get_attribute('aria-valuenow') >= '5'
