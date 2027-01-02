@@ -5,6 +5,8 @@ language: en
 issues: [233, 139, 140, 142, 144, 146, 147, 184, 153, 154, 168, 171, 213, 214, 215]
 ---
 
+> **2027-01-02:** the places are now two, Library and Inbox (see [build-plan.md](build-plan.md)). Colours, type, parts and key colours below still hold.
+
 > **Approved by FasterMadman on 2026-12-27,** including key colours as the one exception to "colour means sound" (a setting, off at first, built from the start), black as "what you decided" in the light theme, and Preferences as a screen. Where the build order or the changes to issues below differ from [build-plan.md](build-plan.md), the plan wins. Design only, no app code. Index: [README.md](README.md).
 
 # How Segue looks and feels
