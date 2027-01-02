@@ -30,15 +30,15 @@ import threading
 import urllib.request
 from pathlib import Path
 
+import appdata
+
 APP_NAME = 'beetsGUI'
 DEFAULT_PORT = 1612
 
 # Window geometry and WebKit's own storage (localStorage holds the theme
 # and the Library's column choice). pywebview's default is private mode,
 # which would forget both on every launch.
-SUPPORT_DIR = Path(os.environ.get(
-    'BEETSGUI_SUPPORT_DIR',
-    Path.home() / 'Library' / 'Application Support' / APP_NAME))
+SUPPORT_DIR = appdata.location()
 WINDOW_STATE = SUPPORT_DIR / 'window.json'
 DEFAULT_SIZE = (1280, 860)
 MIN_SIZE = (720, 520)
@@ -178,6 +178,8 @@ def start_backend(preferred: int = None):
     threading.Thread(target=importsession.wake, daemon=True).start()
     import analysis
     analysis.start(server.get_library_db_path, server.resolve_item_path)
+    import identity
+    identity.start(server.get_library_db_path)
     return url, srv
 
 

@@ -16,9 +16,14 @@ ENV = 'BEETSGUI_SUPPORT_DIR'
 DEFAULT = '~/Library/Application Support/beetsGUI'
 
 
+def location():
+    """Where the app data folder is. Creates nothing."""
+    return Path(os.environ.get(ENV) or DEFAULT).expanduser()
+
+
 def support_dir():
     """The app data folder, created if missing."""
-    path = Path(os.environ.get(ENV) or DEFAULT).expanduser()
+    path = location()
     path.mkdir(parents=True, exist_ok=True)
     return path
 
