@@ -17,6 +17,7 @@ These are the **source of truth** for decisions that were expensive to make and 
 | [segue.md](segue.md) | en | approved 2026-12-26 (direction) | Segue as one product: the set, grids and time signatures, the track selector, loops and hardware, the audio engine, plugins, build order; supersedes parts of mixtape-render.md and ui-stack.md; #207, #160, #175, #182 |
 | [build-plan.md](build-plan.md) | en | approved 2027-01-02 | Segue as the organiser beside openDJ: two places (Library, Inbox), the ten steps and the identity rules; #240 |
 | [look.md](look.md) | en | approved 2026-12-27 | How Segue looks and feels: the set as one line, tokens, components, every place, key colours, words with icons, build order. Clickable file: [look/segue.html](look/segue.html); #233, changes #140, #142, #144, #146, #147 |
+| [opendj.md](opendj.md) | en | draft, awaiting decision | Whether to build on openDJ instead of Segue, with drafts of what to offer openDJ; #262, #240 |
 | [prototypes/auto-cues/](prototypes/auto-cues/README.md) | da | prototype, unapproved | Phrase-snapped mix in/out cues; to be scored in #137/#156 |
 | [archive/fable-brief-2026-11-17.md](archive/fable-brief-2026-11-17.md) | en | snapshot, may be stale | Status brief written for a design session |
 
