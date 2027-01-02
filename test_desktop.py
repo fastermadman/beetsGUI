@@ -96,6 +96,10 @@ def test_backend_lifecycle():
         assert str(data['library_db']).startswith(str(TMP)), data['library_db']
         assert str(data['config_path']).startswith(str(TMP)), data['config_path']
 
+        # Importing server skips its __main__, so the window has to start the
+        # track matching itself (#159).
+        assert any(t.name == 'identity' for t in threading.enumerate())
+
         # BEETSGUI_PORT reached server.py before it built LOCAL_ORIGINS —
         # otherwise every POST from the window would be refused as foreign.
         import server

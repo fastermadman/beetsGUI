@@ -160,6 +160,17 @@ def albums_in(beetsdir):
     return rows
 
 
+def items_without_uid(beetsdir):
+    import sqlite3
+    con = sqlite3.connect(beetsdir / 'library.db')
+    rows = con.execute(
+        "SELECT title FROM items i WHERE NOT EXISTS (SELECT 1 FROM "
+        "item_attributes a WHERE a.entity_id = i.id AND a.key = 'sg_uid')"
+    ).fetchall()
+    con.close()
+    return rows
+
+
 def formats_in(beetsdir, albumartist=None, artist=None, title=None):
     """Distinct item formats for an album (by albumartist) or a singleton
     (by artist+title) — used to check whether a duplicate was replaced."""
@@ -251,6 +262,14 @@ def main():
                 decide(event, choice='asis')
         assert ('Other Artist', 'Other Album') in albums_in(beetsdir), \
             albums_in(beetsdir)
+
+        # 2b. What was just imported gets its identity (#159), without a
+        #     restart.
+        for _ in range(100):
+            if not items_without_uid(beetsdir):
+                break
+            time.sleep(0.1)
+        assert not items_without_uid(beetsdir), items_without_uid(beetsdir)
 
         # 3. A bad answer is rejected and the decision stays open; SKIP then
         #    leaves the library untouched.
